@@ -104,6 +104,11 @@ function Grid({ slot, hariAda, isi, subJudul, hariAwal }: {
     return [...m.values()].sort((a, b) => a.jamMulai.localeCompare(b.jamMulai));
   }, [slot]);
   const legenda = useMemo(() => pakaiSingkatan(slot), [slot]);
+  const ganda = useMemo(() => {
+    const n = new Map<string, number>();
+    for (const j of jam) if (j.jamKe) n.set(j.jamKe, (n.get(j.jamKe) || 0) + 1);
+    return n;
+  }, [jam]);
 
   return (
     <div>
@@ -137,6 +142,7 @@ function Grid({ slot, hariAda, isi, subJudul, hariAwal }: {
                   <td className="sticky left-0 z-[5] bg-white border-b border-slate-100 px-3 py-2 align-top">
                     <div className={cn('font-semibold', kegiatan ? 'text-slate-400 text-xs' : 'text-slate-800')}>{kegiatan ? 'Kegiatan' : `Jam ${j.jamKe}`}</div>
                     <div className="text-[11px] text-slate-500 tabular-nums">{j.jamMulai}–{j.jamSelesai}</div>
+                    {(ganda.get(j.jamKe) || 0) > 1 && <div className="text-[10px] text-amber-700 leading-tight mt-0.5" title={`Jam istirahat kelas putra dan putri berbeda, jadi jam ke-${j.jamKe} berlangsung di dua waktu.`}>istirahat bergantian</div>}
                   </td>
                   {tampil.map((h) => (
                     <td key={h} className={cn('border-b border-l border-slate-100 p-1.5 align-top', kegiatan ? 'h-11' : 'h-[58px]')}>{isi(h, j.jamMulai)}</td>
@@ -219,7 +225,12 @@ function PerKelas({ slot, hariAda, kelas, hariAwal }: { slot: Slot[]; hariAda: n
       </div>
       <Grid slot={slot} hariAda={hariAda} hariAwal={hariAwal} subJudul={(h) => `${new Set(milik.filter((s) => s.hari === h && s.jamKe).map((s) => s.jamMulai)).size} JP`} isi={(h, jm) => {
         const x = milik.find((s) => s.hari === h && s.jamMulai === jm);
-        if (!x) return null;
+        if (!x) {
+          // Jam ke yang sama dipakai kelas ini di waktu lain pada hari itu → kelas ini sedang istirahat
+          const keBaris = slot.find((s) => s.hari === h && s.jamMulai === jm && s.jamKe)?.jamKe;
+          const punyaDiWaktuLain = keBaris && milik.some((s) => s.hari === h && s.jamKe === keBaris && s.jamMulai !== jm);
+          return punyaDiWaktuLain ? <Sel nada="kegiatan" judul="Istirahat" ket={`Jam ${keBaris} kelas ini pukul ${milik.find((s) => s.hari === h && s.jamKe === keBaris)!.jamMulai}`} /> : null;
+        }
         const nama = pendek(x.pegawaiId, x.kode);
         return <Sel nada={x.jamKe ? 'pelajaran' : 'kegiatan'} judul={x.mapel ? singkat(x.mapel) : '—'} ket={nama} title={`${x.mapel || '—'} — ${x.pegawaiId ? namaPegawai(x.pegawaiId) : x.kode}`} />;
       }} />
