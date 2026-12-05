@@ -131,7 +131,7 @@ export const DEFAULT_SETTINGS: Settings = {
     bendahara: '',
     bendaharaNiy: '',
     ketuaYayasan: '',
-    linkSarpras: 'https://sim-sarpras-nine.vercel.app',
+    linkSarpras: 'https://sim-sarpras-smkit.vercel.app',
   },
   jamMasuk: '07:15',
   toleransiMenit: 0,

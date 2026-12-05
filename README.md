@@ -1,5 +1,7 @@
 # SIM SDM Guru — SMK IT Ibnul Qayyim Makassar
 
+> Aplikasi saudara: **SIM Sarpras** — https://sim-sarpras-smkit.vercel.app
+
 Aplikasi pendamping guru & tenaga kependidikan untuk **kehadiran, kinerja, dan penggajian**.
 Berjalan di **database Supabase yang sama dengan SIM Sarpras** — satu akun login untuk kedua aplikasi.
 
@@ -32,7 +34,7 @@ Berjalan di **database Supabase yang sama dengan SIM Sarpras** — satu akun log
 ## Hosting di Vercel
 
 1. Vercel → **Add New Project** → impor repo ini (build command sudah diatur di `vercel.json`).
-2. **Settings → Environment Variables**: `DATABASE_URL` = connection string yang **sama persis** dengan milik SIM Sarpras (Supabase → Connect → Transaction pooler, port 6543).
+2. **Settings → Environment Variables**: `DATABASE_URL` = connection string yang **sama persis** dengan milik proyek Vercel SIM Sarpras (`sim-sarpras-smkit`) — salin dari sana (Supabase → Connect → Transaction pooler, port 6543).
 3. **Settings → Functions → Region**: samakan dengan SIM Sarpras (Supabase `ap-southeast-2` → **Sydney (syd1)**).
 4. Deploy. Tabel `sdm_*` dibuat otomatis saat pertama terhubung (skema: `supabase/schema-sdm.sql`).
 
