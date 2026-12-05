@@ -64,6 +64,7 @@ export interface Infal {
   jumlahJp: number;
   alasan: string;
   dicatatOleh: string;
+  jam: string;
 }
 
 export interface Penilaian {

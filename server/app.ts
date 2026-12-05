@@ -12,6 +12,8 @@ import {
   mergeSettings, nilaiAkhir, nowWita, periodeDariTanggal, periodeInfo, predikat, rekapKehadiran, skorKehadiran,
   type Kehadiran, type Penyesuaian, type Predikat, type Settings, type StatusHadir, type StatusSlip,
 } from '../src/shared/model';
+import { dayOfWeek } from '../src/shared/model';
+import { jpHari, sesiHari, sibukPada, type SlotJadwal } from '../src/shared/jadwal';
 
 const SESSION_DAYS = 7;
 const COOKIE = 'sdm_sid';
@@ -110,7 +112,12 @@ const izinOut = (r: any) => ({
 
 const infalOut = (r: any) => ({
   id: r.id, tanggal: r.tanggal, guruAbsenId: r.guru_absen_id, guruPenggantiId: r.guru_pengganti_id, kelas: r.kelas,
-  mapel: r.mapel, jumlahJp: r.jumlah_jp, alasan: r.alasan, dicatatOleh: r.dicatat_oleh,
+  mapel: r.mapel, jumlahJp: r.jumlah_jp, alasan: r.alasan, dicatatOleh: r.dicatat_oleh, jam: r.jam || '',
+});
+
+const jadwalOut = (r: any): SlotJadwal & { id: string } => ({
+  id: r.id, hari: r.hari, urut: r.urut, jamKe: r.jam_ke, jamMulai: r.jam_mulai, jamSelesai: r.jam_selesai,
+  kelas: r.kelas, mapel: r.mapel, kode: r.kode, pegawaiId: r.pegawai_id,
 });
 
 const nilaiOut = (r: any) => ({
@@ -639,9 +646,19 @@ export function createApp(db: Db) {
     if (b.guruAbsenId === b.guruPenggantiId) fail(400, 'Guru pengganti harus berbeda.');
     const jp = num(b.jumlahJp);
     if (jp <= 0 || jp > 12) fail(400, 'Jumlah JP harus 1–12.');
+    const jam = /^\d{2}:\d{2}-\d{2}:\d{2}$/.test(String(b.jam || '')) ? String(b.jam) : '';
+    if (jam) {
+      const mulai = jam.slice(0, 5);
+      const bentrokJadwal = await db.query('select kelas from sdm_jadwal where pegawai_id = $1 and hari = $2 and jam_mulai = $3 limit 1', [b.guruPenggantiId, dayOfWeek(b.tanggal), mulai]);
+      if (bentrokJadwal.rows[0] && !b.paksa) fail(409, `Guru pengganti sedang mengajar ${bentrokJadwal.rows[0].kelas} pada jam ${jam}.`);
+      const bentrokInfal = await db.query('select 1 from sdm_infal where tanggal = $1 and guru_pengganti_id = $2 and jam = $3', [b.tanggal, b.guruPenggantiId, jam]);
+      if (bentrokInfal.rows[0]) fail(409, `Guru pengganti sudah ditugaskan menggantikan pada jam ${jam}.`);
+      const sudah = await db.query('select 1 from sdm_infal where tanggal = $1 and guru_absen_id = $2 and jam = $3 and kelas = $4', [b.tanggal, b.guruAbsenId, jam, str(b.kelas, 60)]);
+      if (sudah.rows[0]) fail(409, 'Jam ini sudah memiliki guru pengganti.');
+    }
     await db.query(
-      'insert into sdm_infal (id, tanggal, guru_absen_id, guru_pengganti_id, kelas, mapel, jumlah_jp, alasan, dicatat_oleh) values ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
-      [uid(), b.tanggal, b.guruAbsenId, b.guruPenggantiId, str(b.kelas, 60), str(b.mapel, 100), jp, str(b.alasan, 200), req.me!.name],
+      'insert into sdm_infal (id, tanggal, guru_absen_id, guru_pengganti_id, kelas, mapel, jumlah_jp, alasan, dicatat_oleh, jam) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
+      [uid(), b.tanggal, b.guruAbsenId, b.guruPenggantiId, str(b.kelas, 60), str(b.mapel, 100), jp, str(b.alasan, 200), req.me!.name, jam],
     );
     await log(req.me, 'Guru Pengganti', 'Tambah', `${b.tanggal}`, `${jp} JP`);
     res.json({ ok: true });
@@ -651,6 +668,147 @@ export function createApp(db: Db) {
     await db.query('delete from sdm_infal where id = $1', [req.params.id]);
     await log(req.me, 'Guru Pengganti', 'Hapus', req.params.id);
     res.json({ ok: true });
+  }));
+
+  /* --------------------------------- Jadwal --------------------------------- */
+
+  async function bacaJadwal(): Promise<(SlotJadwal & { id: string })[]> {
+    const { rows } = await db.query('select * from sdm_jadwal order by hari, jam_mulai, kelas');
+    return rows.map(jadwalOut);
+  }
+  async function metaJadwal() {
+    const { rows } = await db.query(`select value, updated_at, updated_by from sdm_settings where key = 'jadwal'`);
+    return rows[0] ? { ...rows[0].value, diperbarui: rows[0].updated_at, oleh: rows[0].updated_by } : null;
+  }
+
+  app.get('/api/jadwal', auth, h(async (_req, res) => {
+    res.json({ meta: await metaJadwal(), slot: await bacaJadwal() });
+  }));
+
+  /** Ganti seluruh jadwal (hasil impor dari Google Sheets / Excel). */
+  app.put('/api/jadwal', auth, need('jadwal.manage', 'Anda tidak memiliki akses mengelola jadwal.'), h(async (req, res) => {
+    const b = req.body || {};
+    const list: any[] = Array.isArray(b.slot) ? b.slot.slice(0, 5000) : [];
+    if (!list.length) fail(400, 'Jadwal kosong.');
+    const kodeGuru: Record<string, { nama: string; mapel: string[]; pegawaiId: string | null }> = {};
+    for (const [k, v] of Object.entries(b.kodeGuru || {}) as [string, any][]) {
+      if (!/^[A-Z]{1,4}$/.test(k)) continue;
+      kodeGuru[k] = { nama: str(v?.nama, 150), mapel: Array.isArray(v?.mapel) ? v.mapel.map((m: unknown) => str(m, 150)).slice(0, 20) : [], pegawaiId: v?.pegawaiId ? String(v.pegawaiId) : null };
+    }
+    const ids = new Set((await db.query('select id from sdm_pegawai')).rows.map((r) => r.id));
+    await tx(db, async (c) => {
+      await c.query('delete from sdm_jadwal');
+      for (let i = 0; i < list.length; i += 200) {
+        const vals: unknown[] = [];
+        const tuples = list.slice(i, i + 200).map((s, j) => {
+          const kode = String(s.kode || '').toUpperCase();
+          const peg = kodeGuru[kode]?.pegawaiId;
+          vals.push(uid(), Math.min(6, Math.max(1, num(s.hari, 1))), num(s.urut), str(s.jamKe, 4), str(s.jamMulai, 5), str(s.jamSelesai, 5),
+            str(s.kelas, 20), str(s.mapel, 150), kode, peg && ids.has(peg) ? peg : null);
+          const o = j * 10;
+          return `($${o + 1},$${o + 2},$${o + 3},$${o + 4},$${o + 5},$${o + 6},$${o + 7},$${o + 8},$${o + 9},$${o + 10})`;
+        });
+        await c.query(`insert into sdm_jadwal (id, hari, urut, jam_ke, jam_mulai, jam_selesai, kelas, mapel, kode, pegawai_id) values ${tuples.join(',')}`, vals);
+      }
+      const meta = { keterangan: str(b.keterangan, 300), sumber: str(b.sumber, 200), kelas: Array.isArray(b.kelas) ? b.kelas.map((k: unknown) => str(k, 20)) : [], kodeGuru };
+      await c.query(
+        `insert into sdm_settings (key, value, updated_by) values ('jadwal', $1, $2)
+         on conflict (key) do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = now()`,
+        [JSON.stringify(meta), req.me!.name],
+      );
+    });
+    const tanpa = Object.entries(kodeGuru).filter(([, v]) => !v.pegawaiId).map(([k]) => k);
+    await log(req.me, 'Jadwal Mengajar', 'Impor', `${list.length} slot`, tanpa.length ? `Kode belum tertaut: ${tanpa.join(', ')}` : '');
+    res.json({ ok: true, slot: list.length });
+  }));
+
+  /** Ubah tautan satu kode guru ke data pegawai. */
+  app.put('/api/jadwal/kode/:kode', auth, need('jadwal.manage'), h(async (req, res) => {
+    const kode = String(req.params.kode).toUpperCase();
+    const pegawaiId = req.body?.pegawaiId ? String(req.body.pegawaiId) : null;
+    await tx(db, async (c) => {
+      await c.query('update sdm_jadwal set pegawai_id = $1 where kode = $2', [pegawaiId, kode]);
+      await c.query(
+        `update sdm_settings set value = jsonb_set(value, array['kodeGuru', $1::text, 'pegawaiId'], coalesce(to_jsonb($2::text), 'null'::jsonb)), updated_at = now()
+         where key = 'jadwal' and value->'kodeGuru' ? $1`,
+        [kode, pegawaiId],
+      );
+    });
+    await log(req.me, 'Jadwal Mengajar', 'Tautkan Kode', kode, pegawaiId || '(dilepas)');
+    res.json({ ok: true });
+  }));
+
+  /**
+   * Kebutuhan guru pengganti pada tanggal tertentu:
+   * guru yang tidak hadir (status S/I/C/DL/A atau izin disetujui) → jam mengajarnya hari itu →
+   * calon pengganti = guru yang hadir & sedang jam kosong, diurutkan paling sedikit beban.
+   */
+  app.get('/api/infal/kebutuhan', auth, need('hadir.view'), h(async (req, res) => {
+    const tanggal = isDate(req.query.tanggal) ? String(req.query.tanggal) : nowWita().tanggal;
+    const hari = dayOfWeek(tanggal);
+    const s = await getSettings();
+    const jadwal = await bacaJadwal();
+    if (!jadwal.length) return res.json({ tanggal, hari, adaJadwal: false, absen: [], sesi: [] });
+
+    const peg = (await db.query('select id, nama, jabatan from sdm_pegawai where aktif')).rows;
+    const pegById = new Map(peg.map((p) => [p.id, p]));
+    const hadirRows = (await db.query('select * from sdm_kehadiran where tanggal = $1', [tanggal])).rows.map(hadirOut);
+    const statusHariIni = new Map(hadirRows.map((k) => [k.pegawaiId, k.status]));
+    const izin = (await db.query(`select * from sdm_izin where status = 'DISETUJUI' and $1 between tanggal_mulai and tanggal_selesai`, [tanggal])).rows;
+    const absenIds = new Map<string, string>();
+    for (const k of hadirRows) if (!STATUS_HADIR[k.status].hadir && k.status !== 'L') absenIds.set(k.pegawaiId, STATUS_HADIR[k.status].label + (k.keterangan ? ` — ${k.keterangan}` : ''));
+    for (const iz of izin) if (!absenIds.has(iz.pegawai_id)) absenIds.set(iz.pegawai_id, `Izin disetujui — ${iz.alasan}`);
+
+    const infal = (await db.query('select * from sdm_infal where tanggal = $1', [tanggal])).rows.map(infalOut);
+    const info = periodeInfo(periodeDariTanggal(tanggal));
+    const beban = new Map<string, number>();
+    for (const r of (await db.query('select guru_pengganti_id, sum(jumlah_jp) jp from sdm_infal where tanggal between $1 and $2 group by 1', [info.mulai, info.selesai])).rows) {
+      beban.set(r.guru_pengganti_id, Number(r.jp));
+    }
+    const guruJadwal = new Set(jadwal.map((x) => x.pegawaiId).filter(Boolean) as string[]);
+    const sesi = sesiHari(jadwal, hari);
+
+    const absen = [...absenIds.entries()].filter(([id]) => pegById.has(id)).map(([id, alasan]) => {
+      const slot = jadwal.filter((x) => x.pegawaiId === id && x.hari === hari && x.jamKe).sort((a, b) => a.jamMulai.localeCompare(b.jamMulai));
+      return {
+        pegawaiId: id, nama: pegById.get(id)!.nama, alasan,
+        slot: slot.map((x) => {
+          const jam = `${x.jamMulai}-${x.jamSelesai}`;
+          const sudah = infal.find((i) => i.guruAbsenId === id && i.jam === jam && i.kelas === x.kelas);
+          const sibuk = sibukPada(jadwal, hari, x.jamMulai);
+          const sudahInfal = new Set(infal.filter((i) => i.jam === jam).map((i) => i.guruPenggantiId));
+          const kandidat = [...guruJadwal]
+            .filter((g) => pegById.has(g) && !absenIds.has(g) && !sibuk.has(g) && !sudahInfal.has(g))
+            .map((g) => {
+              const samaMapel = jadwal.some((y) => y.pegawaiId === g && y.mapel && y.mapel === x.mapel);
+              const samaKelas = jadwal.some((y) => y.pegawaiId === g && y.kelas === x.kelas);
+              return {
+                pegawaiId: g, nama: pegById.get(g)!.nama, jpHariIni: jpHari(jadwal, g, hari), infalPeriode: beban.get(g) || 0,
+                samaMapel, samaKelas, status: statusHariIni.get(g) || null,
+              };
+            })
+            .sort((a, b) =>
+              Number(b.samaMapel) - Number(a.samaMapel) || a.infalPeriode - b.infalPeriode ||
+              Number(b.samaKelas) - Number(a.samaKelas) || a.jpHariIni - b.jpHariIni || a.nama.localeCompare(b.nama))
+            .slice(0, 8);
+          return { jam, jamKe: x.jamKe, kelas: x.kelas, mapel: x.mapel, infal: sudah || null, kandidat };
+        }),
+      };
+    }).filter((a) => a.slot.length);
+
+    res.json({ tanggal, hari, adaJadwal: true, absen, sesi, hariKerja: s.hariKerja.includes(hari) });
+  }));
+
+  /** Jam kosong semua guru pada satu hari (untuk tabel "Jam kosong"). */
+  app.get('/api/jadwal/kosong', auth, h(async (req, res) => {
+    const hari = Math.min(6, Math.max(1, num(req.query.hari, dayOfWeek(nowWita().tanggal) || 1)));
+    const jadwal = await bacaJadwal();
+    const guru = [...new Set(jadwal.map((x) => x.pegawaiId).filter(Boolean) as string[])];
+    const sesi = sesiHari(jadwal, hari).filter((x) => x.jamKe);
+    res.json({
+      hari,
+      sesi: sesi.map((x) => ({ ...x, kosong: guru.filter((g) => !sibukPada(jadwal, hari, x.jamMulai).has(g)) })),
+    });
   }));
 
   /* --------------------------------- Kinerja -------------------------------- */
@@ -915,7 +1073,11 @@ export function createApp(db: Db) {
       const mandiri = (await db.query('select status, nilai from sdm_penilaian where pegawai_id=$1 and periode=$2 and jenis=$3', [me.pegawaiId, s.kinerja.periodeAktif, 'mandiri'])).rows[0];
       const slip = (await db.query(`select * from sdm_slip where pegawai_id=$1 and status in ('DISETUJUI','DITRANSFER') order by periode desc limit 1`, [me.pegawaiId])).rows[0];
       const izin = (await db.query(`select * from sdm_izin where pegawai_id=$1 order by created_at desc limit 5`, [me.pegawaiId])).rows;
+      const hariIniNo = dayOfWeek(tanggal);
+      const jadwalSaya = (await db.query('select * from sdm_jadwal where pegawai_id = $1 and hari = $2 order by jam_mulai', [me.pegawaiId, hariIniNo])).rows.map(jadwalOut);
+      const tugasInfal = (await db.query('select * from sdm_infal where tanggal = $1 and (guru_pengganti_id = $2 or guru_absen_id = $2) order by jam', [tanggal, me.pegawaiId])).rows.map(infalOut);
       out.saya = {
+        jadwal: jadwalSaya, tugasInfal, jpJadwal: new Set(jadwalSaya.filter((x) => x.jamKe).map((x) => x.jamMulai)).size,
         hariIni: hariIni ? hadirOut(hariIni) : null, rekap: rk, kinerja: kin, penilaianDiri: mandiri || null,
         slip: slip ? slipOut(slip) : null, izin: izin.map(izinOut),
       };

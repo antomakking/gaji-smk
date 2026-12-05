@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  LayoutDashboard, Fingerprint, LogIn, LogOut, Clock, CalendarCheck, Award, Wallet, AlertTriangle, Users, Boxes, Wrench, BookOpen, Target, TrendingUp,
+  LayoutDashboard, CalendarClock, Fingerprint, LogIn, LogOut, Clock, CalendarCheck, Award, Wallet, AlertTriangle, Users, Boxes, Wrench, BookOpen, Target, TrendingUp,
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useApp } from '../lib/app';
@@ -59,7 +59,7 @@ export default function Dashboard() {
 }
 
 function Pribadi({ d, reload, sarpras }: { d: any; reload: () => void; sarpras: any }) {
-  const { settings } = useApp();
+  const { settings, user, namaPegawai } = useApp();
   const s = d.saya;
   const h = s.hariIni;
   const [pulang, setPulang] = useState(false);
@@ -96,7 +96,7 @@ function Pribadi({ d, reload, sarpras }: { d: any; reload: () => void; sarpras: 
         {settings.absenMandiri ? (
           <div className="mt-4 flex gap-2">
             <Button className="flex-1" onClick={() => absen('masuk')} loading={busy} disabled={!!h?.jamMasuk || (h && !st?.hadir)}><LogIn className="w-4 h-4" /> Masuk</Button>
-            <Button className="flex-1" variant="secondary" onClick={() => { setJp(String(h?.jpMengajar || '')); setPulang(true); }} disabled={!h?.jamMasuk || !!h?.jamPulang}><LogOut className="w-4 h-4" /> Pulang</Button>
+            <Button className="flex-1" variant="secondary" onClick={() => { setJp(String(h?.jpMengajar || s.jpJadwal || '')); setPulang(true); }} disabled={!h?.jamMasuk || !!h?.jamPulang}><LogOut className="w-4 h-4" /> Pulang</Button>
           </div>
         ) : <p className="mt-4 text-xs text-slate-500">Absen dicatat oleh petugas kehadiran.</p>}
         <p className="mt-3 text-[11px] text-slate-400 flex items-center gap-1"><Clock className="w-3 h-3" /> Waktu dicatat dari jam server (WITA), bukan jam HP.</p>
@@ -116,6 +116,36 @@ function Pribadi({ d, reload, sarpras }: { d: any; reload: () => void; sarpras: 
         <div className="mt-4 flex flex-wrap gap-2">
           <Link to="/izin"><Button variant="secondary" size="sm">Ajukan izin / cuti</Button></Link>
         </div>
+      </Card>
+
+      <Card className="p-5 lg:col-span-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2 text-sm font-semibold text-slate-800"><CalendarClock className="w-4 h-4 text-brand-500" /> Jadwal saya hari ini</div>
+          <Link to="/jadwal" className="text-xs text-brand-600 hover:underline">Jadwal lengkap →</Link>
+        </div>
+        {s.tugasInfal?.some((t: any) => t.guruPenggantiId === user.pegawaiId) && (
+          <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
+            <div className="font-semibold text-amber-800">Tugas menggantikan (infal) hari ini</div>
+            {s.tugasInfal.filter((t: any) => t.guruPenggantiId === user.pegawaiId).map((t: any) => (
+              <div key={t.id} className="text-amber-900">{t.jam ? t.jam.replace('-', '–') : ''} · <b>{t.kelas}</b> {t.mapel} — menggantikan {namaPegawai(t.guruAbsenId).split(',')[0]}</div>
+            ))}
+          </div>
+        )}
+        {s.tugasInfal?.some((t: any) => t.guruAbsenId === user.pegawaiId) && (
+          <div className="mt-3 rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
+            Kelas Anda hari ini digantikan oleh: {s.tugasInfal.filter((t: any) => t.guruAbsenId === user.pegawaiId).map((t: any) => `${t.kelas} (${t.jam ? t.jam.replace('-', '–') : ''}) → ${namaPegawai(t.guruPenggantiId).split(',')[0]}`).join('; ')}
+          </div>
+        )}
+        {s.jadwal?.length ? (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {s.jadwal.map((j: any) => (
+              <div key={j.id} className={cn('rounded-lg px-3 py-2 text-xs', j.jamKe ? 'bg-brand-50 text-brand-900' : 'bg-slate-100 text-slate-600')}>
+                <div className="font-semibold">{j.jamKe ? `Jam ke-${j.jamKe}` : 'Kegiatan'} · {j.jamMulai}–{j.jamSelesai}</div>
+                <div>{j.kelas} · {j.mapel || 'Pendampingan'}</div>
+              </div>
+            ))}
+          </div>
+        ) : <p className="mt-3 text-sm text-slate-500">Tidak ada jadwal mengajar hari ini.</p>}
       </Card>
 
       <Card className="p-5">
@@ -163,7 +193,7 @@ function Pribadi({ d, reload, sarpras }: { d: any; reload: () => void; sarpras: 
 
       <Modal open={pulang} onClose={() => setPulang(false)} title="Absen pulang"
         footer={<><Button variant="secondary" onClick={() => setPulang(false)}>Batal</Button><Button onClick={() => absen('pulang')} loading={busy}>Simpan absen pulang</Button></>}>
-        <Field label="Jumlah JP yang Anda ajar hari ini" hint="Dipakai untuk honor jam mengajar. Petugas dapat memeriksa & mengoreksi.">
+        <Field label="Jumlah JP yang Anda ajar hari ini" hint={`Menurut jadwal: ${s.jpJadwal || 0} JP. Sesuaikan bila ada jam yang tidak terlaksana. Jam menggantikan (infal) dihitung terpisah.`}>
           <Input type="number" min={0} max={16} value={jp} onChange={(e) => setJp(e.target.value)} placeholder="0" />
         </Field>
       </Modal>

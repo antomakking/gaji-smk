@@ -23,7 +23,7 @@ export const SDM_ROLE_DESCRIPTION: Record<SdmRole, string> = {
   [SDM_ROLE.KEPSEK]: 'Memantau semua data, menyetujui izin/cuti, memfinalkan penilaian kinerja, menyetujui gaji tahap 1.',
   [SDM_ROLE.YAYASAN]: 'Memantau kinerja & penggajian, menyetujui gaji tahap akhir.',
   [SDM_ROLE.BENDAHARA]: 'Mengelola komponen gaji, menyusun & mengajukan penggajian, mencatat transfer.',
-  [SDM_ROLE.PENILAI]: 'Mencatat kehadiran & infal, menilai kinerja guru/staf binaan.',
+  [SDM_ROLE.PENILAI]: 'Mencatat kehadiran & infal, mengelola jadwal mengajar, menilai kinerja guru/staf binaan.',
   [SDM_ROLE.PIKET]: 'Mencatat kehadiran harian dan guru pengganti (infal).',
   [SDM_ROLE.GURU]: 'Absen mandiri, mengajukan izin/cuti, penilaian diri, melihat kinerja & slip gaji sendiri.',
 };
@@ -52,6 +52,7 @@ export type Permission =
   | 'hadir.manage'
   | 'izin.approve'
   | 'infal.manage'
+  | 'jadwal.manage'
   | 'kinerja.view'
   | 'kinerja.nilai'
   | 'kinerja.final'
@@ -73,6 +74,7 @@ const MATRIX: Record<Permission, SdmRole[]> = {
   'hadir.manage': [ADMIN, KEPSEK, PENILAI, PIKET],
   'izin.approve': [ADMIN, KEPSEK],
   'infal.manage': [ADMIN, KEPSEK, PENILAI, PIKET],
+  'jadwal.manage': [ADMIN, KEPSEK, PENILAI],
   'kinerja.view': [ADMIN, KEPSEK, YAYASAN, PENILAI],
   'kinerja.nilai': [ADMIN, KEPSEK, PENILAI],
   'kinerja.final': [ADMIN, KEPSEK],

@@ -117,6 +117,23 @@ create table if not exists sdm_infal (
   created_at timestamptz not null default now()
 );
 create index if not exists sdm_infal_tanggal_idx on sdm_infal (tanggal);
+alter table sdm_infal add column if not exists jam text not null default '';   -- mis. "07:40-08:20"
+
+-- Jadwal mengajar (diimpor dari Google Sheets "Jadwal SMK TP …"); satu baris = satu kelas pada satu jam.
+create table if not exists sdm_jadwal (
+  id text primary key,
+  hari integer not null,               -- 1 = Senin … 6 = Sabtu
+  urut integer not null default 0,
+  jam_ke text not null default '',     -- kosong untuk kegiatan (Adab, Dzikir Pagi, …)
+  jam_mulai text not null,
+  jam_selesai text not null,
+  kelas text not null,
+  mapel text not null default '',
+  kode text not null default '',
+  pegawai_id text references sdm_pegawai(id) on delete set null
+);
+create index if not exists sdm_jadwal_hari_idx on sdm_jadwal (hari, jam_mulai);
+create index if not exists sdm_jadwal_pegawai_idx on sdm_jadwal (pegawai_id);
 
 create table if not exists sdm_penilaian (
   id text primary key,
@@ -184,5 +201,6 @@ alter table sdm_penilaian enable row level security;
 alter table sdm_slip enable row level security;
 alter table sdm_sessions enable row level security;
 alter table sdm_logs enable row level security;
+alter table sdm_jadwal enable row level security;
 alter table sarpras_users enable row level security;
 alter table sarpras_stores enable row level security;

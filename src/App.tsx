@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, CalendarCheck, ClipboardList, Users, Wallet, Award, Settings, LogOut, Menu, History, UserCog, Repeat,
-  KeyRound, ExternalLink, X, Lock, Boxes,
+  KeyRound, ExternalLink, X, Lock, Boxes, CalendarClock,
 } from 'lucide-react';
 import { api, setUnauthorizedHandler } from './lib/api';
 import { AppProvider, useApp, type Boot } from './lib/app';
@@ -19,6 +19,7 @@ import PegawaiPage from './pages/Pegawai';
 import AkunPage from './pages/Akun';
 import PengaturanPage from './pages/Pengaturan';
 import LogPage from './pages/Log';
+import JadwalPage from './pages/Jadwal';
 
 export default function App() {
   const [boot, setBoot] = useState<Boot | null | undefined>(undefined);
@@ -52,6 +53,7 @@ const NAV: { label: string; items: NavItem[] }[] = [
     label: 'Guru & Staf',
     items: [
       { to: '/kehadiran', label: 'Kehadiran', icon: CalendarCheck },
+      { to: '/jadwal', label: 'Jadwal Mengajar', icon: CalendarClock },
       { to: '/izin', label: 'Izin & Cuti', icon: ClipboardList },
       { to: '/infal', label: 'Guru Pengganti', icon: Repeat },
       { to: '/kinerja', label: 'Kinerja', icon: Award },
@@ -145,6 +147,7 @@ function Shell() {
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/kehadiran" element={<KehadiranPage />} />
+            <Route path="/jadwal" element={<JadwalPage />} />
             <Route path="/izin" element={<IzinPage />} />
             <Route path="/infal" element={<InfalPage />} />
             <Route path="/kinerja" element={<KinerjaPage />} />
