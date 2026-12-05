@@ -43,8 +43,8 @@ export default function JadwalPage() {
             <Tab on={tab === 'kosong'} onClick={() => setTab('kosong')}>Jam kosong guru</Tab>
             {can('jadwal.manage') && <Tab on={tab === 'kode'} onClick={() => setTab('kode')}>Kode guru</Tab>}
           </div>
-          {tab === 'guru' && <PerGuru slot={data.slot} hariAda={hariAda} awal={user.pegawaiId || ''} />}
-          {tab === 'kelas' && <PerKelas slot={data.slot} hariAda={hariAda} kelas={data.meta?.kelas || []} />}
+          {tab === 'guru' && <PerGuru slot={data.slot} hariAda={hariAda} awal={user.pegawaiId || ''} hariAwal={new Date(`${now.tanggal}T00:00:00Z`).getUTCDay()} />}
+          {tab === 'kelas' && <PerKelas slot={data.slot} hariAda={hariAda} kelas={data.meta?.kelas || []} hariAwal={new Date(`${now.tanggal}T00:00:00Z`).getUTCDay()} />}
           {tab === 'kosong' && <JamKosong slot={data.slot} hariAda={hariAda} hariAwal={new Date(`${now.tanggal}T00:00:00Z`).getUTCDay()} />}
           {tab === 'kode' && data.meta && <KodeGuru meta={data.meta} slot={data.slot} onSaved={reload} />}
         </>
@@ -54,7 +54,45 @@ export default function JadwalPage() {
   );
 }
 
-function Grid({ slot, hariAda, isi }: { slot: Slot[]; hariAda: number[]; isi: (hari: number, jamMulai: string) => React.ReactNode }) {
+/** Singkatan mapel panjang agar sel tabel rapi; nama lengkap tetap tampil sebagai tooltip. */
+const SINGKATAN: [RegExp, string][] = [
+  [/pemrograman berbasis teks.*multimedia/i, 'PBTGM'],
+  [/pemrograman web\s*(&|dan)\s*perangkat bergerak/i, 'PWPB'],
+  [/kreativitas.*kewirausahaan/i, 'KIK'],
+  [/dasar-?dasar program keahlian/i, 'DDPK'],
+  [/koding dan (ai|kecerdasan artifi)/i, 'Koding & AI'],
+  [/tahfi[dz]{1,2}h? dan tahsin/i, 'Tahfidz'],
+  [/bimbingan konseling/i, 'BK'],
+  [/pendidikan pancasila/i, 'PPKn'],
+  [/pendidikan agama|^pai$/i, 'PAI'],
+  [/proyek ipas/i, 'IPAS'],
+  [/bhs\.?\s*inggris|bahasa inggris/i, 'B. Inggris'],
+  [/bhs\.?\s*indonesia|bahasa indonesia/i, 'B. Indonesia'],
+  [/bahasa arab/i, 'B. Arab'],
+];
+export const singkat = (m: string) => SINGKATAN.find(([re]) => re.test(m))?.[1] ?? m;
+const pakaiSingkatan = (slot: Slot[]) => [...new Set(slot.map((s) => s.mapel).filter((m) => m && singkat(m) !== m))]
+  .map((m) => [singkat(m), m] as const).filter(([a], i, arr) => arr.findIndex(([b]) => b === a) === i).sort();
+
+function useLayarKecil() {
+  const q = '(max-width: 767px)';
+  const [kecil, setKecil] = useState(() => typeof window !== 'undefined' && window.matchMedia(q).matches);
+  useEffect(() => {
+    const m = window.matchMedia(q);
+    const fn = () => setKecil(m.matches);
+    m.addEventListener('change', fn);
+    return () => m.removeEventListener('change', fn);
+  }, []);
+  return kecil;
+}
+
+function Grid({ slot, hariAda, isi, subJudul, hariAwal }: {
+  slot: Slot[]; hariAda: number[]; isi: (hari: number, jamMulai: string) => React.ReactNode;
+  subJudul?: (hari: number) => React.ReactNode; hariAwal?: number;
+}) {
+  const kecil = useLayarKecil();
+  const [hariHp, setHariHp] = useState(hariAwal && hariAda.includes(hariAwal) ? hariAwal : hariAda[0]);
+  const tampil = kecil ? [hariHp] : hariAda;
   // baris = gabungan semua jam (urut waktu) dari jadwal
   const jam = useMemo(() => {
     const m = new Map<string, { jamMulai: string; jamSelesai: string; jamKe: string }>();
@@ -65,77 +103,125 @@ function Grid({ slot, hariAda, isi }: { slot: Slot[]; hariAda: number[]; isi: (h
     }
     return [...m.values()].sort((a, b) => a.jamMulai.localeCompare(b.jamMulai));
   }, [slot]);
+  const legenda = useMemo(() => pakaiSingkatan(slot), [slot]);
+
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-xs border-collapse">
-        <thead><tr className="bg-slate-50 text-slate-500">
-          <th className="px-2 py-2 text-left font-medium w-24">Jam</th>
-          {hariAda.map((h) => <th key={h} className="px-2 py-2 text-left font-medium">{HARI[h]}</th>)}
-        </tr></thead>
-        <tbody>
-          {jam.map((j) => (
-            <tr key={j.jamMulai} className="border-t border-slate-100 align-top">
-              <td className="px-2 py-1.5 text-slate-500 whitespace-nowrap">{j.jamKe ? <b className="text-slate-700">{j.jamKe}</b> : '·'} {j.jamMulai}–{j.jamSelesai}</td>
-              {hariAda.map((h) => <td key={h} className="px-1.5 py-1">{isi(h, j.jamMulai)}</td>)}
+    <div>
+      {kecil && (
+        <div className="flex gap-1 p-3 border-b border-slate-100 overflow-x-auto">
+          {hariAda.map((h) => <Button key={h} size="sm" variant={h === hariHp ? 'primary' : 'secondary'} onClick={() => setHariHp(h)}>{HARI[h]}</Button>)}
+        </div>
+      )}
+      <div className="overflow-auto max-h-[70vh]">
+        <table className={cn('w-full table-fixed border-separate border-spacing-0 text-[13px]', !kecil && 'min-w-[880px]')}>
+          <colgroup>
+            <col className="w-[104px]" />
+            {tampil.map((h) => <col key={h} />)}
+          </colgroup>
+          <thead>
+            <tr>
+              <th className="sticky top-0 left-0 z-20 bg-slate-50 border-b border-slate-200 px-3 py-2.5 text-left text-xs font-semibold text-slate-500">Jam</th>
+              {tampil.map((h) => (
+                <th key={h} className="sticky top-0 z-10 bg-slate-50 border-b border-l border-slate-200 px-3 py-2.5 text-left">
+                  <div className="text-sm font-semibold text-slate-800">{HARI[h]}</div>
+                  {subJudul && <div className="text-[11px] font-normal text-slate-500">{subJudul(h)}</div>}
+                </th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {jam.map((j) => {
+              const kegiatan = !j.jamKe;
+              return (
+                <tr key={j.jamMulai} className={kegiatan ? 'bg-slate-50/60' : ''}>
+                  <td className="sticky left-0 z-[5] bg-white border-b border-slate-100 px-3 py-2 align-top">
+                    <div className={cn('font-semibold', kegiatan ? 'text-slate-400 text-xs' : 'text-slate-800')}>{kegiatan ? 'Kegiatan' : `Jam ${j.jamKe}`}</div>
+                    <div className="text-[11px] text-slate-500 tabular-nums">{j.jamMulai}–{j.jamSelesai}</div>
+                  </td>
+                  {tampil.map((h) => (
+                    <td key={h} className={cn('border-b border-l border-slate-100 p-1.5 align-top', kegiatan ? 'h-11' : 'h-[58px]')}>{isi(h, j.jamMulai)}</td>
+                  ))}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {legenda.length > 0 && (
+        <div className="px-4 py-3 border-t border-slate-100 text-[11px] text-slate-500 leading-relaxed">
+          <span className="font-semibold text-slate-600">Singkatan: </span>
+          {legenda.map(([a, b], i) => <span key={a}>{i > 0 && ' · '}<b className="text-slate-700">{a}</b> = {b}</span>)}
+        </div>
+      )}
     </div>
   );
 }
 
-function PerGuru({ slot, hariAda, awal }: { slot: Slot[]; hariAda: number[]; awal: string }) {
-  const { pegawai, namaPegawai } = useApp();
-  const guru = useMemo(() => pegawai.filter((p) => slot.some((s) => s.pegawaiId === p.id)), [pegawai, slot]);
+/** Kartu isi sel: judul tebal + keterangan, tinggi seragam, teks panjang dipotong rapi. */
+function Sel({ judul, ket, title, nada = 'pelajaran' }: { judul: React.ReactNode; ket?: React.ReactNode; title?: string; nada?: 'pelajaran' | 'kegiatan' | 'kosong' }) {
+  return (
+    <div title={title} className={cn('h-full rounded-lg px-2 py-1.5 leading-tight overflow-hidden',
+      nada === 'pelajaran' && 'bg-sky-50 border-l-[3px] border-sky-500 text-slate-800',
+      nada === 'kegiatan' && 'bg-slate-100 border-l-[3px] border-slate-300 text-slate-500',
+      nada === 'kosong' && 'bg-emerald-50 border-l-[3px] border-emerald-400 text-emerald-700 flex items-center')}>
+      <div className="font-semibold truncate">{judul}</div>
+      {ket && <div className="text-[11px] opacity-80 truncate mt-0.5">{ket}</div>}
+    </div>
+  );
+}
+
+function PerGuru({ slot, hariAda, awal, hariAwal }: { slot: Slot[]; hariAda: number[]; awal: string; hariAwal?: number }) {
+  const { pegawai } = useApp();
+  const guru = useMemo(() => pegawai.filter((p) => slot.some((s) => s.pegawaiId === p.id)).sort((a, b) => a.nama.localeCompare(b.nama)), [pegawai, slot]);
   const [id, setId] = useState(guru.some((g) => g.id === awal) ? awal : guru[0]?.id || '');
   const milik = slot.filter((s) => s.pegawaiId === id);
   const jpMinggu = new Set(milik.filter((s) => s.jamKe).map((s) => `${s.hari}|${s.jamMulai}`)).size;
-  const jamAdaPerHari = (h: number) => new Set(slot.filter((s) => s.hari === h).map((s) => s.jamMulai));
+  const jpHariIni = (h: number) => new Set(milik.filter((s) => s.hari === h && s.jamKe).map((s) => s.jamMulai)).size;
+  const adaPelajaran = useMemo(() => new Set(slot.filter((x) => x.jamKe).map((x) => `${x.hari}|${x.jamMulai}`)), [slot]);
   return (
     <Card>
       <div className="flex flex-wrap items-center gap-3 p-4 border-b border-slate-100">
-        <Select value={id} onChange={(e) => setId(e.target.value)} className="w-80">
+        <Select value={id} onChange={(e) => setId(e.target.value)} className="w-full sm:w-80">
           {guru.map((g) => <option key={g.id} value={g.id}>{g.nama}</option>)}
         </Select>
         <Badge color="brand">{jpMinggu} JP/minggu</Badge>
-        <span className="text-xs text-slate-500">Sel kosong berwarna hijau = jam kosong (bisa diminta menjadi guru pengganti).</span>
+        <span className="flex items-center gap-3 text-[11px] text-slate-500">
+          <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-sky-50 border-l-[3px] border-sky-500" /> Mengajar</span>
+          <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-emerald-50 border-l-[3px] border-emerald-400" /> Jam kosong (bisa infal)</span>
+          <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-slate-100 border-l-[3px] border-slate-300" /> Kegiatan</span>
+        </span>
       </div>
       {id ? (
-        <Grid slot={slot} hariAda={hariAda} isi={(h, jm) => {
+        <Grid slot={slot} hariAda={hariAda} hariAwal={hariAwal} subJudul={(h) => `${jpHariIni(h)} JP`} isi={(h, jm) => {
           const s = milik.filter((x) => x.hari === h && x.jamMulai === jm);
-          if (s.length) return s.map((x) => (
-            <div key={x.kelas} className={cn('rounded-md px-1.5 py-1 mb-0.5', x.jamKe ? 'bg-brand-100 text-brand-900' : 'bg-slate-100 text-slate-600')}>
-              <b>{x.kelas}</b> <span className="block truncate max-w-40">{x.mapel || (x.jamKe ? '' : 'Kegiatan')}</span>
-            </div>
-          ));
-          const adaPelajaran = slot.some((x) => x.hari === h && x.jamMulai === jm && x.jamKe);
-          return jamAdaPerHari(h).has(jm) && adaPelajaran ? <div className="rounded-md px-1.5 py-1 bg-emerald-50 text-emerald-700">kosong</div> : null;
+          if (s.length) {
+            const x = s[0];
+            const kelas = s.map((y) => y.kelas).join(', ');
+            return <Sel nada={x.jamKe ? 'pelajaran' : 'kegiatan'} judul={kelas} ket={x.mapel ? singkat(x.mapel) : x.jamKe ? 'Kelas SMP' : 'Pendampingan'} title={`${kelas} — ${x.mapel || 'Kelas SMP'}`} />;
+          }
+          return adaPelajaran.has(`${h}|${jm}`) ? <Sel nada="kosong" judul="Kosong" /> : null;
         }} />
       ) : <Empty>Belum ada guru yang tertaut ke jadwal.</Empty>}
-      {id && <p className="px-4 py-2 text-[11px] text-slate-500 border-t border-slate-100">{namaPegawai(id)}</p>}
     </Card>
   );
 }
 
-function PerKelas({ slot, hariAda, kelas }: { slot: Slot[]; hariAda: number[]; kelas: string[] }) {
+function PerKelas({ slot, hariAda, kelas, hariAwal }: { slot: Slot[]; hariAda: number[]; kelas: string[]; hariAwal?: number }) {
   const { namaPegawai } = useApp();
   const daftar = kelas.length ? kelas : [...new Set(slot.map((s) => s.kelas))];
   const [k, setK] = useState(daftar.find((x) => x.startsWith('10')) || daftar[0] || '');
   const milik = slot.filter((s) => s.kelas === k);
+  const pendek = (id?: string | null, kode?: string) => (id ? namaPegawai(id).replace(/^(gr|ust|ustadz|ustadzah)\.?\s+/i, '').split(',')[0] : kode || '-');
   return (
     <Card>
-      <div className="flex items-center gap-3 p-4 border-b border-slate-100">
-        <Select value={k} onChange={(e) => setK(e.target.value)} className="w-40">{daftar.map((x) => <option key={x}>{x}</option>)}</Select>
+      <div className="flex flex-wrap items-center gap-2 p-4 border-b border-slate-100">
+        {daftar.map((x) => <Button key={x} size="sm" variant={x === k ? 'primary' : 'secondary'} onClick={() => setK(x)}>{x}</Button>)}
       </div>
-      <Grid slot={slot} hariAda={hariAda} isi={(h, jm) => {
+      <Grid slot={slot} hariAda={hariAda} hariAwal={hariAwal} subJudul={(h) => `${new Set(milik.filter((s) => s.hari === h && s.jamKe).map((s) => s.jamMulai)).size} JP`} isi={(h, jm) => {
         const x = milik.find((s) => s.hari === h && s.jamMulai === jm);
-        return x ? (
-          <div className={cn('rounded-md px-1.5 py-1', x.jamKe ? 'bg-brand-50' : 'bg-slate-100')}>
-            <span className="block truncate max-w-44 font-medium">{x.mapel || '—'}</span>
-            <span className="text-slate-500">{x.pegawaiId ? namaPegawai(x.pegawaiId).split(',')[0] : x.kode}</span>
-          </div>
-        ) : null;
+        if (!x) return null;
+        const nama = pendek(x.pegawaiId, x.kode);
+        return <Sel nada={x.jamKe ? 'pelajaran' : 'kegiatan'} judul={x.mapel ? singkat(x.mapel) : '—'} ket={nama} title={`${x.mapel || '—'} — ${x.pegawaiId ? namaPegawai(x.pegawaiId) : x.kode}`} />;
       }} />
     </Card>
   );
@@ -148,7 +234,7 @@ function JamKosong({ slot, hariAda, hariAwal }: { slot: Slot[]; hariAda: number[
   const sesi = sesiHari(slot, hari).filter((s) => s.jamKe);
   return (
     <Card>
-      <div className="flex items-center gap-2 p-4 border-b border-slate-100">
+      <div className="flex items-center gap-2 p-4 border-b border-slate-100 overflow-x-auto">
         {hariAda.map((h) => <Button key={h} size="sm" variant={h === hari ? 'primary' : 'secondary'} onClick={() => setHari(h)}>{HARI[h]}</Button>)}
       </div>
       <ul className="divide-y divide-slate-100">
@@ -156,10 +242,13 @@ function JamKosong({ slot, hariAda, hariAwal }: { slot: Slot[]; hariAda: number[
           const sibuk = sibukPada(slot, hari, s.jamMulai);
           const kosong = guru.filter((g) => !sibuk.has(g)).sort((a, b) => namaPegawai(a).localeCompare(namaPegawai(b)));
           return (
-            <li key={s.key} className="px-4 py-2.5 flex flex-col md:flex-row gap-2">
-              <span className="w-36 shrink-0 text-sm"><b>Jam ke-{s.jamKe}</b> <span className="text-slate-500">{s.jamMulai}–{s.jamSelesai}</span></span>
-              <div className="flex flex-wrap gap-1">
-                {kosong.length ? kosong.map((g) => <Badge key={g} color="green">{namaPegawai(g).split(',')[0]}</Badge>) : <span className="text-xs text-slate-400">Semua guru mengajar</span>}
+            <li key={s.key} className="px-4 py-3 grid grid-cols-1 md:grid-cols-[150px_1fr] gap-2 md:items-start">
+              <div>
+                <div className="text-sm font-semibold text-slate-800">Jam {s.jamKe}</div>
+                <div className="text-[11px] text-slate-500 tabular-nums">{s.jamMulai}–{s.jamSelesai} · {kosong.length} guru kosong</div>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {kosong.length ? kosong.map((g) => <Badge key={g} color="green" className="text-xs px-2.5 py-1">{namaPegawai(g).replace(/^(gr|ust|ustadz|ustadzah)\.?\s+/i, '').split(',')[0]}</Badge>) : <span className="text-xs text-slate-400">Semua guru mengajar</span>}
               </div>
             </li>
           );

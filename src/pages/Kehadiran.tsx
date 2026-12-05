@@ -37,7 +37,7 @@ export default function KehadiranPage() {
 
 export function Tab({ on, children, onClick }: { on: boolean; children: React.ReactNode; onClick: () => void }) {
   return (
-    <button onClick={onClick} className={cn('px-3 py-2 text-sm -mb-px border-b-2 transition-colors', on ? 'border-brand-600 text-brand-800 font-medium' : 'border-transparent text-slate-500 hover:text-slate-800')}>
+    <button onClick={onClick} className={cn('px-3 py-2 text-sm -mb-px border-b-2 transition-colors whitespace-nowrap shrink-0', on ? 'border-brand-600 text-brand-800 font-medium' : 'border-transparent text-slate-500 hover:text-slate-800')}>
       {children}
     </button>
   );
