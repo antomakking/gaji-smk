@@ -1,0 +1,584 @@
+/**
+ * Model data & aturan bisnis bersama (server + browser):
+ * periode gaji, kode kehadiran, instrumen kinerja, dan rumus penggajian.
+ */
+
+/* --------------------------------- Kehadiran -------------------------------- */
+
+export const STATUS_HADIR = {
+  H: { label: 'Hadir', short: 'H', color: 'green', hadir: true },
+  T: { label: 'Terlambat', short: 'T', color: 'amber', hadir: true },
+  DL: { label: 'Dinas Luar', short: 'DL', color: 'sky', hadir: true },
+  S: { label: 'Sakit', short: 'S', color: 'violet', hadir: false },
+  I: { label: 'Izin', short: 'I', color: 'slate', hadir: false },
+  C: { label: 'Cuti', short: 'C', color: 'slate', hadir: false },
+  A: { label: 'Alpa (tanpa keterangan)', short: 'A', color: 'rose', hadir: false },
+  L: { label: 'Libur / Tidak terjadwal', short: 'L', color: 'zinc', hadir: false },
+} as const;
+export type StatusHadir = keyof typeof STATUS_HADIR;
+export const STATUS_HADIR_KEYS = Object.keys(STATUS_HADIR) as StatusHadir[];
+
+export interface Kehadiran {
+  id: string;
+  pegawaiId: string;
+  tanggal: string;
+  status: StatusHadir;
+  jamMasuk: string;
+  jamPulang: string;
+  menitTerlambat: number;
+  jpMengajar: number;
+  jamLembur: number;
+  metode: 'admin' | 'mandiri' | 'izin';
+  keterangan: string;
+  dicatatOleh: string;
+}
+
+export interface RekapHadir {
+  hariKerja: number;
+  tercatat: number;
+  hadir: number; // H + T + DL
+  tepatWaktu: number; // H + DL
+  terlambat: number;
+  menitTerlambat: number;
+  sakit: number;
+  izin: number;
+  cuti: number;
+  alpa: number;
+  jpMengajar: number;
+  jamLembur: number;
+  persenHadir: number; // terhadap hari kerja
+  persenTepatWaktu: number; // terhadap hari hadir
+}
+
+export function rekapKehadiran(list: Kehadiran[], hariKerja: number): RekapHadir {
+  const r: RekapHadir = {
+    hariKerja, tercatat: list.length, hadir: 0, tepatWaktu: 0, terlambat: 0, menitTerlambat: 0,
+    sakit: 0, izin: 0, cuti: 0, alpa: 0, jpMengajar: 0, jamLembur: 0, persenHadir: 0, persenTepatWaktu: 0,
+  };
+  for (const k of list) {
+    if (STATUS_HADIR[k.status]?.hadir) r.hadir++;
+    if (k.status === 'H' || k.status === 'DL') r.tepatWaktu++;
+    if (k.status === 'T') { r.terlambat++; r.menitTerlambat += Number(k.menitTerlambat) || 0; }
+    if (k.status === 'S') r.sakit++;
+    if (k.status === 'I') r.izin++;
+    if (k.status === 'C') r.cuti++;
+    if (k.status === 'A') r.alpa++;
+    r.jpMengajar += Number(k.jpMengajar) || 0;
+    r.jamLembur += Number(k.jamLembur) || 0;
+  }
+  r.persenHadir = hariKerja ? Math.round((r.hadir / hariKerja) * 1000) / 10 : 0;
+  r.persenTepatWaktu = r.hadir ? Math.round((r.tepatWaktu / r.hadir) * 1000) / 10 : 0;
+  return r;
+}
+
+/** Menit terlambat dari jam masuk (HH:mm) terhadap batas jam masuk + toleransi. */
+export function hitungTerlambat(jamMasuk: string, batas: string, toleransi = 0) {
+  const toMin = (s: string) => {
+    const [h, m] = s.split(':').map(Number);
+    return (h || 0) * 60 + (m || 0);
+  };
+  if (!/^\d{1,2}:\d{2}/.test(jamMasuk)) return 0;
+  const telat = toMin(jamMasuk) - toMin(batas) - toleransi;
+  return telat > 0 ? telat + toleransi : 0;
+}
+
+/* --------------------------------- Pengaturan ------------------------------- */
+
+export interface Settings {
+  sekolah: {
+    nama: string;
+    alamat: string;
+    kota: string;
+    kepsek: string;
+    kepsekNiy: string;
+    bendahara: string;
+    bendaharaNiy: string;
+    ketuaYayasan: string;
+    linkSarpras: string;
+  };
+  jamMasuk: string;
+  toleransiMenit: number;
+  jamPulang: string;
+  /** 0 = Minggu … 6 = Sabtu */
+  hariKerja: number[];
+  hariLibur: { tanggal: string; keterangan: string }[];
+  /** Absen mandiri oleh guru melalui aplikasi */
+  absenMandiri: boolean;
+  tarif: {
+    potonganTerlambatPerMenit: number;
+    potonganAlpaPerHari: number;
+    infalPerJp: number;
+    ijazah: Record<string, number>;
+    linier: number;
+    perTahunPengalaman: number;
+    perTahunMasaKerja: number;
+  };
+  kinerja: {
+    periodeAktif: string;
+    bobotAtasan: number; // persen; sisanya penilaian diri
+    kaitkanTunjangan: boolean;
+    faktorTunjangan: Record<Predikat, number>; // persen
+  };
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  sekolah: {
+    nama: 'SMK IT Ibnul Qayyim Makassar',
+    alamat: '',
+    kota: 'Makassar',
+    kepsek: 'Anto, S.E.I., M.E., Gr., MCF.',
+    kepsekNiy: '',
+    bendahara: '',
+    bendaharaNiy: '',
+    ketuaYayasan: '',
+    linkSarpras: 'https://sim-sarpras-nine.vercel.app',
+  },
+  jamMasuk: '07:15',
+  toleransiMenit: 0,
+  jamPulang: '15:30',
+  hariKerja: [1, 2, 3, 4, 5, 6],
+  hariLibur: [],
+  absenMandiri: true,
+  tarif: {
+    potonganTerlambatPerMenit: 1500,
+    potonganAlpaPerHari: 20000,
+    infalPerJp: 7500,
+    ijazah: { SMA: 200000, D1: 225000, D2: 250000, D3: 275000, S1: 300000, S2: 500000, S3: 500000 },
+    linier: 50000,
+    perTahunPengalaman: 50000,
+    perTahunMasaKerja: 50000,
+  },
+  kinerja: {
+    periodeAktif: '2026/2027 Ganjil',
+    bobotAtasan: 80,
+    kaitkanTunjangan: true,
+    faktorTunjangan: { 'Amat Baik': 100, Baik: 100, Cukup: 75, Kurang: 50, 'Sangat Kurang': 25 },
+  },
+};
+
+export function mergeSettings(raw: unknown): Settings {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<Settings>;
+  return {
+    ...DEFAULT_SETTINGS,
+    ...r,
+    sekolah: { ...DEFAULT_SETTINGS.sekolah, ...(r.sekolah || {}) },
+    tarif: {
+      ...DEFAULT_SETTINGS.tarif,
+      ...(r.tarif || {}),
+      ijazah: { ...DEFAULT_SETTINGS.tarif.ijazah, ...(r.tarif?.ijazah || {}) },
+    },
+    kinerja: {
+      ...DEFAULT_SETTINGS.kinerja,
+      ...(r.kinerja || {}),
+      faktorTunjangan: { ...DEFAULT_SETTINGS.kinerja.faktorTunjangan, ...(r.kinerja?.faktorTunjangan || {}) },
+    },
+  };
+}
+
+/* ---------------------------------- Periode --------------------------------- */
+
+export const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+export const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+
+/**
+ * Periode gaji "YYYY-MM": kehadiran & JP dihitung 23 bulan sebelumnya s.d. 22 bulan berjalan,
+ * gaji dibayarkan mulai tanggal 25 (aturan yang sudah berlaku di aplikasi lama).
+ */
+export function periodeInfo(periode: string) {
+  const [y, m] = periode.split('-').map(Number);
+  const py = m === 1 ? y - 1 : y;
+  const pm = m === 1 ? 12 : m - 1;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return {
+    tahun: y,
+    bulan: m,
+    label: `${BULAN[m - 1]} ${y}`,
+    mulai: `${py}-${pad(pm)}-23`,
+    selesai: `${y}-${pad(m)}-22`,
+    bayar: `${y}-${pad(m)}-25`,
+    labelCutoff: `23 ${BULAN[pm - 1]} ${py} s.d. 22 ${BULAN[m - 1]} ${y}`,
+  };
+}
+
+/** Periode gaji yang mencakup tanggal tertentu. */
+export function periodeDariTanggal(tanggal: string) {
+  const [y, m, d] = tanggal.split('-').map(Number);
+  if (d <= 22) return `${y}-${String(m).padStart(2, '0')}`;
+  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+}
+
+export function eachDate(mulai: string, selesai: string) {
+  const out: string[] = [];
+  const d = new Date(`${mulai}T00:00:00Z`);
+  const end = new Date(`${selesai}T00:00:00Z`);
+  while (d <= end && out.length < 400) {
+    out.push(d.toISOString().slice(0, 10));
+    d.setUTCDate(d.getUTCDate() + 1);
+  }
+  return out;
+}
+
+export const dayOfWeek = (tanggal: string) => new Date(`${tanggal}T00:00:00Z`).getUTCDay();
+
+export function hariKerjaDalam(mulai: string, selesai: string, s: Settings) {
+  const libur = new Set(s.hariLibur.map((h) => h.tanggal));
+  return eachDate(mulai, selesai).filter((t) => s.hariKerja.includes(dayOfWeek(t)) && !libur.has(t));
+}
+
+/** Tanggal & jam saat ini di Makassar (WITA, UTC+8). */
+export function nowWita() {
+  const d = new Date(Date.now() + 8 * 3600_000);
+  const iso = d.toISOString();
+  return { tanggal: iso.slice(0, 10), jam: iso.slice(11, 16) };
+}
+
+/* --------------------------------- Kinerja ---------------------------------- */
+
+export type Predikat = 'Amat Baik' | 'Baik' | 'Cukup' | 'Kurang' | 'Sangat Kurang';
+
+export function predikat(nilai: number): Predikat {
+  if (nilai >= 91) return 'Amat Baik';
+  if (nilai >= 76) return 'Baik';
+  if (nilai >= 61) return 'Cukup';
+  if (nilai >= 51) return 'Kurang';
+  return 'Sangat Kurang';
+}
+
+export interface Indikator {
+  key: string;
+  label: string;
+  bukti: string; // bukti/sumber penilaian
+  auto?: 'kehadiran';
+}
+export interface Aspek {
+  key: string;
+  label: string;
+  bobot: number; // persen
+  indikator: Indikator[];
+}
+
+/** Rubrik umum skor 1–4. */
+export const RUBRIK: Record<number, string> = {
+  1: 'Belum terlihat / jarang dilakukan',
+  2: 'Kadang dilakukan, perlu pendampingan',
+  3: 'Konsisten dilakukan sesuai standar',
+  4: 'Konsisten, melampaui standar & menjadi teladan',
+};
+
+/**
+ * Instrumen kinerja guru — merujuk kompetensi guru (pedagogik, profesional,
+ * kepribadian, sosial) ditambah kedisiplinan & tugas, disesuaikan dengan SMK vokasi berbasis IT & pesantren.
+ */
+export const INSTRUMEN_GURU: Aspek[] = [
+  {
+    key: 'pedagogik', label: 'Pedagogik (Pembelajaran)', bobot: 30,
+    indikator: [
+      { key: 'p1', label: 'Menyusun modul ajar/RPP & perangkat sebelum mengajar', bukti: 'Modul ajar, ATP, jurnal' },
+      { key: 'p2', label: 'Melaksanakan pembelajaran aktif, berpusat pada siswa', bukti: 'Supervisi kelas' },
+      { key: 'p3', label: 'Melakukan asesmen dan memberi umpan balik tepat waktu', bukti: 'Daftar nilai, rapor' },
+      { key: 'p4', label: 'Memanfaatkan teknologi/media digital dalam pembelajaran', bukti: 'LMS, media ajar' },
+    ],
+  },
+  {
+    key: 'profesional', label: 'Profesional (Keahlian)', bobot: 25,
+    indikator: [
+      { key: 'r1', label: 'Menguasai materi & mengaitkan dengan kebutuhan DU/DI', bukti: 'Supervisi, proyek siswa' },
+      { key: 'r2', label: 'Mengikuti pengembangan diri (pelatihan, sertifikasi, MGMP)', bukti: 'Sertifikat, laporan' },
+      { key: 'r3', label: 'Menghasilkan karya/inovasi (bahan ajar, produk, publikasi)', bukti: 'Karya, publikasi' },
+    ],
+  },
+  {
+    key: 'kepribadian', label: 'Kepribadian & Keteladanan', bobot: 15,
+    indikator: [
+      { key: 'k1', label: 'Berakhlak islami & menjadi teladan bagi siswa', bukti: 'Pengamatan, masukan' },
+      { key: 'k2', label: 'Jujur, amanah, dan bertanggung jawab atas tugas', bukti: 'Pengamatan' },
+    ],
+  },
+  {
+    key: 'sosial', label: 'Sosial (Komunikasi & Kerja Sama)', bobot: 10,
+    indikator: [
+      { key: 's1', label: 'Berkomunikasi santun dengan siswa, orang tua, dan rekan', bukti: 'Masukan warga sekolah' },
+      { key: 's2', label: 'Aktif bekerja sama dalam tim/kegiatan sekolah', bukti: 'Kepanitiaan, rapat' },
+    ],
+  },
+  {
+    key: 'disiplin', label: 'Kedisiplinan & Tugas Tambahan', bobot: 20,
+    indikator: [
+      { key: 'd1', label: 'Kehadiran & ketepatan waktu (otomatis dari data kehadiran)', bukti: 'Data kehadiran', auto: 'kehadiran' },
+      { key: 'd2', label: 'Tertib administrasi (jurnal, absensi siswa, nilai)', bukti: 'Dokumen administrasi' },
+      { key: 'd3', label: 'Melaksanakan tugas tambahan/piket sesuai amanah', bukti: 'Laporan tugas' },
+    ],
+  },
+];
+
+export const INSTRUMEN_TENDIK: Aspek[] = [
+  {
+    key: 'hasil', label: 'Kualitas & Hasil Kerja', bobot: 35,
+    indikator: [
+      { key: 'h1', label: 'Hasil kerja akurat, rapi, dan sesuai standar', bukti: 'Dokumen kerja' },
+      { key: 'h2', label: 'Menyelesaikan pekerjaan tepat waktu', bukti: 'Target/tenggat' },
+      { key: 'h3', label: 'Menguasai aplikasi & prosedur kerja di bidangnya', bukti: 'Pengamatan' },
+    ],
+  },
+  {
+    key: 'layanan', label: 'Pelayanan & Inisiatif', bobot: 25,
+    indikator: [
+      { key: 'l1', label: 'Melayani siswa, guru, dan tamu dengan ramah & cepat', bukti: 'Masukan pengguna layanan' },
+      { key: 'l2', label: 'Berinisiatif memperbaiki cara kerja', bukti: 'Usulan, perbaikan' },
+    ],
+  },
+  {
+    key: 'pribadi', label: 'Akhlak & Kerja Sama', bobot: 20,
+    indikator: [
+      { key: 'a1', label: 'Berakhlak islami, jujur, dan amanah', bukti: 'Pengamatan' },
+      { key: 'a2', label: 'Bekerja sama dan berkomunikasi baik dalam tim', bukti: 'Pengamatan' },
+    ],
+  },
+  {
+    key: 'disiplin', label: 'Kedisiplinan', bobot: 20,
+    indikator: [
+      { key: 'd1', label: 'Kehadiran & ketepatan waktu (otomatis dari data kehadiran)', bukti: 'Data kehadiran', auto: 'kehadiran' },
+      { key: 'd2', label: 'Mematuhi tata tertib & prosedur kerja', bukti: 'Pengamatan' },
+    ],
+  },
+];
+
+export const instrumenUntuk = (jenis: string) => (jenis === 'tendik' ? INSTRUMEN_TENDIK : INSTRUMEN_GURU);
+
+/** Skor otomatis kedisiplinan (1–4) dari rekap kehadiran. */
+export function skorKehadiran(r: Pick<RekapHadir, 'persenHadir' | 'persenTepatWaktu' | 'tercatat'>) {
+  if (!r.tercatat) return 0;
+  const gabungan = r.persenHadir * 0.6 + r.persenTepatWaktu * 0.4;
+  if (gabungan >= 95) return 4;
+  if (gabungan >= 85) return 3;
+  if (gabungan >= 75) return 2;
+  return 1;
+}
+
+/** Nilai 0–100 dari skor indikator (rata-rata tertimbang per aspek). Indikator kosong diabaikan. */
+export function hitungNilai(instrumen: Aspek[], skor: Record<string, number>) {
+  let total = 0;
+  let bobot = 0;
+  for (const a of instrumen) {
+    const vals = a.indikator.map((i) => Number(skor[i.key]) || 0).filter((v) => v > 0);
+    if (!vals.length) continue;
+    const rata = vals.reduce((s, v) => s + v, 0) / vals.length;
+    total += (rata / 4) * 100 * a.bobot;
+    bobot += a.bobot;
+  }
+  return bobot ? Math.round((total / bobot) * 100) / 100 : 0;
+}
+
+/** Nilai akhir = bobot atasan × nilai atasan + sisanya × nilai diri. */
+export function nilaiAkhir(atasan: number | undefined, mandiri: number | undefined, bobotAtasan: number) {
+  if (!atasan) return undefined;
+  if (!mandiri) return atasan;
+  return Math.round((atasan * bobotAtasan + mandiri * (100 - bobotAtasan))) / 100;
+}
+
+/* -------------------------------- Penggajian -------------------------------- */
+
+export interface Komponen {
+  gajiPokok: number;
+  tjKepsek: number;
+  tjWakasek: number;
+  tjWaliKelas: number;
+  tjItOfficer: number;
+  tjDkm: number;
+  tjAsrama: number;
+  tjBendahara: number;
+  tjPj: number;
+  tjJabatanLain: number;
+  /** null/undefined = otomatis sesuai jenjang pendidikan */
+  tjIjazah?: number | null;
+  linier: boolean;
+  tahunPengalaman: number;
+  tahunMasaKerja: number;
+  tjKinerja: number;
+  tarifJp: number;
+  tarifTransport: number;
+  tarifLembur: number;
+  tjKeluarga: number;
+  tjVokasi: number;
+  potBpjsKes: number;
+  potBpjsTk: number;
+  potKas: number;
+}
+
+export const DEFAULT_KOMPONEN: Komponen = {
+  gajiPokok: 0, tjKepsek: 0, tjWakasek: 0, tjWaliKelas: 0, tjItOfficer: 0, tjDkm: 0, tjAsrama: 0,
+  tjBendahara: 0, tjPj: 0, tjJabatanLain: 0, tjIjazah: null, linier: false, tahunPengalaman: 0,
+  tahunMasaKerja: 0, tjKinerja: 0, tarifJp: 18000, tarifTransport: 20000, tarifLembur: 20000,
+  tjKeluarga: 0, tjVokasi: 0, potBpjsKes: 0, potBpjsTk: 0, potKas: 0,
+};
+
+export const KOMPONEN_LABEL: Record<keyof Komponen, string> = {
+  gajiPokok: 'Gaji pokok',
+  tjKepsek: 'Tunjangan Kepala Sekolah',
+  tjWakasek: 'Tunjangan Wakil Kepala Sekolah',
+  tjWaliKelas: 'Tunjangan Wali Kelas',
+  tjItOfficer: 'Tunjangan IT Officer',
+  tjDkm: 'Tunjangan DKM',
+  tjAsrama: 'Tunjangan Asrama',
+  tjBendahara: 'Tunjangan Bendahara',
+  tjPj: 'Tunjangan Penanggung Jawab (PJ)',
+  tjJabatanLain: 'Tunjangan jabatan lain',
+  tjIjazah: 'Tunjangan ijazah (kosong = otomatis)',
+  linier: 'Linier dengan kompetensi',
+  tahunPengalaman: 'Tahun pengalaman',
+  tahunMasaKerja: 'Tahun masa kerja di sekolah',
+  tjKinerja: 'Tunjangan kinerja (dasar)',
+  tarifJp: 'Honor per JP mengajar',
+  tarifTransport: 'Transport per hari hadir',
+  tarifLembur: 'Lembur per jam',
+  tjKeluarga: 'Tunjangan keluarga',
+  tjVokasi: 'Tunjangan khusus vokasi/IT',
+  potBpjsKes: 'Potongan BPJS Kesehatan',
+  potBpjsTk: 'Potongan BPJS Ketenagakerjaan',
+  potKas: 'Potongan kas sekolah',
+};
+
+export interface Penyesuaian {
+  insentifLain?: number;
+  koreksiPenerimaan?: number;
+  potPinjaman?: number;
+  potKoperasi?: number;
+  koreksiPotongan?: number;
+  potLain?: number;
+  catatan?: string;
+}
+
+export const PENYESUAIAN_LABEL: Record<Exclude<keyof Penyesuaian, 'catatan'>, string> = {
+  insentifLain: 'Insentif lain (mis. kajian, kegiatan)',
+  koreksiPenerimaan: 'Koreksi penerimaan',
+  potPinjaman: 'Potongan pinjaman',
+  potKoperasi: 'Potongan koperasi',
+  koreksiPotongan: 'Koreksi potongan',
+  potLain: 'Potongan lain',
+};
+
+export interface DasarGaji {
+  hadir: number;
+  alpa: number;
+  menitTerlambat: number;
+  jpMengajar: number;
+  jamLembur: number;
+  jpMenggantikan: number;
+  jpDigantikan: number;
+  predikatKinerja?: Predikat;
+  nilaiKinerja?: number;
+}
+
+export interface BarisGaji {
+  kode: string;
+  label: string;
+  jumlah: number;
+  ket?: string;
+}
+
+export interface HasilGaji {
+  penerimaan: BarisGaji[];
+  potongan: BarisGaji[];
+  totalPenerimaan: number;
+  totalPotongan: number;
+  gajiBersih: number;
+  dasar: DasarGaji;
+  faktorKinerja: number;
+}
+
+const rp = (n: number) => `Rp${Math.round(n).toLocaleString('id-ID')}`;
+
+/**
+ * Rumus penggajian (diturunkan dari aturan aplikasi gaji-smk sebelumnya).
+ * Pegawai "Non Induk" hanya menerima honor JP mengajar & infal.
+ */
+export function hitungGaji(
+  peg: { pendidikan: string; statusInduk: string },
+  komponenRaw: Partial<Komponen>,
+  dasar: DasarGaji,
+  s: Settings,
+  adj: Penyesuaian = {},
+): HasilGaji {
+  const k = { ...DEFAULT_KOMPONEN, ...komponenRaw };
+  const nonInduk = /non/i.test(peg.statusInduk || '');
+  const t = s.tarif;
+  const P: BarisGaji[] = [];
+  const D: BarisGaji[] = [];
+  const add = (arr: BarisGaji[], kode: string, label: string, jumlah: number, ket?: string) => {
+    const j = Math.round(Number(jumlah) || 0);
+    if (j !== 0) arr.push({ kode, label, jumlah: j, ket });
+  };
+
+  let faktorKinerja = 1;
+  if (!nonInduk) {
+    add(P, 'gajiPokok', 'Gaji pokok', k.gajiPokok);
+    add(P, 'tjKepsek', 'Tunjangan Kepala Sekolah', k.tjKepsek);
+    add(P, 'tjWakasek', 'Tunjangan Wakil Kepala Sekolah', k.tjWakasek);
+    add(P, 'tjWaliKelas', 'Tunjangan Wali Kelas', k.tjWaliKelas);
+    add(P, 'tjItOfficer', 'Tunjangan IT Officer', k.tjItOfficer);
+    add(P, 'tjDkm', 'Tunjangan DKM', k.tjDkm);
+    add(P, 'tjAsrama', 'Tunjangan Asrama', k.tjAsrama);
+    add(P, 'tjBendahara', 'Tunjangan Bendahara', k.tjBendahara);
+    add(P, 'tjPj', 'Tunjangan PJ', k.tjPj);
+    add(P, 'tjJabatanLain', 'Tunjangan jabatan lain', k.tjJabatanLain);
+    const jenjang = (peg.pendidikan || '').toUpperCase();
+    const ijazah = k.tjIjazah === null || k.tjIjazah === undefined || (k.tjIjazah as unknown) === '' ? t.ijazah[jenjang] ?? 0 : Number(k.tjIjazah);
+    add(P, 'tjIjazah', `Tunjangan ijazah (${jenjang || '-'})`, ijazah);
+    add(P, 'tjKompetensi', 'Tunjangan kompetensi (linier)', k.linier ? t.linier : 0);
+    add(P, 'tjPengalaman', 'Tunjangan pengalaman', k.tahunPengalaman * t.perTahunPengalaman, `${k.tahunPengalaman} th × ${rp(t.perTahunPengalaman)}`);
+    add(P, 'tjMasaKerja', 'Tunjangan masa kerja', k.tahunMasaKerja * t.perTahunMasaKerja, `${k.tahunMasaKerja} th × ${rp(t.perTahunMasaKerja)}`);
+    if (s.kinerja.kaitkanTunjangan && dasar.predikatKinerja) {
+      faktorKinerja = (s.kinerja.faktorTunjangan[dasar.predikatKinerja] ?? 100) / 100;
+    }
+    add(
+      P, 'tjKinerja', 'Tunjangan kinerja', k.tjKinerja * faktorKinerja,
+      dasar.predikatKinerja && s.kinerja.kaitkanTunjangan ? `${Math.round(faktorKinerja * 100)}% (predikat ${dasar.predikatKinerja})` : undefined,
+    );
+    add(P, 'transport', 'Tunjangan kehadiran/transport', dasar.hadir * k.tarifTransport, `${dasar.hadir} hari × ${rp(k.tarifTransport)}`);
+  }
+  add(P, 'honorJp', 'Honor jam mengajar', dasar.jpMengajar * k.tarifJp, `${dasar.jpMengajar} JP × ${rp(k.tarifJp)}`);
+  add(P, 'honorInfal', 'Honor mengganti (infal)', dasar.jpMenggantikan * t.infalPerJp, `${dasar.jpMenggantikan} JP × ${rp(t.infalPerJp)}`);
+  if (!nonInduk) {
+    add(P, 'lembur', 'Honor lembur', dasar.jamLembur * k.tarifLembur, `${dasar.jamLembur} jam × ${rp(k.tarifLembur)}`);
+    add(P, 'tjKeluarga', 'Tunjangan keluarga', k.tjKeluarga);
+    add(P, 'tjVokasi', 'Tunjangan khusus vokasi/IT', k.tjVokasi);
+    add(P, 'insentifLain', 'Insentif lain', adj.insentifLain || 0);
+    add(P, 'koreksiPenerimaan', 'Koreksi penerimaan', adj.koreksiPenerimaan || 0);
+
+    add(D, 'potTerlambat', 'Potongan keterlambatan', dasar.menitTerlambat * t.potonganTerlambatPerMenit, `${dasar.menitTerlambat} menit × ${rp(t.potonganTerlambatPerMenit)}`);
+    add(D, 'potAlpa', 'Potongan tidak hadir tanpa keterangan', dasar.alpa * t.potonganAlpaPerHari, `${dasar.alpa} hari × ${rp(t.potonganAlpaPerHari)}`);
+  }
+  add(D, 'potInfal', 'Potongan JP digantikan (infal)', dasar.jpDigantikan * t.infalPerJp, `${dasar.jpDigantikan} JP × ${rp(t.infalPerJp)}`);
+  if (!nonInduk) {
+    add(D, 'potBpjsKes', 'BPJS Kesehatan', k.potBpjsKes);
+    add(D, 'potBpjsTk', 'BPJS Ketenagakerjaan', k.potBpjsTk);
+    add(D, 'potKas', 'Kas sekolah', k.potKas);
+    add(D, 'potPinjaman', 'Pinjaman', adj.potPinjaman || 0);
+    add(D, 'potKoperasi', 'Koperasi', adj.potKoperasi || 0);
+    add(D, 'koreksiPotongan', 'Koreksi potongan', adj.koreksiPotongan || 0);
+    add(D, 'potLain', 'Potongan lain', adj.potLain || 0);
+  }
+  const totalPenerimaan = P.reduce((a, b) => a + b.jumlah, 0);
+  const totalPotongan = D.reduce((a, b) => a + b.jumlah, 0);
+  return {
+    penerimaan: P,
+    potongan: D,
+    totalPenerimaan,
+    totalPotongan,
+    gajiBersih: Math.max(0, totalPenerimaan - totalPotongan),
+    dasar,
+    faktorKinerja,
+  };
+}
+
+export const STATUS_SLIP = {
+  DRAF: 'Draf',
+  DIAJUKAN: 'Diajukan ke Kepala Sekolah',
+  DISETUJUI_KEPSEK: 'Disetujui Kepsek, menunggu Yayasan',
+  DISETUJUI: 'Disetujui, siap transfer',
+  DITRANSFER: 'Sudah ditransfer',
+  DITOLAK: 'Dikembalikan untuk revisi',
+} as const;
+export type StatusSlip = keyof typeof STATUS_SLIP;
+
+export const formatRp = (n: number) => `Rp ${Math.round(Number(n) || 0).toLocaleString('id-ID')}`;

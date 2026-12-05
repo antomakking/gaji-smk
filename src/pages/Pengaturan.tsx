@@ -1,0 +1,104 @@
+import React, { useState } from 'react';
+import { Settings as Gear, Save, Plus, Trash2 } from 'lucide-react';
+import { api } from '../lib/api';
+import { useApp } from '../lib/app';
+import { Button, Card, Field, Input, PageHeader, Select, run } from '../components/ui';
+import { HARI, type Settings, type Predikat } from '../shared/model';
+
+export default function PengaturanPage() {
+  const { settings, setSettings } = useApp();
+  const [s, setS] = useState<Settings>(structuredClone(settings));
+  const [busy, setBusy] = useState(false);
+  const sek = (k: keyof Settings['sekolah'], v: string) => setS({ ...s, sekolah: { ...s.sekolah, [k]: v } });
+  const tarif = (k: keyof Omit<Settings['tarif'], 'ijazah'>, v: string) => setS({ ...s, tarif: { ...s.tarif, [k]: Number(v) || 0 } });
+
+  const simpan = async () => {
+    setBusy(true);
+    const r = await run(() => api<{ settings: Settings }>('/settings', { method: 'PUT', body: s }), 'Pengaturan tersimpan.');
+    setBusy(false);
+    if (r) setSettings(r.settings);
+  };
+
+  return (
+    <div>
+      <PageHeader icon={Gear} kicker="Administrasi" title="Pengaturan" desc="Aturan jam kerja, tarif, dan kebijakan kinerja. Perubahan tarif berlaku saat gaji dihitung (ulang); slip yang sudah diajukan tidak berubah."
+        actions={<Button onClick={simpan} loading={busy}><Save className="w-4 h-4" /> Simpan</Button>} />
+      <div className="grid lg:grid-cols-2 gap-4">
+        <Card title="Identitas & penandatangan" className="pb-4">
+          <div className="px-4 grid sm:grid-cols-2 gap-3">
+            <Field label="Nama sekolah" className="sm:col-span-2"><Input value={s.sekolah.nama} onChange={(e) => sek('nama', e.target.value)} /></Field>
+            <Field label="Alamat" className="sm:col-span-2"><Input value={s.sekolah.alamat} onChange={(e) => sek('alamat', e.target.value)} /></Field>
+            <Field label="Kota (tempat tanda tangan)"><Input value={s.sekolah.kota} onChange={(e) => sek('kota', e.target.value)} /></Field>
+            <Field label="Ketua Yayasan"><Input value={s.sekolah.ketuaYayasan} onChange={(e) => sek('ketuaYayasan', e.target.value)} /></Field>
+            <Field label="Kepala Sekolah"><Input value={s.sekolah.kepsek} onChange={(e) => sek('kepsek', e.target.value)} /></Field>
+            <Field label="NIY Kepala Sekolah"><Input value={s.sekolah.kepsekNiy} onChange={(e) => sek('kepsekNiy', e.target.value)} /></Field>
+            <Field label="Bendahara"><Input value={s.sekolah.bendahara} onChange={(e) => sek('bendahara', e.target.value)} /></Field>
+            <Field label="NIY Bendahara"><Input value={s.sekolah.bendaharaNiy} onChange={(e) => sek('bendaharaNiy', e.target.value)} /></Field>
+            <Field label="Alamat SIM Sarpras" className="sm:col-span-2" hint="Tautan di menu samping."><Input value={s.sekolah.linkSarpras} onChange={(e) => sek('linkSarpras', e.target.value)} /></Field>
+          </div>
+        </Card>
+
+        <Card title="Jam kerja & kehadiran" className="pb-4">
+          <div className="px-4 grid sm:grid-cols-3 gap-3">
+            <Field label="Batas jam masuk"><Input type="time" value={s.jamMasuk} onChange={(e) => setS({ ...s, jamMasuk: e.target.value })} /></Field>
+            <Field label="Toleransi (menit)"><Input type="number" min={0} value={s.toleransiMenit} onChange={(e) => setS({ ...s, toleransiMenit: Number(e.target.value) || 0 })} /></Field>
+            <Field label="Jam pulang"><Input type="time" value={s.jamPulang} onChange={(e) => setS({ ...s, jamPulang: e.target.value })} /></Field>
+            <Field label="Absen mandiri oleh guru" className="sm:col-span-3"><Select value={s.absenMandiri ? '1' : '0'} onChange={(e) => setS({ ...s, absenMandiri: e.target.value === '1' })}><option value="1">Aktif — guru absen sendiri dari HP/laptop</option><option value="0">Nonaktif — hanya petugas yang mencatat</option></Select></Field>
+            <div className="sm:col-span-3">
+              <div className="text-xs font-medium text-slate-600 mb-1">Hari kerja</div>
+              <div className="flex flex-wrap gap-2">{HARI.map((h, i) => (
+                <label key={h} className="flex items-center gap-1.5 text-sm border border-slate-200 rounded-lg px-2.5 py-1.5">
+                  <input type="checkbox" checked={s.hariKerja.includes(i)} onChange={(e) => setS({ ...s, hariKerja: e.target.checked ? [...s.hariKerja, i].sort() : s.hariKerja.filter((d) => d !== i) })} /> {h}
+                </label>
+              ))}</div>
+            </div>
+            <div className="sm:col-span-3">
+              <div className="flex items-center justify-between mb-1"><span className="text-xs font-medium text-slate-600">Hari libur (tidak dihitung hari kerja)</span>
+                <Button size="sm" variant="ghost" onClick={() => setS({ ...s, hariLibur: [...s.hariLibur, { tanggal: '', keterangan: '' }] })}><Plus className="w-3.5 h-3.5" /> Tambah</Button></div>
+              <div className="space-y-1.5">{s.hariLibur.map((h, i) => (
+                <div key={i} className="flex gap-2">
+                  <Input type="date" className="w-40" value={h.tanggal} onChange={(e) => setS({ ...s, hariLibur: s.hariLibur.map((x, j) => (j === i ? { ...x, tanggal: e.target.value } : x)) })} />
+                  <Input placeholder="Keterangan" value={h.keterangan} onChange={(e) => setS({ ...s, hariLibur: s.hariLibur.map((x, j) => (j === i ? { ...x, keterangan: e.target.value } : x)) })} />
+                  <Button variant="ghost" size="sm" onClick={() => setS({ ...s, hariLibur: s.hariLibur.filter((_, j) => j !== i) })}><Trash2 className="w-4 h-4" /></Button>
+                </div>
+              ))}</div>
+            </div>
+          </div>
+        </Card>
+
+        <Card title="Tarif & potongan" className="pb-4">
+          <div className="px-4 grid sm:grid-cols-2 gap-3">
+            <Field label="Potongan terlambat per menit"><Input type="number" value={s.tarif.potonganTerlambatPerMenit} onChange={(e) => tarif('potonganTerlambatPerMenit', e.target.value)} /></Field>
+            <Field label="Potongan alpa per hari"><Input type="number" value={s.tarif.potonganAlpaPerHari} onChange={(e) => tarif('potonganAlpaPerHari', e.target.value)} /></Field>
+            <Field label="Honor/potongan infal per JP"><Input type="number" value={s.tarif.infalPerJp} onChange={(e) => tarif('infalPerJp', e.target.value)} /></Field>
+            <Field label="Tunjangan kompetensi linier"><Input type="number" value={s.tarif.linier} onChange={(e) => tarif('linier', e.target.value)} /></Field>
+            <Field label="Tunjangan per tahun pengalaman"><Input type="number" value={s.tarif.perTahunPengalaman} onChange={(e) => tarif('perTahunPengalaman', e.target.value)} /></Field>
+            <Field label="Tunjangan per tahun masa kerja"><Input type="number" value={s.tarif.perTahunMasaKerja} onChange={(e) => tarif('perTahunMasaKerja', e.target.value)} /></Field>
+            <div className="sm:col-span-2">
+              <div className="text-xs font-medium text-slate-600 mb-1">Tunjangan ijazah per jenjang</div>
+              <div className="grid grid-cols-4 gap-2">{Object.keys(s.tarif.ijazah).map((j) => (
+                <Field key={j} label={j}><Input type="number" value={s.tarif.ijazah[j]} onChange={(e) => setS({ ...s, tarif: { ...s.tarif, ijazah: { ...s.tarif.ijazah, [j]: Number(e.target.value) || 0 } } })} /></Field>
+              ))}</div>
+            </div>
+          </div>
+        </Card>
+
+        <Card title="Kebijakan kinerja" className="pb-4">
+          <div className="px-4 grid sm:grid-cols-2 gap-3">
+            <Field label="Periode penilaian aktif" hint='Format: "2026/2027 Ganjil" atau "2026/2027 Genap"'><Input value={s.kinerja.periodeAktif} onChange={(e) => setS({ ...s, kinerja: { ...s.kinerja, periodeAktif: e.target.value } })} /></Field>
+            <Field label="Bobot penilaian atasan (%)" hint="Sisanya dari penilaian diri."><Input type="number" min={50} max={100} value={s.kinerja.bobotAtasan} onChange={(e) => setS({ ...s, kinerja: { ...s.kinerja, bobotAtasan: Number(e.target.value) || 80 } })} /></Field>
+            <Field label="Kaitkan tunjangan kinerja dengan predikat" className="sm:col-span-2">
+              <Select value={s.kinerja.kaitkanTunjangan ? '1' : '0'} onChange={(e) => setS({ ...s, kinerja: { ...s.kinerja, kaitkanTunjangan: e.target.value === '1' } })}>
+                <option value="1">Ya — tunjangan kinerja dibayar sesuai persentase predikat</option><option value="0">Tidak — tunjangan kinerja dibayar penuh</option>
+              </Select>
+            </Field>
+            {s.kinerja.kaitkanTunjangan && (Object.keys(s.kinerja.faktorTunjangan) as Predikat[]).map((p) => (
+              <Field key={p} label={`${p} (%)`}><Input type="number" min={0} max={150} value={s.kinerja.faktorTunjangan[p]} onChange={(e) => setS({ ...s, kinerja: { ...s.kinerja, faktorTunjangan: { ...s.kinerja.faktorTunjangan, [p]: Number(e.target.value) || 0 } } })} /></Field>
+            ))}
+            <p className="sm:col-span-2 text-[11px] text-slate-500">Pegawai yang belum memiliki penilaian final tetap menerima tunjangan kinerja 100%. Predikat: Amat Baik ≥ 91, Baik 76–90, Cukup 61–75, Kurang 51–60, Sangat Kurang ≤ 50.</p>
+          </div>
+        </Card>
+      </div>
+    </div>
+  );
+}

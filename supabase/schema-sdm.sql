@@ -1,0 +1,188 @@
+-- =============================================================================
+-- SIM SDM Guru — SMK IT Ibnul Qayyim (Kinerja, Kehadiran & Penggajian)
+-- Berjalan di proyek Supabase YANG SAMA dengan SIM Sarpras.
+--
+-- Pembagian data antar aplikasi:
+--   sarpras_users   → akun login BERSAMA (email & kata sandi sama di kedua aplikasi).
+--                     Peran khusus aplikasi SDM disimpan di kolom data->>'sdmRole'.
+--   sarpras_stores  → data SIM Sarpras; dibaca (read-only) oleh aplikasi SDM.
+--   sdm_*           → data milik aplikasi SDM; dapat dibaca SIM Sarpras.
+--
+-- Dijalankan otomatis oleh server saat pertama terhubung; aman dijalankan ulang.
+-- Keamanan: RLS aktif tanpa policy (sama dengan SIM Sarpras) sehingga kunci
+-- publik Supabase tidak bisa membaca data. Hanya server aplikasi yang mengakses.
+-- =============================================================================
+
+-- Tabel akun bersama (sudah dibuat SIM Sarpras; dibuat di sini hanya bila belum ada).
+create table if not exists sarpras_users (
+  id text primary key,
+  email text not null unique,
+  name text not null,
+  role text not null,
+  status text not null default 'Aktif',
+  password_hash text not null,
+  default_password boolean not null default false,
+  data jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+create table if not exists sarpras_stores (
+  key text primary key,
+  value jsonb,
+  version integer not null default 1,
+  updated_at timestamptz not null default now(),
+  updated_by text
+);
+
+create table if not exists sdm_settings (
+  key text primary key,
+  value jsonb not null,
+  updated_at timestamptz not null default now(),
+  updated_by text
+);
+
+create table if not exists sdm_pegawai (
+  id text primary key,
+  user_id text unique,                 -- tautan ke sarpras_users.id (akun login)
+  nama text not null,
+  jenis text not null default 'guru',  -- guru | tendik
+  status_pegawai text not null default 'GTY', -- GTY | GTT | PTY | PTT
+  status_induk text not null default 'Induk', -- Induk | Non Induk
+  jabatan text not null default '',
+  tugas_tambahan text not null default '',
+  pendidikan text not null default 'S1',
+  jurusan text not null default '',
+  tmt date,
+  niy text not null default '',
+  nip text not null default '',
+  nuptk text not null default '',
+  nik text not null default '',
+  jenis_kelamin text not null default '',
+  tempat_lahir text not null default '',
+  tanggal_lahir date,
+  email text not null default '',
+  no_hp text not null default '',
+  bank text not null default '',
+  no_rekening text not null default '',
+  atas_nama_rekening text not null default '',
+  npwp text not null default '',
+  komponen jsonb not null default '{}'::jsonb, -- komponen gaji tetap
+  aktif boolean not null default true,
+  urutan integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists sdm_kehadiran (
+  id text primary key,
+  pegawai_id text not null references sdm_pegawai(id) on delete cascade,
+  tanggal date not null,
+  status text not null,                -- H T DL S I C A L
+  jam_masuk text not null default '',
+  jam_pulang text not null default '',
+  menit_terlambat integer not null default 0,
+  jp_mengajar numeric not null default 0,
+  jam_lembur numeric not null default 0,
+  metode text not null default 'admin', -- admin | mandiri | izin
+  keterangan text not null default '',
+  dicatat_oleh text not null default '',
+  updated_at timestamptz not null default now(),
+  unique (pegawai_id, tanggal)
+);
+create index if not exists sdm_kehadiran_tanggal_idx on sdm_kehadiran (tanggal);
+
+create table if not exists sdm_izin (
+  id text primary key,
+  pegawai_id text not null references sdm_pegawai(id) on delete cascade,
+  jenis text not null,                 -- S I C DL
+  tanggal_mulai date not null,
+  tanggal_selesai date not null,
+  alasan text not null default '',
+  status text not null default 'DIAJUKAN', -- DIAJUKAN | DISETUJUI | DITOLAK
+  diputuskan_oleh text not null default '',
+  diputuskan_at timestamptz,
+  catatan text not null default '',
+  created_at timestamptz not null default now()
+);
+
+create table if not exists sdm_infal (
+  id text primary key,
+  tanggal date not null,
+  guru_absen_id text not null references sdm_pegawai(id) on delete cascade,
+  guru_pengganti_id text not null references sdm_pegawai(id) on delete cascade,
+  kelas text not null default '',
+  mapel text not null default '',
+  jumlah_jp numeric not null default 0,
+  alasan text not null default '',
+  dicatat_oleh text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists sdm_infal_tanggal_idx on sdm_infal (tanggal);
+
+create table if not exists sdm_penilaian (
+  id text primary key,
+  pegawai_id text not null references sdm_pegawai(id) on delete cascade,
+  periode text not null,               -- mis. "2026/2027 Ganjil"
+  jenis text not null,                 -- mandiri | atasan
+  penilai_id text not null default '',
+  penilai_nama text not null default '',
+  skor jsonb not null default '{}'::jsonb,
+  nilai numeric not null default 0,
+  kekuatan text not null default '',
+  pengembangan text not null default '',
+  rencana_tindak_lanjut text not null default '',
+  status text not null default 'DRAF', -- DRAF | FINAL
+  updated_at timestamptz not null default now(),
+  unique (pegawai_id, periode, jenis)
+);
+
+create table if not exists sdm_slip (
+  id text primary key,
+  periode text not null,               -- YYYY-MM
+  pegawai_id text not null references sdm_pegawai(id) on delete cascade,
+  rincian jsonb not null,              -- seluruh komponen & dasar perhitungan
+  penyesuaian jsonb not null default '{}'::jsonb, -- input manual per periode
+  total_penerimaan numeric not null default 0,
+  total_potongan numeric not null default 0,
+  gaji_bersih numeric not null default 0,
+  status text not null default 'DRAF', -- DRAF | DIAJUKAN | DISETUJUI_KEPSEK | DISETUJUI | DITRANSFER | DITOLAK
+  riwayat jsonb not null default '[]'::jsonb,
+  updated_at timestamptz not null default now(),
+  unique (periode, pegawai_id)
+);
+
+create table if not exists sdm_sessions (
+  token text primary key,
+  user_id text not null,
+  expires_at timestamptz not null
+);
+create index if not exists sdm_sessions_user_idx on sdm_sessions (user_id);
+
+create table if not exists sdm_logs (
+  id bigint generated always as identity primary key,
+  time timestamptz not null default now(),
+  user_id text,
+  user_name text not null,
+  role text not null,
+  menu text not null,
+  action text not null,
+  target text not null,
+  details text not null default ''
+);
+create index if not exists sdm_logs_time_idx on sdm_logs (time desc);
+
+-- Ringkasan pegawai untuk dibaca SIM Sarpras (tanpa data gaji & data pribadi sensitif).
+create or replace view sdm_v_pegawai_ringkas with (security_invoker = true) as
+  select p.id, p.user_id, p.nama, p.jenis, p.status_pegawai, p.jabatan, p.tugas_tambahan, p.niy, p.email, p.no_hp, p.aktif
+  from sdm_pegawai p;
+
+alter table sdm_settings enable row level security;
+alter table sdm_pegawai enable row level security;
+alter table sdm_kehadiran enable row level security;
+alter table sdm_izin enable row level security;
+alter table sdm_infal enable row level security;
+alter table sdm_penilaian enable row level security;
+alter table sdm_slip enable row level security;
+alter table sdm_sessions enable row level security;
+alter table sdm_logs enable row level security;
+alter table sarpras_users enable row level security;
+alter table sarpras_stores enable row level security;

@@ -1,0 +1,55 @@
+# SIM SDM Guru — SMK IT Ibnul Qayyim Makassar
+
+Aplikasi pendamping guru & tenaga kependidikan untuk **kehadiran, kinerja, dan penggajian**.
+Berjalan di **database Supabase yang sama dengan SIM Sarpras** — satu akun login untuk kedua aplikasi.
+
+| Menu | Isi |
+|---|---|
+| **Dasbor** | Absen mandiri (jam server WITA), rekap kehadiran pribadi, nilai & rencana tindak lanjut kinerja, slip terakhir, peminjaman/laporan kerusakan dari SIM Sarpras. Pimpinan melihat kehadiran hari ini, keterlambatan, sebaran predikat kinerja, dan daftar guru yang perlu pendampingan. |
+| **Kehadiran** | Lembar harian (status, jam masuk/pulang, JP mengajar, lembur), rekap per periode gaji (unduh CSV), riwayat pribadi. |
+| **Izin & Cuti** | Guru mengajukan → Kepala Sekolah memutuskan → kehadiran terisi otomatis. |
+| **Guru Pengganti** | Catatan infal: honor untuk pengganti, potongan untuk yang digantikan. |
+| **Kinerja** | Penilaian diri + penilaian atasan per semester (instrumen guru & tendik, skor 1–4, kedisiplinan otomatis dari kehadiran), nilai akhir & predikat, rencana tindak lanjut (coaching). |
+| **Penggajian** | Hitung otomatis dari kehadiran (23 s.d. 22), JP, infal, dan kinerja; penyesuaian per slip; alur Draf → Kepala Sekolah → Yayasan → Transfer; slip PDF & rekap transfer. |
+| **Administrasi** | Data pegawai & komponen gaji, akun & peran (buat akun massal dengan kata sandi sementara), pengaturan tarif/jam kerja/kebijakan kinerja, log aktivitas. |
+
+## Berbagi database dengan SIM Sarpras
+
+```
+                 ┌──────────────── Supabase "SIM Sarpras" ────────────────┐
+ SIM Sarpras ───►│ sarpras_users  (akun BERSAMA: email, kata sandi)       │◄─── SIM SDM Guru
+                 │ sarpras_stores (data aset, peminjaman, pemeliharaan)   │──► dibaca SIM SDM
+                 │ sdm_*          (pegawai, kehadiran, izin, infal,       │◄── milik SIM SDM
+                 │                 penilaian, slip, pengaturan, log)      │
+                 │ sdm_v_pegawai_ringkas (view tanpa gaji, utk Sarpras)   │──► dapat dibaca SIM Sarpras
+                 └────────────────────────────────────────────────────────┘
+```
+
+- **Satu akun**: login & ganti kata sandi berlaku di kedua aplikasi. Peran SIM SDM disimpan terpisah (`data.sdmRole`) sehingga peran di SIM Sarpras tidak berubah.
+- **Aman berjalan paralel**: tabel SIM SDM berawalan `sdm_`; sesi login terpisah (`sdm_sessions`); setiap perubahan akun menaikkan versi `iq-users` sehingga SIM Sarpras memuat ulang daftar pengguna dan tidak menimpa perubahan.
+- **Keamanan**: semua tabel memakai Row Level Security tanpa policy — kunci publik Supabase tidak bisa membaca data; hanya server aplikasi (koneksi `DATABASE_URL`) yang mengakses. Data gaji hanya terlihat oleh Admin SDM, Bendahara, Kepala Sekolah, dan Ketua Yayasan; guru hanya melihat slip miliknya setelah disetujui.
+
+## Hosting di Vercel
+
+1. Vercel → **Add New Project** → impor repo ini (build command sudah diatur di `vercel.json`).
+2. **Settings → Environment Variables**: `DATABASE_URL` = connection string yang **sama persis** dengan milik SIM Sarpras (Supabase → Connect → Transaction pooler, port 6543).
+3. **Settings → Functions → Region**: samakan dengan SIM Sarpras (Supabase `ap-southeast-2` → **Sydney (syd1)**).
+4. Deploy. Tabel `sdm_*` dibuat otomatis saat pertama terhubung (skema: `supabase/schema-sdm.sql`).
+
+## Langkah pertama
+
+1. Login dengan akun Admin Utama SIM Sarpras (otomatis menjadi **Admin SDM**).
+2. **Pengaturan**: periksa jam masuk, hari kerja, tarif, penandatangan, periode kinerja aktif.
+3. **Data Pegawai**: lengkapi email & komponen gaji.
+4. **Akun & Peran**: pilih pegawai → **Buat akun** → cetak kata sandi sementara; atur peran (Bendahara, Tim Penilai, Petugas Kehadiran, Ketua Yayasan).
+
+## Pengembangan
+
+```bash
+cp .env.example .env   # isi DATABASE_URL
+npm install
+npm run dev            # API :3001 + Vite :5174
+npm run lint && npm run build
+```
+
+Struktur: `server/` (API Express + Postgres), `src/shared/` (peran, rumus gaji, instrumen kinerja — dipakai server & browser), `src/pages/` (halaman), `supabase/schema-sdm.sql` (skema).

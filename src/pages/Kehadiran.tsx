@@ -1,0 +1,264 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { CalendarCheck, ChevronLeft, ChevronRight, Save, Download, CheckCircle2 } from 'lucide-react';
+import { api } from '../lib/api';
+import { useApp } from '../lib/app';
+import { Badge, Button, Card, Empty, Input, PageHeader, Select, Spinner, cn, fmtTanggal, run } from '../components/ui';
+import { HARI, STATUS_HADIR, STATUS_HADIR_KEYS, hitungTerlambat, periodeDariTanggal, periodeInfo, type Kehadiran, type RekapHadir, type StatusHadir } from '../shared/model';
+
+const shiftDate = (t: string, n: number) => {
+  const d = new Date(`${t}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+const shiftPeriode = (p: string, n: number) => {
+  const [y, m] = p.split('-').map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + n, 1));
+  return d.toISOString().slice(0, 7);
+};
+
+export default function KehadiranPage() {
+  const { can } = useApp();
+  const [tab, setTab] = useState<'harian' | 'rekap' | 'saya'>(can('hadir.view') ? 'harian' : 'saya');
+  return (
+    <div>
+      <PageHeader icon={CalendarCheck} kicker="Guru & Staf" title="Kehadiran"
+        desc="Catatan kehadiran harian menjadi dasar tunjangan transport, honor JP mengajar, potongan keterlambatan, dan skor kedisiplinan pada penilaian kinerja." />
+      <div className="flex gap-1 mb-4 border-b border-slate-200">
+        {can('hadir.view') && <Tab on={tab === 'harian'} onClick={() => setTab('harian')}>Lembar harian</Tab>}
+        {can('hadir.view') && <Tab on={tab === 'rekap'} onClick={() => setTab('rekap')}>Rekap periode</Tab>}
+        <Tab on={tab === 'saya'} onClick={() => setTab('saya')}>Kehadiran saya</Tab>
+      </div>
+      {tab === 'harian' && <LembarHarian />}
+      {tab === 'rekap' && <Rekap />}
+      {tab === 'saya' && <Saya />}
+    </div>
+  );
+}
+
+export function Tab({ on, children, onClick }: { on: boolean; children: React.ReactNode; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className={cn('px-3 py-2 text-sm -mb-px border-b-2 transition-colors', on ? 'border-brand-600 text-brand-800 font-medium' : 'border-transparent text-slate-500 hover:text-slate-800')}>
+      {children}
+    </button>
+  );
+}
+
+type Row = { status: StatusHadir | ''; jamMasuk: string; jamPulang: string; jpMengajar: string; jamLembur: string; keterangan: string; metode?: string; dirty?: boolean };
+
+function LembarHarian() {
+  const { pegawai, now, settings, can } = useApp();
+  const aktif = pegawai.filter((p) => p.aktif);
+  const [tanggal, setTanggal] = useState(now.tanggal);
+  const [rows, setRows] = useState<Record<string, Row>>({});
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const editable = can('hadir.manage');
+  const libur = settings.hariLibur.find((h) => h.tanggal === tanggal);
+  const bukanHariKerja = !settings.hariKerja.includes(new Date(`${tanggal}T00:00:00Z`).getUTCDay());
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    const r = await run(() => api<{ kehadiran: Kehadiran[] }>(`/kehadiran?mulai=${tanggal}&selesai=${tanggal}`));
+    const m: Record<string, Row> = {};
+    for (const k of r?.kehadiran || []) {
+      m[k.pegawaiId] = { status: k.status, jamMasuk: k.jamMasuk, jamPulang: k.jamPulang, jpMengajar: String(k.jpMengajar || ''), jamLembur: String(k.jamLembur || ''), keterangan: k.keterangan, metode: k.metode };
+    }
+    setRows(m);
+    setLoading(false);
+  }, [tanggal]);
+  useEffect(() => { load(); }, [load]);
+
+  const set = (id: string, patch: Partial<Row>) =>
+    setRows((r) => ({ ...r, [id]: { ...(r[id] || { status: '', jamMasuk: '', jamPulang: '', jpMengajar: '', jamLembur: '', keterangan: '' }), ...patch, dirty: true } }));
+  const dirty = Object.values(rows).filter((r) => r.dirty).length;
+
+  const isiHadir = () => {
+    for (const p of aktif) if (!rows[p.id]?.status) set(p.id, { status: 'H', jamMasuk: settings.jamMasuk });
+  };
+
+  const simpan = async () => {
+    const items = Object.entries(rows).filter(([, r]) => r.dirty).map(([pegawaiId, r]) =>
+      r.status === '' ? { pegawaiId, tanggal, hapus: true } : {
+        pegawaiId, tanggal, status: r.status, jamMasuk: r.jamMasuk, jamPulang: r.jamPulang, jpMengajar: Number(r.jpMengajar) || 0,
+        jamLembur: Number(r.jamLembur) || 0, keterangan: r.keterangan,
+        menitTerlambat: r.status === 'H' || r.status === 'T' ? hitungTerlambat(r.jamMasuk, settings.jamMasuk, settings.toleransiMenit) : 0,
+      });
+    setBusy(true);
+    const ok = await run(() => api('/kehadiran', { method: 'PUT', body: { items } }), `${items.length} catatan tersimpan.`);
+    setBusy(false);
+    if (ok) load();
+  };
+
+  const hit = useMemo(() => {
+    const c: Record<string, number> = {};
+    for (const p of aktif) { const s = rows[p.id]?.status || '-'; c[s] = (c[s] || 0) + 1; }
+    return c;
+  }, [rows, aktif]);
+
+  return (
+    <Card>
+      <div className="flex flex-wrap items-center gap-2 p-4 border-b border-slate-100">
+        <Button variant="secondary" size="sm" onClick={() => setTanggal(shiftDate(tanggal, -1))} aria-label="Sebelumnya"><ChevronLeft className="w-4 h-4" /></Button>
+        <Input type="date" value={tanggal} onChange={(e) => e.target.value && setTanggal(e.target.value)} className="w-40" />
+        <Button variant="secondary" size="sm" onClick={() => setTanggal(shiftDate(tanggal, 1))} aria-label="Berikutnya"><ChevronRight className="w-4 h-4" /></Button>
+        <span className="text-sm text-slate-600">{HARI[new Date(`${tanggal}T00:00:00Z`).getUTCDay()]}</span>
+        {(libur || bukanHariKerja) && <Badge color="amber">{libur ? `Libur: ${libur.keterangan}` : 'Bukan hari kerja'}</Badge>}
+        <div className="flex-1" />
+        <div className="hidden md:flex gap-1.5 text-xs">
+          {STATUS_HADIR_KEYS.filter((k) => hit[k]).map((k) => <Badge key={k} color={STATUS_HADIR[k].color}>{k}: {hit[k]}</Badge>)}
+          {hit['-'] ? <Badge color="zinc">Belum: {hit['-']}</Badge> : null}
+        </div>
+        {editable && <Button variant="secondary" size="sm" onClick={isiHadir}><CheckCircle2 className="w-4 h-4" /> Isi "Hadir" yang kosong</Button>}
+        {editable && <Button size="sm" onClick={simpan} loading={busy} disabled={!dirty}><Save className="w-4 h-4" /> Simpan {dirty ? `(${dirty})` : ''}</Button>}
+      </div>
+      {loading ? <Spinner /> : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-slate-50 text-xs text-slate-500">
+              <tr>
+                <th className="text-left font-medium px-4 py-2 min-w-48">Pegawai</th>
+                <th className="text-left font-medium px-2 py-2">Status</th>
+                <th className="text-left font-medium px-2 py-2">Masuk</th>
+                <th className="text-left font-medium px-2 py-2">Pulang</th>
+                <th className="text-left font-medium px-2 py-2">JP</th>
+                <th className="text-left font-medium px-2 py-2">Lembur (jam)</th>
+                <th className="text-left font-medium px-2 py-2 min-w-40">Keterangan</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {aktif.map((p) => {
+                const r = rows[p.id];
+                const telat = r && (r.status === 'H' || r.status === 'T') ? hitungTerlambat(r.jamMasuk, settings.jamMasuk, settings.toleransiMenit) : 0;
+                const hadir = r?.status && STATUS_HADIR[r.status as StatusHadir].hadir;
+                return (
+                  <tr key={p.id} className={cn(r?.dirty && 'bg-amber-50/50')}>
+                    <td className="px-4 py-1.5">
+                      <div className="font-medium text-slate-800">{p.nama}</div>
+                      <div className="text-[11px] text-slate-500">{p.jabatan}{r?.metode === 'mandiri' ? ' · absen mandiri' : r?.metode === 'izin' ? ' · dari izin' : ''}</div>
+                    </td>
+                    <td className="px-2 py-1.5">
+                      <Select disabled={!editable} value={r?.status || ''} onChange={(e) => set(p.id, { status: e.target.value as StatusHadir, ...(e.target.value === 'H' && !r?.jamMasuk ? { jamMasuk: settings.jamMasuk } : {}) })} className="w-36 h-8">
+                        <option value="">— belum —</option>
+                        {STATUS_HADIR_KEYS.map((k) => <option key={k} value={k}>{k} · {STATUS_HADIR[k].label}</option>)}
+                      </Select>
+                    </td>
+                    <td className="px-2 py-1.5">
+                      <Input disabled={!editable || !hadir} type="time" value={r?.jamMasuk || ''} onChange={(e) => set(p.id, { jamMasuk: e.target.value })} className="w-28 h-8" />
+                      {telat > 0 && <div className="text-[11px] text-amber-700">+{telat} mnt</div>}
+                    </td>
+                    <td className="px-2 py-1.5"><Input disabled={!editable || !hadir} type="time" value={r?.jamPulang || ''} onChange={(e) => set(p.id, { jamPulang: e.target.value })} className="w-28 h-8" /></td>
+                    <td className="px-2 py-1.5"><Input disabled={!editable || !hadir} type="number" min={0} max={16} value={r?.jpMengajar || ''} onChange={(e) => set(p.id, { jpMengajar: e.target.value })} className="w-16 h-8" /></td>
+                    <td className="px-2 py-1.5"><Input disabled={!editable || !hadir} type="number" min={0} max={12} step={0.5} value={r?.jamLembur || ''} onChange={(e) => set(p.id, { jamLembur: e.target.value })} className="w-20 h-8" /></td>
+                    <td className="px-2 py-1.5"><Input disabled={!editable} value={r?.keterangan || ''} onChange={(e) => set(p.id, { keterangan: e.target.value })} className="h-8" /></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {aktif.length === 0 && <Empty>Belum ada data pegawai aktif.</Empty>}
+        </div>
+      )}
+      <p className="px-4 py-3 text-[11px] text-slate-500 border-t border-slate-100">Status "Hadir" otomatis menjadi "Terlambat" bila jam masuk melewati {settings.jamMasuk}{settings.toleransiMenit ? ` (+${settings.toleransiMenit} menit toleransi)` : ''}. Hari yang dikosongkan dihapus dari catatan.</p>
+    </Card>
+  );
+}
+
+function Rekap() {
+  const { pegawai, now } = useApp();
+  const [periode, setPeriode] = useState(periodeDariTanggal(now.tanggal));
+  const info = periodeInfo(periode);
+  const [data, setData] = useState<{ hariKerja: number; rekap: Record<string, RekapHadir> } | null>(null);
+  useEffect(() => {
+    setData(null);
+    api(`/kehadiran/rekap?mulai=${info.mulai}&selesai=${info.selesai}`).then(setData).catch(() => setData({ hariKerja: 0, rekap: {} }));
+  }, [periode]);
+  const list = pegawai.filter((p) => p.aktif && data?.rekap[p.id]).map((p) => ({ p, r: data!.rekap[p.id] }));
+
+  const unduh = () => {
+    const head = ['Nama', 'Jabatan', 'Hari kerja', 'Tercatat', 'Hadir', 'Terlambat (kali)', 'Terlambat (menit)', 'Sakit', 'Izin', 'Cuti', 'Alpa', 'JP mengajar', 'Lembur (jam)', '% Hadir', '% Tepat waktu'];
+    const lines = list.map(({ p, r }) => [p.nama, p.jabatan, r.hariKerja, r.tercatat, r.hadir, r.terlambat, r.menitTerlambat, r.sakit, r.izin, r.cuti, r.alpa, r.jpMengajar, r.jamLembur, r.persenHadir, r.persenTepatWaktu]);
+    const csv = [head, ...lines].map((l) => l.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = `rekap-kehadiran-${periode}.csv`;
+    a.click();
+  };
+
+  return (
+    <Card>
+      <div className="flex flex-wrap items-center gap-2 p-4 border-b border-slate-100">
+        <Button variant="secondary" size="sm" onClick={() => setPeriode(shiftPeriode(periode, -1))}><ChevronLeft className="w-4 h-4" /></Button>
+        <div className="text-sm font-semibold w-40 text-center">{info.label}</div>
+        <Button variant="secondary" size="sm" onClick={() => setPeriode(shiftPeriode(periode, 1))}><ChevronRight className="w-4 h-4" /></Button>
+        <span className="text-xs text-slate-500">{info.labelCutoff} · {data?.hariKerja ?? '…'} hari kerja berjalan</span>
+        <div className="flex-1" />
+        <Button variant="secondary" size="sm" onClick={unduh} disabled={!list.length}><Download className="w-4 h-4" /> Unduh Excel (CSV)</Button>
+      </div>
+      {!data ? <Spinner /> : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-slate-50 text-xs text-slate-500">
+              <tr>
+                <th className="text-left font-medium px-4 py-2">Pegawai</th>
+                {['Hadir', '% Hadir', 'Tepat waktu', 'Terlambat', 'S', 'I/C', 'A', 'JP', 'Lembur'].map((h) => <th key={h} className="text-right font-medium px-3 py-2">{h}</th>)}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {list.map(({ p, r }) => (
+                <tr key={p.id}>
+                  <td className="px-4 py-2"><div className="font-medium">{p.nama}</div><div className="text-[11px] text-slate-500">{r.tercatat} hari tercatat</div></td>
+                  <td className="px-3 py-2 text-right">{r.hadir}</td>
+                  <td className={cn('px-3 py-2 text-right', r.persenHadir < 85 && r.tercatat ? 'text-rose-600 font-semibold' : '')}>{r.persenHadir}%</td>
+                  <td className="px-3 py-2 text-right">{r.persenTepatWaktu}%</td>
+                  <td className={cn('px-3 py-2 text-right', r.terlambat ? 'text-amber-700' : '')}>{r.terlambat}× / {r.menitTerlambat}m</td>
+                  <td className="px-3 py-2 text-right">{r.sakit}</td>
+                  <td className="px-3 py-2 text-right">{r.izin + r.cuti}</td>
+                  <td className={cn('px-3 py-2 text-right', r.alpa ? 'text-rose-600 font-semibold' : '')}>{r.alpa}</td>
+                  <td className="px-3 py-2 text-right">{r.jpMengajar}</td>
+                  <td className="px-3 py-2 text-right">{r.jamLembur}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function Saya() {
+  const { user, now } = useApp();
+  const [periode, setPeriode] = useState(periodeDariTanggal(now.tanggal));
+  const info = periodeInfo(periode);
+  const [list, setList] = useState<Kehadiran[] | null>(null);
+  useEffect(() => {
+    if (!user.pegawaiId) return setList([]);
+    setList(null);
+    api<{ kehadiran: Kehadiran[] }>(`/kehadiran?mulai=${info.mulai}&selesai=${info.selesai}&pegawaiId=${user.pegawaiId}`).then((r) => setList(r.kehadiran)).catch(() => setList([]));
+  }, [periode, user.pegawaiId]);
+  if (!user.pegawaiId) return <Card className="p-5 text-sm text-slate-600">Akun Anda belum ditautkan ke data pegawai.</Card>;
+  return (
+    <Card>
+      <div className="flex items-center gap-2 p-4 border-b border-slate-100">
+        <Button variant="secondary" size="sm" onClick={() => setPeriode(shiftPeriode(periode, -1))}><ChevronLeft className="w-4 h-4" /></Button>
+        <div className="text-sm font-semibold w-40 text-center">{info.label}</div>
+        <Button variant="secondary" size="sm" onClick={() => setPeriode(shiftPeriode(periode, 1))}><ChevronRight className="w-4 h-4" /></Button>
+        <span className="text-xs text-slate-500">{info.labelCutoff}</span>
+      </div>
+      {!list ? <Spinner /> : list.length === 0 ? <Empty>Belum ada catatan kehadiran pada periode ini.</Empty> : (
+        <ul className="divide-y divide-slate-100">
+          {[...list].reverse().map((k) => (
+            <li key={k.id} className="px-4 py-2.5 flex flex-wrap items-center gap-3 text-sm">
+              <span className="w-36 text-slate-600">{fmtTanggal(k.tanggal, { weekday: 'short', day: 'numeric', month: 'short' })}</span>
+              <Badge color={STATUS_HADIR[k.status].color}>{STATUS_HADIR[k.status].label}</Badge>
+              {k.jamMasuk && <span className="num text-slate-600">{k.jamMasuk}{k.jamPulang ? `–${k.jamPulang}` : ''}</span>}
+              {k.menitTerlambat > 0 && <span className="text-amber-700 text-xs">+{k.menitTerlambat} menit</span>}
+              {k.jpMengajar > 0 && <span className="text-xs text-slate-500">{k.jpMengajar} JP</span>}
+              {k.keterangan && <span className="text-xs text-slate-500">{k.keterangan}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}

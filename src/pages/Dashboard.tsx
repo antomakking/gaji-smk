@@ -1,0 +1,240 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  LayoutDashboard, Fingerprint, LogIn, LogOut, Clock, CalendarCheck, Award, Wallet, AlertTriangle, Users, Boxes, Wrench, BookOpen, Target, TrendingUp,
+} from 'lucide-react';
+import { api } from '../lib/api';
+import { useApp } from '../lib/app';
+import { Badge, Button, Card, Empty, Field, Input, Modal, PageHeader, Spinner, Stat, fmtTanggal, run, cn } from '../components/ui';
+import { STATUS_HADIR, formatRp, HARI, type StatusHadir } from '../shared/model';
+import { STATUS_SLIP } from '../shared/model';
+
+const PRED_COLOR: Record<string, string> = { 'Amat Baik': 'green', Baik: 'sky', Cukup: 'amber', Kurang: 'rose', 'Sangat Kurang': 'rose', 'Belum dinilai': 'zinc' };
+
+export default function Dashboard() {
+  const { user, settings, can } = useApp();
+  const [d, setD] = useState<any>(null);
+  const [sarpras, setSarpras] = useState<any>(null);
+  const load = useCallback(() => {
+    api('/dashboard').then(setD).catch(() => setD({}));
+  }, []);
+  useEffect(() => {
+    load();
+    api('/sarpras/saya').then(setSarpras).catch(() => setSarpras(null));
+  }, [load]);
+  if (!d) return <Spinner />;
+  const hariStr = `${HARI[new Date(`${d.tanggal}T00:00:00`).getDay()]}, ${fmtTanggal(d.tanggal, { day: 'numeric', month: 'long', year: 'numeric' })}`;
+
+  return (
+    <div className="space-y-6">
+      <PageHeader icon={LayoutDashboard} kicker={hariStr} title={`Assalamu'alaikum, ${user.name.split(',')[0]}`}
+        desc={`Periode gaji ${d.periodeInfo?.label} — kehadiran dihitung ${d.periodeInfo?.labelCutoff}.`} />
+
+      {d.saya ? <Pribadi d={d} reload={load} sarpras={sarpras} /> : (
+        !can('hadir.view') && <Card className="p-5 text-sm text-slate-600">Akun Anda belum ditautkan ke data pegawai. Hubungi Admin SDM agar dapat absen dan melihat kinerja/slip gaji.</Card>
+      )}
+
+      {d.tim && <Tim d={d} />}
+      {d.gaji && (
+        <Card title={<span className="flex items-center gap-2"><Wallet className="w-4 h-4 text-brand-500" /> Penggajian {d.gaji.label}</span>}
+          action={<Link to="/gaji" className="text-xs text-brand-600 hover:underline">Buka penggajian →</Link>}>
+          <div className="px-4 pb-4">
+            {d.gaji.perStatus.length === 0 ? <p className="text-sm text-slate-500">Gaji periode ini belum dihitung.</p> : (
+              <div className="grid sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                {d.gaji.perStatus.map((s: any) => (
+                  <div key={s.status} className="rounded-lg bg-slate-50 p-3">
+                    <div className="text-[11px] text-slate-500">{STATUS_SLIP[s.status as keyof typeof STATUS_SLIP] ?? s.status}</div>
+                    <div className="font-semibold num">{s.n} slip</div>
+                    <div className="text-xs text-slate-600 num">{formatRp(s.total)}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </Card>
+      )}
+      <p className="text-xs text-slate-400">Jam masuk {settings.jamMasuk} WITA · jam pulang {settings.jamPulang} WITA.</p>
+    </div>
+  );
+}
+
+function Pribadi({ d, reload, sarpras }: { d: any; reload: () => void; sarpras: any }) {
+  const { settings } = useApp();
+  const s = d.saya;
+  const h = s.hariIni;
+  const [pulang, setPulang] = useState(false);
+  const [jp, setJp] = useState('');
+  const [busy, setBusy] = useState(false);
+  const absen = async (aksi: 'masuk' | 'pulang') => {
+    setBusy(true);
+    const r = await run(() => api('/absen', { body: { aksi, jpMengajar: jp === '' ? undefined : Number(jp) } }));
+    setBusy(false);
+    if (r) {
+      setPulang(false);
+      reload();
+    }
+  };
+  const st = h ? STATUS_HADIR[h.status as StatusHadir] : null;
+  const rk = s.rekap;
+
+  return (
+    <div className="grid lg:grid-cols-3 gap-4">
+      <Card className="p-5 lg:col-span-1">
+        <div className="flex items-center gap-2 text-sm font-semibold text-slate-800"><Fingerprint className="w-4 h-4 text-brand-500" /> Absen hari ini</div>
+        <div className="mt-4">
+          {!h ? (
+            <p className="text-sm text-slate-500">{d.hariKerjaHariIni ? 'Anda belum absen.' : 'Hari ini bukan hari kerja.'}</p>
+          ) : (
+            <div className="space-y-1">
+              <Badge color={st?.color}>{st?.label}</Badge>
+              {h.jamMasuk && <p className="text-sm text-slate-600">Masuk <b className="num">{h.jamMasuk}</b>{h.menitTerlambat > 0 && <span className="text-amber-700"> · terlambat {h.menitTerlambat} menit</span>}</p>}
+              {h.jamPulang && <p className="text-sm text-slate-600">Pulang <b className="num">{h.jamPulang}</b> · {h.jpMengajar} JP mengajar</p>}
+              {h.keterangan && <p className="text-xs text-slate-500">{h.keterangan}</p>}
+            </div>
+          )}
+        </div>
+        {settings.absenMandiri ? (
+          <div className="mt-4 flex gap-2">
+            <Button className="flex-1" onClick={() => absen('masuk')} loading={busy} disabled={!!h?.jamMasuk || (h && !st?.hadir)}><LogIn className="w-4 h-4" /> Masuk</Button>
+            <Button className="flex-1" variant="secondary" onClick={() => { setJp(String(h?.jpMengajar || '')); setPulang(true); }} disabled={!h?.jamMasuk || !!h?.jamPulang}><LogOut className="w-4 h-4" /> Pulang</Button>
+          </div>
+        ) : <p className="mt-4 text-xs text-slate-500">Absen dicatat oleh petugas kehadiran.</p>}
+        <p className="mt-3 text-[11px] text-slate-400 flex items-center gap-1"><Clock className="w-3 h-3" /> Waktu dicatat dari jam server (WITA), bukan jam HP.</p>
+      </Card>
+
+      <Card className="p-5 lg:col-span-2">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2 text-sm font-semibold text-slate-800"><CalendarCheck className="w-4 h-4 text-brand-500" /> Kehadiran saya — periode {d.periodeInfo.label}</div>
+          <Link to="/kehadiran" className="text-xs text-brand-600 hover:underline">Rincian →</Link>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">
+          <Mini label="Hadir" value={`${rk.hadir}/${rk.hariKerja}`} sub={`${rk.persenHadir}% hari kerja`} />
+          <Mini label="Tepat waktu" value={`${rk.persenTepatWaktu}%`} sub={`${rk.terlambat}× terlambat (${rk.menitTerlambat} mnt)`} tone={rk.terlambat ? 'amber' : undefined} />
+          <Mini label="JP mengajar" value={rk.jpMengajar} sub="tercatat periode ini" />
+          <Mini label="Sakit / Izin / Alpa" value={`${rk.sakit} / ${rk.izin + rk.cuti} / ${rk.alpa}`} tone={rk.alpa ? 'rose' : undefined} />
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Link to="/izin"><Button variant="secondary" size="sm">Ajukan izin / cuti</Button></Link>
+        </div>
+      </Card>
+
+      <Card className="p-5">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2 text-sm font-semibold text-slate-800"><Award className="w-4 h-4 text-brand-500" /> Kinerja saya</div>
+          <Link to="/kinerja" className="text-xs text-brand-600 hover:underline">Buka →</Link>
+        </div>
+        {s.kinerja ? (
+          <div className="mt-3">
+            <div className="flex items-end gap-2"><span className="text-3xl font-bold num">{s.kinerja.nilai}</span><Badge color={PRED_COLOR[s.kinerja.predikat]}>{s.kinerja.predikat}</Badge></div>
+            <div className="text-xs text-slate-500 mt-1">Penilaian final {s.kinerja.periode}</div>
+            {s.kinerja.rtl && <div className="mt-3 text-sm bg-brand-50 rounded-lg p-3"><div className="text-[11px] font-semibold text-brand-700 flex items-center gap-1"><Target className="w-3 h-3" /> Rencana tindak lanjut</div><p className="text-slate-700 mt-1 whitespace-pre-line">{s.kinerja.rtl}</p></div>}
+          </div>
+        ) : <p className="mt-3 text-sm text-slate-500">Belum ada penilaian final dari atasan.</p>}
+        <div className="mt-3 text-xs text-slate-600">
+          Penilaian diri {settings.kinerja.periodeAktif}: {s.penilaianDiri ? <Badge color={s.penilaianDiri.status === 'FINAL' ? 'green' : 'amber'}>{s.penilaianDiri.status === 'FINAL' ? 'terkirim' : 'draf'}</Badge> : <Link className="text-brand-600 underline" to="/kinerja">isi sekarang</Link>}
+        </div>
+      </Card>
+
+      <Card className="p-5">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2 text-sm font-semibold text-slate-800"><Wallet className="w-4 h-4 text-brand-500" /> Slip gaji terakhir</div>
+          <Link to="/gaji" className="text-xs text-brand-600 hover:underline">Semua slip →</Link>
+        </div>
+        {s.slip ? (
+          <div className="mt-3">
+            <div className="text-xs text-slate-500">{s.slip.rincian?.periode?.label}</div>
+            <div className="text-2xl font-bold num mt-0.5">{formatRp(s.slip.gajiBersih)}</div>
+            <Badge color={s.slip.status === 'DITRANSFER' ? 'green' : 'sky'}>{STATUS_SLIP[s.slip.status as keyof typeof STATUS_SLIP]}</Badge>
+          </div>
+        ) : <p className="mt-3 text-sm text-slate-500">Belum ada slip yang disetujui.</p>}
+      </Card>
+
+      <Card className="p-5">
+        <div className="flex items-center gap-2 text-sm font-semibold text-slate-800"><Boxes className="w-4 h-4 text-brand-500" /> Dari SIM Sarpras</div>
+        {!sarpras ? <p className="mt-3 text-sm text-slate-500">Tidak dapat memuat data sarpras.</p> : (
+          <div className="mt-3 space-y-2 text-sm">
+            {sarpras.peminjaman.length + sarpras.pemeliharaan.length + sarpras.buku.length === 0 && <p className="text-slate-500">Tidak ada peminjaman aktif atau laporan kerusakan atas nama Anda.</p>}
+            {sarpras.peminjaman.map((x: any) => <p key={x.id} className="flex gap-2"><Boxes className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" /><span>{x.item} <span className="text-xs text-slate-500">({fmtTanggal(x.mulai)}–{fmtTanggal(x.selesai)}, {x.status})</span></span></p>)}
+            {sarpras.buku.map((x: any) => <p key={x.id} className="flex gap-2"><BookOpen className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" /><span>{x.judul} <span className="text-xs text-slate-500">(jatuh tempo {fmtTanggal(x.jatuhTempo)})</span></span></p>)}
+            {sarpras.pemeliharaan.map((x: any) => <p key={x.id} className="flex gap-2"><Wrench className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" /><span>{x.judul || x.aset} <span className="text-xs text-slate-500">({x.status})</span></span></p>)}
+          </div>
+        )}
+      </Card>
+
+      <Modal open={pulang} onClose={() => setPulang(false)} title="Absen pulang"
+        footer={<><Button variant="secondary" onClick={() => setPulang(false)}>Batal</Button><Button onClick={() => absen('pulang')} loading={busy}>Simpan absen pulang</Button></>}>
+        <Field label="Jumlah JP yang Anda ajar hari ini" hint="Dipakai untuk honor jam mengajar. Petugas dapat memeriksa & mengoreksi.">
+          <Input type="number" min={0} max={16} value={jp} onChange={(e) => setJp(e.target.value)} placeholder="0" />
+        </Field>
+      </Modal>
+    </div>
+  );
+}
+
+function Mini({ label, value, sub, tone }: { label: string; value: React.ReactNode; sub?: string; tone?: 'amber' | 'rose' }) {
+  return (
+    <div className={cn('rounded-lg p-3', tone === 'amber' ? 'bg-amber-50' : tone === 'rose' ? 'bg-rose-50' : 'bg-slate-50')}>
+      <div className="text-[11px] text-slate-500">{label}</div>
+      <div className="text-lg font-bold num">{value}</div>
+      {sub && <div className="text-[11px] text-slate-500">{sub}</div>}
+    </div>
+  );
+}
+
+function Tim({ d }: { d: any }) {
+  const t = d.tim;
+  const k = d.kinerja;
+  const hadirHariIni = t.hariIni.H + t.hariIni.T + t.hariIni.DL;
+  return (
+    <div className="space-y-4">
+      <h2 className="text-sm font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-2"><Users className="w-4 h-4" /> Ringkasan sekolah</h2>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <Stat label="Hadir hari ini" value={`${hadirHariIni}/${t.jumlahPegawai}`} sub={`${t.hariIni.T} terlambat · ${t.hariIni.belum} belum tercatat`} icon={CalendarCheck} tone="green" />
+        <Stat label="Rata-rata kehadiran periode" value={`${t.rataHadir}%`} sub={`${t.hariKerja} hari kerja berjalan`} icon={TrendingUp} />
+        <Stat label="Rata-rata tepat waktu" value={`${t.rataTepatWaktu}%`} sub={`total ${t.totalMenitTerlambat} menit terlambat`} icon={Clock} tone={t.rataTepatWaktu < 90 ? 'amber' : 'green'} />
+        <Stat label="Izin menunggu keputusan" value={t.izinMenunggu} sub={<Link className="text-brand-600 underline" to="/izin">tinjau</Link>} icon={AlertTriangle} tone={t.izinMenunggu ? 'amber' : 'brand'} />
+      </div>
+      <div className="grid lg:grid-cols-3 gap-4">
+        <Card title="Belum tercatat hari ini" action={<Link to="/kehadiran" className="text-xs text-brand-600 hover:underline">Isi lembar →</Link>}>
+          <div className="px-4 pb-4 max-h-64 overflow-y-auto">
+            {t.belumAbsen.length === 0 ? <Empty>Semua sudah tercatat. Alhamdulillah.</Empty> : (
+              <ul className="text-sm divide-y divide-slate-100">{t.belumAbsen.map((p: any) => <li key={p.id} className="py-1.5">{p.nama}</li>)}</ul>
+            )}
+          </div>
+        </Card>
+        <Card title="Keterlambatan terbanyak (periode ini)">
+          <div className="px-4 pb-4">
+            {t.palingSeringTerlambat.length === 0 ? <Empty>Belum ada keterlambatan.</Empty> : (
+              <ul className="text-sm divide-y divide-slate-100">{t.palingSeringTerlambat.map((p: any) => (
+                <li key={p.id} className="py-1.5 flex justify-between gap-2"><span className="truncate">{p.nama}</span><span className="text-amber-700 num shrink-0">{p.terlambat}× · {p.menitTerlambat} mnt</span></li>
+              ))}</ul>
+            )}
+          </div>
+        </Card>
+        {k && (
+          <Card title={`Kinerja ${k.periode}`} action={<Link to="/kinerja" className="text-xs text-brand-600 hover:underline">Penilaian →</Link>}>
+            <div className="px-4 pb-4 space-y-2">
+              {Object.entries(k.sebaran as Record<string, number>).map(([p, n]) => {
+                const total = Object.values(k.sebaran as Record<string, number>).reduce((a, b) => a + b, 0) || 1;
+                return (
+                  <div key={p} className="text-xs">
+                    <div className="flex justify-between"><span>{p}</span><span className="num">{n}</span></div>
+                    <div className="h-1.5 rounded-full bg-slate-100 mt-1"><div className={cn('h-1.5 rounded-full', p === 'Belum dinilai' ? 'bg-slate-300' : p === 'Amat Baik' || p === 'Baik' ? 'bg-emerald-500' : p === 'Cukup' ? 'bg-amber-500' : 'bg-rose-500')} style={{ width: `${(n / total) * 100}%` }} /></div>
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
+        )}
+      </div>
+      {k && k.pembinaan.length > 0 && (
+        <Card title={<span className="flex items-center gap-2"><Target className="w-4 h-4 text-amber-500" /> Perlu pendampingan / pembinaan</span>}>
+          <div className="px-4 pb-4">
+            <p className="text-xs text-slate-500 mb-2">Diambil otomatis dari nilai kinerja &lt; 76, kehadiran &lt; 85%, atau terlambat ≥ 4 kali dalam periode berjalan. Gunakan sebagai bahan coaching, bukan sanksi.</p>
+            <ul className="text-sm divide-y divide-slate-100">{k.pembinaan.map((p: any) => <li key={p.id} className="py-1.5 flex flex-col sm:flex-row sm:justify-between gap-1"><span className="font-medium">{p.nama}</span><span className="text-slate-600">{p.alasan}</span></li>)}</ul>
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+}
