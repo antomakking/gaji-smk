@@ -1,5 +1,5 @@
 /**
- * Server SIM SDM Guru untuk komputer sekolah / VPS:  npm run build && npm start
+ * Server SIM Pegawai untuk komputer sekolah / VPS:  npm run build && npm start
  * Wajib: DATABASE_URL (Supabase yang sama dengan SIM Sarpras).
  */
 import express from 'express';
@@ -36,7 +36,7 @@ if (distDir) {
 app.use(errorHandler);
 
 initDb(db)
-  .then(() => app.listen(PORT, '0.0.0.0', () => console.log(`\n  SIM SDM Guru berjalan di http://localhost:${PORT}\n`)))
+  .then(() => app.listen(PORT, '0.0.0.0', () => console.log(`\n  SIM Pegawai berjalan di http://localhost:${PORT}\n`)))
   .catch((err) => {
     console.error('Gagal terhubung ke database:', err);
     process.exit(1);

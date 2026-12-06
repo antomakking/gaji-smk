@@ -1,5 +1,5 @@
 /**
- * Hak akses berjenjang SIM SDM Guru. Dipakai server (penegakan) dan browser (menu).
+ * Hak akses berjenjang SIM Pegawai. Dipakai server (penegakan) dan browser (menu).
  *
  * Akun login dipakai bersama dengan SIM Sarpras (tabel sarpras_users).
  * Peran di aplikasi ini disimpan terpisah (data.sdmRole) sehingga peran SIM Sarpras

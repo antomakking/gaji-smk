@@ -31,7 +31,17 @@ export interface Kehadiran {
   metode: 'admin' | 'mandiri' | 'izin';
   keterangan: string;
   dicatatOleh: string;
+  /** Udzur syar'i atas keterlambatan: '' (tidak ada) | DIAJUKAN | DITERIMA | DITOLAK */
+  udzur: UdzurStatus;
+  alasanUdzur: string;
 }
+
+export type UdzurStatus = '' | 'DIAJUKAN' | 'DITERIMA' | 'DITOLAK';
+export const UDZUR_LABEL: Record<Exclude<UdzurStatus, ''>, string> = {
+  DIAJUKAN: 'Udzur diajukan',
+  DITERIMA: "Udzur syar'i diterima",
+  DITOLAK: 'Udzur ditolak',
+};
 
 export interface RekapHadir {
   hariKerja: number;
@@ -40,6 +50,10 @@ export interface RekapHadir {
   tepatWaktu: number; // H + DL
   terlambat: number;
   menitTerlambat: number;
+  /** Menit terlambat yang dipotong (tanpa udzur syar'i yang diterima) */
+  menitTerlambatDipotong: number;
+  udzurDiterima: number;
+  udzurMenunggu: number;
   sakit: number;
   izin: number;
   cuti: number;
@@ -53,12 +67,19 @@ export interface RekapHadir {
 export function rekapKehadiran(list: Kehadiran[], hariKerja: number): RekapHadir {
   const r: RekapHadir = {
     hariKerja, tercatat: list.length, hadir: 0, tepatWaktu: 0, terlambat: 0, menitTerlambat: 0,
-    sakit: 0, izin: 0, cuti: 0, alpa: 0, jpMengajar: 0, jamLembur: 0, persenHadir: 0, persenTepatWaktu: 0,
+    menitTerlambatDipotong: 0, udzurDiterima: 0, udzurMenunggu: 0, sakit: 0, izin: 0, cuti: 0, alpa: 0, jpMengajar: 0, jamLembur: 0, persenHadir: 0, persenTepatWaktu: 0,
   };
   for (const k of list) {
     if (STATUS_HADIR[k.status]?.hadir) r.hadir++;
     if (k.status === 'H' || k.status === 'DL') r.tepatWaktu++;
-    if (k.status === 'T') { r.terlambat++; r.menitTerlambat += Number(k.menitTerlambat) || 0; }
+    if (k.status === 'T') {
+      const m = Number(k.menitTerlambat) || 0;
+      r.terlambat++;
+      r.menitTerlambat += m;
+      if (k.udzur === 'DITERIMA') r.udzurDiterima++;
+      else r.menitTerlambatDipotong += m;
+      if (k.udzur === 'DIAJUKAN') r.udzurMenunggu++;
+    }
     if (k.status === 'S') r.sakit++;
     if (k.status === 'I') r.izin++;
     if (k.status === 'C') r.cuti++;
@@ -96,6 +117,9 @@ export interface Settings {
     ketuaYayasan: string;
     linkSarpras: string;
   };
+  /** Jam kerja per hari (kunci 0 = Minggu … 6 = Sabtu); dipakai untuk hari yang ada di hariKerja */
+  jamKerja: Record<string, { masuk: string; pulang: string }>;
+  /** Cadangan bila jam hari tertentu belum diatur */
   jamMasuk: string;
   toleransiMenit: number;
   jamPulang: string;
@@ -133,9 +157,17 @@ export const DEFAULT_SETTINGS: Settings = {
     ketuaYayasan: '',
     linkSarpras: 'https://sim-sarpras-smkit.vercel.app',
   },
-  jamMasuk: '07:15',
+  jamKerja: {
+    '1': { masuk: '07:00', pulang: '16:00' },
+    '2': { masuk: '07:00', pulang: '16:00' },
+    '3': { masuk: '07:00', pulang: '16:00' },
+    '4': { masuk: '07:00', pulang: '16:00' },
+    '5': { masuk: '07:00', pulang: '16:00' },
+    '6': { masuk: '07:30', pulang: '11:00' },
+  },
+  jamMasuk: '07:00',
   toleransiMenit: 0,
-  jamPulang: '15:30',
+  jamPulang: '16:00',
   hariKerja: [1, 2, 3, 4, 5, 6],
   hariLibur: [],
   absenMandiri: true,
@@ -162,6 +194,7 @@ export function mergeSettings(raw: unknown): Settings {
     ...DEFAULT_SETTINGS,
     ...r,
     sekolah: { ...DEFAULT_SETTINGS.sekolah, ...(r.sekolah || {}) },
+    jamKerja: { ...DEFAULT_SETTINGS.jamKerja, ...(r.jamKerja || {}) },
     tarif: {
       ...DEFAULT_SETTINGS.tarif,
       ...(r.tarif || {}),
@@ -223,6 +256,13 @@ export const dayOfWeek = (tanggal: string) => new Date(`${tanggal}T00:00:00Z`).g
 export function hariKerjaDalam(mulai: string, selesai: string, s: Settings) {
   const libur = new Set(s.hariLibur.map((h) => h.tanggal));
   return eachDate(mulai, selesai).filter((t) => s.hariKerja.includes(dayOfWeek(t)) && !libur.has(t));
+}
+
+/** Jam masuk & pulang yang berlaku pada tanggal (YYYY-MM-DD) atau nomor hari tertentu. */
+export function jamKerjaHari(s: Settings, tanggalAtauHari: string | number) {
+  const hari = typeof tanggalAtauHari === 'number' ? tanggalAtauHari : dayOfWeek(tanggalAtauHari);
+  const j = s.jamKerja?.[String(hari)];
+  return { masuk: j?.masuk || s.jamMasuk, pulang: j?.pulang || s.jamPulang, hariKerja: s.hariKerja.includes(hari) };
 }
 
 /** Tanggal & jam saat ini di Makassar (WITA, UTC+8). */
@@ -545,7 +585,7 @@ export function hitungGaji(
     add(P, 'insentifLain', 'Insentif lain', adj.insentifLain || 0);
     add(P, 'koreksiPenerimaan', 'Koreksi penerimaan', adj.koreksiPenerimaan || 0);
 
-    add(D, 'potTerlambat', 'Potongan keterlambatan', dasar.menitTerlambat * t.potonganTerlambatPerMenit, `${dasar.menitTerlambat} menit × ${rp(t.potonganTerlambatPerMenit)}`);
+    add(D, 'potTerlambat', "Potongan terlambat tanpa udzur syar'i", dasar.menitTerlambat * t.potonganTerlambatPerMenit, `${dasar.menitTerlambat} menit × ${rp(t.potonganTerlambatPerMenit)}`);
     add(D, 'potAlpa', 'Potongan tidak hadir tanpa keterangan', dasar.alpa * t.potonganAlpaPerHari, `${dasar.alpa} hari × ${rp(t.potonganAlpaPerHari)}`);
   }
   add(D, 'potInfal', 'Potongan JP digantikan (infal)', dasar.jpDigantikan * t.infalPerJp, `${dasar.jpDigantikan} JP × ${rp(t.infalPerJp)}`);

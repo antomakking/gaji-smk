@@ -219,7 +219,7 @@ function DetailSlip({ slip, onClose, onSaved }: { slip: Slip; onClose: () => voi
       <div className="flex flex-wrap gap-2 mb-4 text-xs">
         <Badge color={STATUS_COLOR[slip.status]}>{STATUS_SLIP[slip.status as keyof typeof STATUS_SLIP]}</Badge>
         <Badge>Hadir {r.rekap?.hadir}/{r.rekap?.hariKerja}</Badge>
-        <Badge>Terlambat {r.rekap?.menitTerlambat} mnt</Badge>
+        <Badge>Terlambat {r.rekap?.menitTerlambat} mnt{r.rekap?.menitTerlambatDipotong !== undefined && r.rekap.menitTerlambatDipotong !== r.rekap.menitTerlambat ? ` (dipotong ${r.rekap.menitTerlambatDipotong}, udzur ${r.rekap.udzurDiterima}×)` : ''}</Badge>
         <Badge>{r.rekap?.jpMengajar} JP</Badge>
         <Badge color={r.kinerja ? 'brand' : 'zinc'}>{r.kinerja ? `Kinerja ${r.kinerja.nilai} · ${r.kinerja.predikat}` : 'Belum ada kinerja final'}</Badge>
       </div>

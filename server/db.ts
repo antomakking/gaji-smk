@@ -65,7 +65,7 @@ export async function bumpSarprasUsersVersion(db: Db | pg.PoolClient, by: string
   await db.query(
     `insert into sarpras_stores (key, value, version, updated_by) values ('iq-users', 'null', 1, $1)
      on conflict (key) do update set version = sarpras_stores.version + 1, updated_by = $1, updated_at = now()`,
-    [`${by} (SIM SDM)`],
+    [`${by} (SIM Pegawai)`],
   );
 }
 

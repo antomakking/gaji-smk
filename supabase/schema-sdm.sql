@@ -1,5 +1,5 @@
 -- =============================================================================
--- SIM SDM Guru — SMK IT Ibnul Qayyim (Kinerja, Kehadiran & Penggajian)
+-- SIM Pegawai — SMK IT Ibnul Qayyim (Kinerja, Kehadiran & Penggajian)
 -- Berjalan di proyek Supabase YANG SAMA dengan SIM Sarpras.
 --
 -- Pembagian data antar aplikasi:
@@ -89,6 +89,10 @@ create table if not exists sdm_kehadiran (
   unique (pegawai_id, tanggal)
 );
 create index if not exists sdm_kehadiran_tanggal_idx on sdm_kehadiran (tanggal);
+-- Udzur syar'i atas keterlambatan: '' | DIAJUKAN | DITERIMA | DITOLAK (DITERIMA = tidak dipotong)
+alter table sdm_kehadiran add column if not exists udzur text not null default '';
+alter table sdm_kehadiran add column if not exists alasan_udzur text not null default '';
+alter table sdm_kehadiran add column if not exists udzur_oleh text not null default '';
 
 create table if not exists sdm_izin (
   id text primary key,

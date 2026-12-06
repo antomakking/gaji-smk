@@ -37,7 +37,7 @@ function tulisSlip(doc: jsPDF, slip: Slip, s: Settings) {
   const rk = r.rekap || {};
   const ident2: [string, string][] = [
     ['Hadir', `${rk.hadir ?? 0} dari ${rk.hariKerja ?? 0} hari kerja`],
-    ['Terlambat', `${rk.terlambat ?? 0} kali (${rk.menitTerlambat ?? 0} menit)`],
+    ['Terlambat', `${rk.terlambat ?? 0} kali (${rk.menitTerlambat ?? 0} mnt, dipotong ${rk.menitTerlambatDipotong ?? rk.menitTerlambat ?? 0} mnt)`],
     ['Sakit / Izin / Alpa', `${rk.sakit ?? 0} / ${(rk.izin ?? 0) + (rk.cuti ?? 0)} / ${rk.alpa ?? 0}`],
     ['JP mengajar', `${rk.jpMengajar ?? 0} JP`],
     ['Kinerja', r.kinerja ? `${r.kinerja.nilai} (${r.kinerja.predikat}, ${r.kinerja.periode})` : 'belum ada penilaian final'],
@@ -80,7 +80,7 @@ function tulisSlip(doc: jsPDF, slip: Slip, s: Settings) {
   if (s.sekolah.bendaharaNiy) doc.text(`NIY. ${s.sekolah.bendaharaNiy}`, 30, ty + 30);
   if (s.sekolah.kepsekNiy) doc.text(`NIY. ${s.sekolah.kepsekNiy}`, W - 60, ty + 30);
   const status = slip.riwayat?.filter((h) => /Disetujui|Ditransfer/.test(h.aksi)).map((h) => `${h.aksi} (${h.by}, ${new Date(h.at).toLocaleDateString('id-ID')})`).join(' · ');
-  doc.setTextColor(120).setFontSize(7).text(`Dokumen dibuat oleh SIM SDM Guru. ${status || ''}`, 14, doc.internal.pageSize.getHeight() - 10, { maxWidth: W - 28 });
+  doc.setTextColor(120).setFontSize(7).text(`Dokumen dibuat oleh SIM Pegawai. ${status || ''}`, 14, doc.internal.pageSize.getHeight() - 10, { maxWidth: W - 28 });
   doc.setTextColor(0);
 }
 

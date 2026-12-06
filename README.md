@@ -1,4 +1,4 @@
-# SIM SDM Guru — SMK IT Ibnul Qayyim Makassar
+# SIM Pegawai — SMK IT Ibnul Qayyim Makassar
 
 > Aplikasi saudara: **SIM Sarpras** — https://sim-sarpras-smkit.vercel.app
 
@@ -19,16 +19,16 @@ Berjalan di **database Supabase yang sama dengan SIM Sarpras** — satu akun log
 
 ```
                  ┌──────────────── Supabase "SIM Sarpras" ────────────────┐
- SIM Sarpras ───►│ sarpras_users  (akun BERSAMA: email, kata sandi)       │◄─── SIM SDM Guru
-                 │ sarpras_stores (data aset, peminjaman, pemeliharaan)   │──► dibaca SIM SDM
-                 │ sdm_*          (pegawai, kehadiran, izin, infal,       │◄── milik SIM SDM
+ SIM Sarpras ───►│ sarpras_users  (akun BERSAMA: email, kata sandi)       │◄─── SIM Pegawai
+                 │ sarpras_stores (data aset, peminjaman, pemeliharaan)   │──► dibaca SIM Pegawai
+                 │ sdm_*          (pegawai, kehadiran, izin, infal,       │◄── milik SIM Pegawai
                  │                 penilaian, slip, pengaturan, log)      │
                  │ sdm_v_pegawai_ringkas (view tanpa gaji, utk Sarpras)   │──► dapat dibaca SIM Sarpras
                  └────────────────────────────────────────────────────────┘
 ```
 
-- **Satu akun**: login & ganti kata sandi berlaku di kedua aplikasi. Peran SIM SDM disimpan terpisah (`data.sdmRole`) sehingga peran di SIM Sarpras tidak berubah.
-- **Aman berjalan paralel**: tabel SIM SDM berawalan `sdm_`; sesi login terpisah (`sdm_sessions`); setiap perubahan akun menaikkan versi `iq-users` sehingga SIM Sarpras memuat ulang daftar pengguna dan tidak menimpa perubahan.
+- **Satu akun**: login & ganti kata sandi berlaku di kedua aplikasi. Peran SIM Pegawai disimpan terpisah (`data.sdmRole`) sehingga peran di SIM Sarpras tidak berubah.
+- **Aman berjalan paralel**: tabel SIM Pegawai berawalan `sdm_`; sesi login terpisah (`sdm_sessions`); setiap perubahan akun menaikkan versi `iq-users` sehingga SIM Sarpras memuat ulang daftar pengguna dan tidak menimpa perubahan.
 - **Keamanan**: semua tabel memakai Row Level Security tanpa policy — kunci publik Supabase tidak bisa membaca data; hanya server aplikasi (koneksi `DATABASE_URL`) yang mengakses. Data gaji hanya terlihat oleh Admin SDM, Bendahara, Kepala Sekolah, dan Ketua Yayasan; guru hanya melihat slip miliknya setelah disetujui.
 
 ## Hosting di Vercel

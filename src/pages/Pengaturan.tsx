@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Settings as Gear, Save, Plus, Trash2 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useApp } from '../lib/app';
-import { Button, Card, Field, Input, PageHeader, Select, run } from '../components/ui';
+import { Button, Card, Field, Input, PageHeader, Select, cn, run } from '../components/ui';
 import { HARI, type Settings, type Predikat } from '../shared/model';
 
 export default function PengaturanPage() {
@@ -40,18 +40,33 @@ export default function PengaturanPage() {
 
         <Card title="Jam kerja & kehadiran" className="pb-4">
           <div className="px-4 grid sm:grid-cols-3 gap-3">
-            <Field label="Batas jam masuk"><Input type="time" value={s.jamMasuk} onChange={(e) => setS({ ...s, jamMasuk: e.target.value })} /></Field>
-            <Field label="Toleransi (menit)"><Input type="number" min={0} value={s.toleransiMenit} onChange={(e) => setS({ ...s, toleransiMenit: Number(e.target.value) || 0 })} /></Field>
-            <Field label="Jam pulang"><Input type="time" value={s.jamPulang} onChange={(e) => setS({ ...s, jamPulang: e.target.value })} /></Field>
-            <Field label="Absen mandiri oleh guru" className="sm:col-span-3"><Select value={s.absenMandiri ? '1' : '0'} onChange={(e) => setS({ ...s, absenMandiri: e.target.value === '1' })}><option value="1">Aktif — guru absen sendiri dari HP/laptop</option><option value="0">Nonaktif — hanya petugas yang mencatat</option></Select></Field>
             <div className="sm:col-span-3">
-              <div className="text-xs font-medium text-slate-600 mb-1">Hari kerja</div>
-              <div className="flex flex-wrap gap-2">{HARI.map((h, i) => (
-                <label key={h} className="flex items-center gap-1.5 text-sm border border-slate-200 rounded-lg px-2.5 py-1.5">
-                  <input type="checkbox" checked={s.hariKerja.includes(i)} onChange={(e) => setS({ ...s, hariKerja: e.target.checked ? [...s.hariKerja, i].sort() : s.hariKerja.filter((d) => d !== i) })} /> {h}
-                </label>
-              ))}</div>
+              <div className="text-xs font-medium text-slate-600 mb-1">Hari & jam kerja</div>
+              <div className="rounded-lg border border-slate-200 divide-y divide-slate-100">
+                {[1, 2, 3, 4, 5, 6, 0].map((i) => {
+                  const aktif = s.hariKerja.includes(i);
+                  const j = s.jamKerja[String(i)] || { masuk: s.jamMasuk, pulang: s.jamPulang };
+                  const setJ = (patch: Partial<typeof j>) => setS({ ...s, jamKerja: { ...s.jamKerja, [String(i)]: { ...j, ...patch } } });
+                  return (
+                    <div key={i} className={cn('grid grid-cols-[110px_1fr_1fr] items-center gap-2 px-3 py-2', !aktif && 'bg-slate-50')}>
+                      <label className="flex items-center gap-2 text-sm">
+                        <input type="checkbox" checked={aktif} onChange={(e) => setS({ ...s, hariKerja: e.target.checked ? [...s.hariKerja, i].sort() : s.hariKerja.filter((d) => d !== i), jamKerja: { ...s.jamKerja, [String(i)]: j } })} />
+                        {HARI[i]}
+                      </label>
+                      {aktif ? (
+                        <>
+                          <label className="flex items-center gap-2 text-xs text-slate-500">Masuk <Input type="time" value={j.masuk} onChange={(e) => setJ({ masuk: e.target.value })} className="h-8" /></label>
+                          <label className="flex items-center gap-2 text-xs text-slate-500">Pulang <Input type="time" value={j.pulang} onChange={(e) => setJ({ pulang: e.target.value })} className="h-8" /></label>
+                        </>
+                      ) : <span className="col-span-2 text-xs text-slate-400">Libur</span>}
+                    </div>
+                  );
+                })}
+              </div>
+              <p className="text-[11px] text-slate-500 mt-1">Keterlambatan dihitung dari jam masuk hari tersebut. Absen mandiri ditutup setelah jam pulang.</p>
             </div>
+            <Field label="Toleransi keterlambatan (menit)" hint="0 = terlambat sejak menit pertama"><Input type="number" min={0} value={s.toleransiMenit} onChange={(e) => setS({ ...s, toleransiMenit: Number(e.target.value) || 0 })} /></Field>
+            <Field label="Absen mandiri oleh guru" className="sm:col-span-2"><Select value={s.absenMandiri ? '1' : '0'} onChange={(e) => setS({ ...s, absenMandiri: e.target.value === '1' })}><option value="1">Aktif — guru absen sendiri dari HP/laptop</option><option value="0">Nonaktif — hanya petugas yang mencatat</option></Select></Field>
             <div className="sm:col-span-3">
               <div className="flex items-center justify-between mb-1"><span className="text-xs font-medium text-slate-600">Hari libur (tidak dihitung hari kerja)</span>
                 <Button size="sm" variant="ghost" onClick={() => setS({ ...s, hariLibur: [...s.hariLibur, { tanggal: '', keterangan: '' }] })}><Plus className="w-3.5 h-3.5" /> Tambah</Button></div>
@@ -68,7 +83,7 @@ export default function PengaturanPage() {
 
         <Card title="Tarif & potongan" className="pb-4">
           <div className="px-4 grid sm:grid-cols-2 gap-3">
-            <Field label="Potongan terlambat per menit"><Input type="number" value={s.tarif.potonganTerlambatPerMenit} onChange={(e) => tarif('potonganTerlambatPerMenit', e.target.value)} /></Field>
+            <Field label="Potongan terlambat tanpa udzur syar'i (per menit)"><Input type="number" value={s.tarif.potonganTerlambatPerMenit} onChange={(e) => tarif('potonganTerlambatPerMenit', e.target.value)} /></Field>
             <Field label="Potongan alpa per hari"><Input type="number" value={s.tarif.potonganAlpaPerHari} onChange={(e) => tarif('potonganAlpaPerHari', e.target.value)} /></Field>
             <Field label="Honor/potongan infal per JP"><Input type="number" value={s.tarif.infalPerJp} onChange={(e) => tarif('infalPerJp', e.target.value)} /></Field>
             <Field label="Tunjangan kompetensi linier"><Input type="number" value={s.tarif.linier} onChange={(e) => tarif('linier', e.target.value)} /></Field>

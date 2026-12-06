@@ -26,7 +26,7 @@ export default function AkunPage() {
     if (await run(() => api(`/users/${u.id}/role`, { method: 'PUT', body: { sdmRole } }), `Peran ${u.name} diubah menjadi ${sdmRole}.`)) load();
   };
   const reset = async (u: U) => {
-    if (!confirm(`Atur ulang kata sandi ${u.name}? Kata sandi lama tidak berlaku lagi di SIM SDM maupun SIM Sarpras.`)) return;
+    if (!confirm(`Atur ulang kata sandi ${u.name}? Kata sandi lama tidak berlaku lagi di SIM Pegawai maupun SIM Sarpras.`)) return;
     const r = await run(() => api(`/users/${u.id}/reset-password`, { method: 'POST' }));
     if (r) { setHasil({ created: [{ nama: u.name, email: r.email, password: r.password }], skipped: [] }); load(); }
   };
@@ -43,7 +43,7 @@ export default function AkunPage() {
   return (
     <div>
       <PageHeader icon={UserCog} kicker="Administrasi" title="Akun & Peran"
-        desc="Akun login dipakai bersama dengan SIM Sarpras (email & kata sandi sama). Peran di bawah ini hanya berlaku di SIM SDM — peran SIM Sarpras tidak berubah." />
+        desc="Akun login dipakai bersama dengan SIM Sarpras (email & kata sandi sama). Peran di bawah ini hanya berlaku di SIM Pegawai — peran SIM Sarpras tidak berubah." />
 
       <div className="grid lg:grid-cols-2 gap-3 mb-5">
         {ALL_SDM_ROLES.map((r) => <div key={r} className="text-xs bg-white border border-slate-200 rounded-lg p-2.5"><b>{r}</b> — {SDM_ROLE_DESCRIPTION[r]}</div>)}
@@ -76,7 +76,7 @@ export default function AkunPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-slate-50 text-xs text-slate-500">
-                <tr>{['Nama / email', 'Peran SIM Sarpras', 'Peran SIM SDM', 'Data pegawai', ''].map((h) => <th key={h} className="text-left font-medium px-4 py-2">{h}</th>)}</tr>
+                <tr>{['Nama / email', 'Peran SIM Sarpras', 'Peran SIM Pegawai', 'Data pegawai', ''].map((h) => <th key={h} className="text-left font-medium px-4 py-2">{h}</th>)}</tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {users.map((u) => (

@@ -30,7 +30,7 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
           <img src="/logo.png" alt="" className="w-11 h-11 rounded-xl bg-white/90 p-1 object-contain" onError={(e) => (e.currentTarget.style.display = 'none')} />
           <div>
             <div className="font-bold">SMK IT Ibnul Qayyim Makassar</div>
-            <div className="text-xs text-brand-200">Sistem Informasi SDM Guru & Tenaga Kependidikan</div>
+            <div className="text-xs text-brand-200">Sistem Informasi Pegawai — Guru & Tenaga Kependidikan</div>
           </div>
         </div>
         <div>

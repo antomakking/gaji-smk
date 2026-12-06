@@ -1,5 +1,5 @@
 /**
- * API SIM SDM Guru (Express). Dipakai server lokal (server/index.ts) dan Vercel (server/vercel.ts).
+ * API SIM Pegawai (Express). Dipakai server lokal (server/index.ts) dan Vercel (server/vercel.ts).
  */
 import express, { type NextFunction, type Request, type Response } from 'express';
 import crypto from 'node:crypto';
@@ -9,7 +9,7 @@ import { hashPassword, verifyPassword } from './password';
 import { SDM_ROLE, can, resolveSdmRole, ALL_SDM_ROLES, type Permission, type SdmRole } from '../src/shared/roles';
 import {
   DEFAULT_KOMPONEN, STATUS_HADIR, hariKerjaDalam, hitungGaji, hitungNilai, hitungTerlambat, instrumenUntuk,
-  mergeSettings, nilaiAkhir, nowWita, periodeDariTanggal, periodeInfo, predikat, rekapKehadiran, skorKehadiran,
+  jamKerjaHari, mergeSettings, nilaiAkhir, nowWita, periodeDariTanggal, periodeInfo, predikat, rekapKehadiran, skorKehadiran,
   type Kehadiran, type Penyesuaian, type Predikat, type Settings, type StatusHadir, type StatusSlip,
 } from '../src/shared/model';
 import { dayOfWeek } from '../src/shared/model';
@@ -101,7 +101,7 @@ function pegawaiOut(r: any, level: 'full' | 'basic' | 'name') {
 const hadirOut = (r: any): Kehadiran => ({
   id: r.id, pegawaiId: r.pegawai_id, tanggal: r.tanggal, status: r.status, jamMasuk: r.jam_masuk, jamPulang: r.jam_pulang,
   menitTerlambat: r.menit_terlambat, jpMengajar: r.jp_mengajar, jamLembur: r.jam_lembur, metode: r.metode,
-  keterangan: r.keterangan, dicatatOleh: r.dicatat_oleh,
+  keterangan: r.keterangan, dicatatOleh: r.dicatat_oleh, udzur: r.udzur || '', alasanUdzur: r.alasan_udzur || '',
 });
 
 const izinOut = (r: any) => ({
@@ -219,7 +219,7 @@ export function createApp(db: Db) {
 
   const attempts = new Map<string, { count: number; until: number }>();
 
-  app.get('/api/health', (_req, res) => res.json({ ok: true, app: 'SIM SDM Guru', mode: 'server' }));
+  app.get('/api/health', (_req, res) => res.json({ ok: true, app: 'SIM Pegawai', mode: 'server' }));
 
   app.post('/api/auth/login', h(async (req, res) => {
     const email = str(req.body?.email).toLowerCase();
@@ -285,6 +285,10 @@ export function createApp(db: Db) {
   app.put('/api/settings', auth, need('settings.manage'), h(async (req, res) => {
     const s = mergeSettings(req.body);
     s.hariKerja = (Array.isArray(s.hariKerja) ? s.hariKerja : []).map(Number).filter((d) => d >= 0 && d <= 6);
+    const jam = (v: unknown, d: string) => (typeof v === 'string' && /^\d{2}:\d{2}$/.test(v) ? v : d);
+    s.jamKerja = Object.fromEntries(Object.entries(s.jamKerja || {}).filter(([k]) => /^[0-6]$/.test(k))
+      .map(([k, v]: [string, any]) => [k, { masuk: jam(v?.masuk, s.jamMasuk), pulang: jam(v?.pulang, s.jamPulang) }]));
+    for (const [k, v] of Object.entries(s.jamKerja)) if (v.pulang <= v.masuk) fail(400, `Jam pulang hari ke-${k} harus setelah jam masuk.`);
     s.hariLibur = (Array.isArray(s.hariLibur) ? s.hariLibur : []).filter((x) => isDate(x?.tanggal)).map((x) => ({ tanggal: x.tanggal, keterangan: str(x.keterangan, 120) }));
     await db.query(
       `insert into sdm_settings (key, value, updated_by) values ('app', $1, $2)
@@ -374,7 +378,7 @@ export function createApp(db: Db) {
     );
     if (!rows[0]) fail(404, 'Akun tidak ditemukan.');
     await bumpSarprasUsersVersion(db, req.me!.name);
-    await log(req.me, 'Akun & Peran', 'Ubah Peran', rows[0].name, `Peran SIM SDM: ${role}`);
+    await log(req.me, 'Akun & Peran', 'Ubah Peran', rows[0].name, `Peran SIM Pegawai: ${role}`);
     res.json({ ok: true });
   }));
 
@@ -421,7 +425,7 @@ export function createApp(db: Db) {
         await c.query(
           `insert into sarpras_users (id, email, name, role, status, password_hash, default_password, data)
            values ($1, $2, $3, 'Guru & Staf', 'Aktif', $4, true, $5)`,
-          [id, email, p.nama, hashPassword(password), JSON.stringify({ niy: p.niy, position: p.jabatan, sdmRole: SDM_ROLE.GURU, createdBy: 'SIM SDM' })],
+          [id, email, p.nama, hashPassword(password), JSON.stringify({ niy: p.niy, position: p.jabatan, sdmRole: SDM_ROLE.GURU, createdBy: 'SIM Pegawai' })],
         );
         await c.query('update sdm_pegawai set user_id = $1 where id = $2', [id, p.id]);
         created.push({ nama: p.nama, email, password });
@@ -476,16 +480,20 @@ export function createApp(db: Db) {
         const status = (it.status in STATUS_HADIR ? it.status : 'H') as StatusHadir;
         const jamMasuk = /^\d{1,2}:\d{2}$/.test(it.jamMasuk || '') ? it.jamMasuk : '';
         let menit = num(it.menitTerlambat);
-        if (jamMasuk && (status === 'H' || status === 'T') && it.menitTerlambat === undefined) menit = hitungTerlambat(jamMasuk, s.jamMasuk, s.toleransiMenit);
+        const batas = jamKerjaHari(s, it.tanggal).masuk;
+        if (jamMasuk && (status === 'H' || status === 'T') && it.menitTerlambat === undefined) menit = hitungTerlambat(jamMasuk, batas, s.toleransiMenit);
         const finalStatus: StatusHadir = status === 'H' && menit > 0 ? 'T' : status === 'T' && menit <= 0 ? 'H' : status;
         await c.query(
-          `insert into sdm_kehadiran (id, pegawai_id, tanggal, status, jam_masuk, jam_pulang, menit_terlambat, jp_mengajar, jam_lembur, metode, keterangan, dicatat_oleh)
-           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'admin',$10,$11)
+          `insert into sdm_kehadiran (id, pegawai_id, tanggal, status, jam_masuk, jam_pulang, menit_terlambat, jp_mengajar, jam_lembur, metode, keterangan, dicatat_oleh, udzur, alasan_udzur, udzur_oleh)
+           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'admin',$10,$11,$12,$13,$14)
            on conflict (pegawai_id, tanggal) do update set status=$4, jam_masuk=$5, jam_pulang=$6, menit_terlambat=$7, jp_mengajar=$8,
-             jam_lembur=$9, keterangan=$10, dicatat_oleh=$11, updated_at=now()`,
+             jam_lembur=$9, keterangan=$10, dicatat_oleh=$11, udzur=$12, alasan_udzur=$13,
+             udzur_oleh = case when sdm_kehadiran.udzur is distinct from $12 then $14 else sdm_kehadiran.udzur_oleh end, updated_at=now()`,
           [uid(), it.pegawaiId, it.tanggal, finalStatus, jamMasuk, /^\d{1,2}:\d{2}$/.test(it.jamPulang || '') ? it.jamPulang : '',
             finalStatus === 'T' ? Math.max(0, Math.round(menit)) : 0, Math.max(0, num(it.jpMengajar)), Math.max(0, num(it.jamLembur)),
-            str(it.keterangan, 200), req.me!.name],
+            str(it.keterangan, 200), req.me!.name,
+            finalStatus === 'T' && ['DIAJUKAN', 'DITERIMA', 'DITOLAK'].includes(it.udzur) ? it.udzur : '',
+            finalStatus === 'T' ? str(it.alasanUdzur, 300) : '', req.me!.name],
         );
         saved++;
       }
@@ -511,8 +519,9 @@ export function createApp(db: Db) {
     }
     if (cur?.jam_masuk) fail(400, `Anda sudah absen masuk pukul ${cur.jam_masuk}.`);
     if (cur && !STATUS_HADIR[cur.status as StatusHadir]?.hadir) fail(400, `Hari ini tercatat ${STATUS_HADIR[cur.status as StatusHadir]?.label}. Hubungi petugas bila keliru.`);
-    if (jam >= s.jamPulang) fail(400, `Absen masuk ditutup setelah pukul ${s.jamPulang}. Hubungi petugas kehadiran.`);
-    const menit = hitungTerlambat(jam, s.jamMasuk, s.toleransiMenit);
+    const jk = jamKerjaHari(s, tanggal);
+    if (jam >= jk.pulang) fail(400, `Absen masuk ditutup setelah pukul ${jk.pulang}. Hubungi petugas kehadiran.`);
+    const menit = hitungTerlambat(jam, jk.masuk, s.toleransiMenit);
     await db.query(
       `insert into sdm_kehadiran (id, pegawai_id, tanggal, status, jam_masuk, menit_terlambat, metode, keterangan, dicatat_oleh)
        values ($1,$2,$3,$4,$5,$6,'mandiri',$7,$8)
@@ -521,6 +530,41 @@ export function createApp(db: Db) {
     );
     await log(me, 'Absen Mandiri', 'Masuk', me.name, `${tanggal} ${jam}${menit ? `, terlambat ${menit} menit` : ''}`);
     res.json({ ok: true, jam, menitTerlambat: menit });
+  }));
+
+  /** Guru mengajukan udzur syar'i atas keterlambatannya sendiri (atau petugas atas nama guru). */
+  app.post('/api/kehadiran/:id/udzur', auth, h(async (req, res) => {
+    const me = req.me!;
+    const k = (await db.query('select * from sdm_kehadiran where id = $1', [req.params.id])).rows[0];
+    if (!k) fail(404, 'Catatan kehadiran tidak ditemukan.');
+    ownOr(me, k.pegawai_id, 'hadir.manage');
+    if (k.status !== 'T') fail(400, 'Udzur hanya untuk catatan terlambat.');
+    if (k.udzur === 'DITERIMA') fail(400, 'Udzur untuk hari ini sudah diterima.');
+    const alasan = str(req.body?.alasan, 300);
+    if (alasan.length < 5) fail(400, "Tuliskan alasan udzur syar'i (min. 5 karakter).");
+    await db.query(`update sdm_kehadiran set udzur = 'DIAJUKAN', alasan_udzur = $1, udzur_oleh = $2, updated_at = now() where id = $3`, [alasan, me.name, k.id]);
+    await log(me, 'Kehadiran', 'Ajukan Udzur', k.pegawai_id, `${k.tanggal}: ${alasan}`);
+    res.json({ ok: true });
+  }));
+
+  /** Daftar udzur keterlambatan (untuk diverifikasi). */
+  app.get('/api/kehadiran/udzur', auth, need('hadir.manage'), h(async (req, res) => {
+    const status = ['DIAJUKAN', 'DITERIMA', 'DITOLAK'].includes(String(req.query.status)) ? String(req.query.status) : 'DIAJUKAN';
+    const { rows } = await db.query(`select * from sdm_kehadiran where status = 'T' and udzur = $1 order by tanggal desc limit 300`, [status]);
+    res.json({ kehadiran: rows.map(hadirOut) });
+  }));
+
+  /** Terima / tolak udzur keterlambatan. Diterima = menit terlambat hari itu tidak dipotong. */
+  app.post('/api/kehadiran/:id/udzur/putuskan', auth, need('hadir.manage'), h(async (req, res) => {
+    const me = req.me!;
+    const keputusan = req.body?.keputusan === 'DITERIMA' ? 'DITERIMA' : 'DITOLAK';
+    const k = (await db.query('select * from sdm_kehadiran where id = $1', [req.params.id])).rows[0];
+    if (!k) fail(404, 'Catatan kehadiran tidak ditemukan.');
+    if (me.pegawaiId && k.pegawai_id === me.pegawaiId && !can(me.role, 'izin.approve')) fail(403, 'Udzur Anda sendiri diverifikasi oleh petugas lain.');
+    if (k.status !== 'T') fail(400, 'Udzur hanya untuk catatan terlambat.');
+    await db.query('update sdm_kehadiran set udzur = $1, udzur_oleh = $2, updated_at = now() where id = $3', [keputusan, me.name, k.id]);
+    await log(me, 'Kehadiran', keputusan === 'DITERIMA' ? 'Terima Udzur' : 'Tolak Udzur', k.pegawai_id, `${k.tanggal}, ${k.menit_terlambat} menit`);
+    res.json({ ok: true });
   }));
 
   /** Rekap kehadiran per pegawai untuk rentang tanggal. */
@@ -915,7 +959,7 @@ export function createApp(db: Db) {
       { pendidikan: p.pendidikan, statusInduk: p.status_induk },
       p.komponen || {},
       {
-        hadir: rk.hadir, alpa: rk.alpa, menitTerlambat: rk.menitTerlambat, jpMengajar: rk.jpMengajar, jamLembur: rk.jamLembur,
+        hadir: rk.hadir, alpa: rk.alpa, menitTerlambat: rk.menitTerlambatDipotong, jpMengajar: rk.jpMengajar, jamLembur: rk.jamLembur,
         jpMenggantikan: d.ganti.get(p.id) || 0, jpDigantikan: d.diganti.get(p.id) || 0,
         predikatKinerja: kin?.predikat, nilaiKinerja: kin?.nilai,
       },
@@ -1064,7 +1108,7 @@ export function createApp(db: Db) {
     const { tanggal } = nowWita();
     const periode = periodeDariTanggal(tanggal);
     const info = periodeInfo(periode);
-    const out: Record<string, unknown> = { tanggal, periode, periodeInfo: info, hariKerjaHariIni: hariKerjaDalam(tanggal, tanggal, s).length > 0 };
+    const out: Record<string, unknown> = { tanggal, periode, periodeInfo: info, hariKerjaHariIni: hariKerjaDalam(tanggal, tanggal, s).length > 0, jamKerja: jamKerjaHari(s, tanggal) };
 
     if (me.pegawaiId) {
       const hariIni = (await db.query('select * from sdm_kehadiran where pegawai_id=$1 and tanggal=$2', [me.pegawaiId, tanggal])).rows[0];
@@ -1106,6 +1150,7 @@ export function createApp(db: Db) {
         hariKerja: rk.hariKerja,
         palingSeringTerlambat: [...rekap].filter((r) => r.terlambat > 0).sort((a, b) => b.menitTerlambat - a.menitTerlambat).slice(0, 5),
         izinMenunggu: Number((await db.query(`select count(*) from sdm_izin where status = 'DIAJUKAN'`)).rows[0].count),
+        udzurMenunggu: Number((await db.query(`select count(*) from sdm_kehadiran where status = 'T' and udzur = 'DIAJUKAN'`)).rows[0].count),
       };
       if (can(me.role, 'kinerja.view')) {
         const kin = await kinerjaTerbaru(s, s.kinerja.periodeAktif);
@@ -1118,7 +1163,7 @@ export function createApp(db: Db) {
           const alasan: string[] = [];
           if (k && k.nilai < 76) alasan.push(`nilai kinerja ${k.nilai} (${k.predikat})`);
           if (r.tercatat >= 5 && r.persenHadir < 85) alasan.push(`kehadiran ${r.persenHadir}%`);
-          if (r.terlambat >= 4) alasan.push(`terlambat ${r.terlambat}× (${r.menitTerlambat} menit)`);
+          if (r.terlambat - r.udzurDiterima >= 4) alasan.push(`terlambat ${r.terlambat - r.udzurDiterima}× tanpa udzur (${r.menitTerlambatDipotong} menit)`);
           if (alasan.length) pembinaan.push({ id: p.id, nama: p.nama, alasan: alasan.join(', ') });
         }
         out.kinerja = { periode: s.kinerja.periodeAktif, sebaran, pembinaan };

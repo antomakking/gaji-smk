@@ -5,8 +5,8 @@ import {
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useApp } from '../lib/app';
-import { Badge, Button, Card, Empty, Field, Input, Modal, PageHeader, Spinner, Stat, fmtTanggal, run, cn } from '../components/ui';
-import { STATUS_HADIR, formatRp, HARI, type StatusHadir } from '../shared/model';
+import { Badge, Button, Card, Empty, Field, Input, Modal, PageHeader, Spinner, Stat, Textarea, fmtTanggal, run, cn } from '../components/ui';
+import { STATUS_HADIR, UDZUR_LABEL, formatRp, HARI, type StatusHadir } from '../shared/model';
 import { STATUS_SLIP } from '../shared/model';
 
 const PRED_COLOR: Record<string, string> = { 'Amat Baik': 'green', Baik: 'sky', Cukup: 'amber', Kurang: 'rose', 'Sangat Kurang': 'rose', 'Belum dinilai': 'zinc' };
@@ -53,7 +53,9 @@ export default function Dashboard() {
           </div>
         </Card>
       )}
-      <p className="text-xs text-slate-400">Jam masuk {settings.jamMasuk} WITA · jam pulang {settings.jamPulang} WITA.</p>
+      <p className="text-xs text-slate-400">
+        {d.hariKerjaHariIni ? `Jam kerja hari ini ${d.jamKerja?.masuk}–${d.jamKerja?.pulang} WITA.` : 'Hari ini bukan hari kerja.'} Terlambat tanpa udzur syar'i dipotong {formatRp(settings.tarif.potonganTerlambatPerMenit)}/menit.
+      </p>
     </div>
   );
 }
@@ -65,6 +67,14 @@ function Pribadi({ d, reload, sarpras }: { d: any; reload: () => void; sarpras: 
   const [pulang, setPulang] = useState(false);
   const [jp, setJp] = useState('');
   const [busy, setBusy] = useState(false);
+  const [udzur, setUdzur] = useState(false);
+  const [alasan, setAlasan] = useState('');
+  const ajukanUdzur = async () => {
+    setBusy(true);
+    const r = await run(() => api(`/kehadiran/${h.id}/udzur`, { body: { alasan } }), "Udzur terkirim. Menunggu verifikasi petugas/Kepala Sekolah.");
+    setBusy(false);
+    if (r) { setUdzur(false); setAlasan(''); reload(); }
+  };
   const absen = async (aksi: 'masuk' | 'pulang') => {
     setBusy(true);
     const r = await run(() => api('/absen', { body: { aksi, jpMengajar: jp === '' ? undefined : Number(jp) } }));
@@ -88,6 +98,13 @@ function Pribadi({ d, reload, sarpras }: { d: any; reload: () => void; sarpras: 
             <div className="space-y-1">
               <Badge color={st?.color}>{st?.label}</Badge>
               {h.jamMasuk && <p className="text-sm text-slate-600">Masuk <b className="num">{h.jamMasuk}</b>{h.menitTerlambat > 0 && <span className="text-amber-700"> · terlambat {h.menitTerlambat} menit</span>}</p>}
+              {h.status === 'T' && (
+                h.udzur ? (
+                  <p className="text-xs"><Badge color={h.udzur === 'DITERIMA' ? 'green' : h.udzur === 'DITOLAK' ? 'rose' : 'amber'}>{UDZUR_LABEL[h.udzur as keyof typeof UDZUR_LABEL]}</Badge> <span className="text-slate-500">{h.alasanUdzur}</span></p>
+                ) : (
+                  <p className="text-xs text-slate-500">Dipotong {formatRp(h.menitTerlambat * settings.tarif.potonganTerlambatPerMenit)} kecuali ada udzur syar'i. <button className="text-brand-600 underline" onClick={() => setUdzur(true)}>Ajukan udzur</button></p>
+                )
+              )}
               {h.jamPulang && <p className="text-sm text-slate-600">Pulang <b className="num">{h.jamPulang}</b> · {h.jpMengajar} JP mengajar</p>}
               {h.keterangan && <p className="text-xs text-slate-500">{h.keterangan}</p>}
             </div>
@@ -109,7 +126,7 @@ function Pribadi({ d, reload, sarpras }: { d: any; reload: () => void; sarpras: 
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">
           <Mini label="Hadir" value={`${rk.hadir}/${rk.hariKerja}`} sub={`${rk.persenHadir}% hari kerja`} />
-          <Mini label="Tepat waktu" value={`${rk.persenTepatWaktu}%`} sub={`${rk.terlambat}× terlambat (${rk.menitTerlambat} mnt)`} tone={rk.terlambat ? 'amber' : undefined} />
+          <Mini label="Tepat waktu" value={`${rk.persenTepatWaktu}%`} sub={`${rk.terlambat}× terlambat · ${rk.menitTerlambatDipotong ?? rk.menitTerlambat} mnt dipotong`} tone={rk.terlambat ? 'amber' : undefined} />
           <Mini label="JP mengajar" value={rk.jpMengajar} sub="tercatat periode ini" />
           <Mini label="Sakit / Izin / Alpa" value={`${rk.sakit} / ${rk.izin + rk.cuti} / ${rk.alpa}`} tone={rk.alpa ? 'rose' : undefined} />
         </div>
@@ -191,6 +208,11 @@ function Pribadi({ d, reload, sarpras }: { d: any; reload: () => void; sarpras: 
         )}
       </Card>
 
+      <Modal open={udzur} onClose={() => setUdzur(false)} title="Ajukan udzur syar'i keterlambatan"
+        footer={<><Button variant="secondary" onClick={() => setUdzur(false)}>Batal</Button><Button onClick={ajukanUdzur} loading={busy} disabled={alasan.trim().length < 5}>Kirim</Button></>}>
+        <p className="text-sm text-slate-600 mb-3">Terlambat {h?.menitTerlambat} menit hari ini. Bila udzur diterima, keterlambatan ini tidak dipotong dari gaji.</p>
+        <Field label="Alasan udzur" hint="Contoh: mengantar anggota keluarga berobat, hujan deras/banjir, kecelakaan, tugas sekolah di luar."><Textarea value={alasan} onChange={(e) => setAlasan(e.target.value)} /></Field>
+      </Modal>
       <Modal open={pulang} onClose={() => setPulang(false)} title="Absen pulang"
         footer={<><Button variant="secondary" onClick={() => setPulang(false)}>Batal</Button><Button onClick={() => absen('pulang')} loading={busy}>Simpan absen pulang</Button></>}>
         <Field label="Jumlah JP yang Anda ajar hari ini" hint={`Menurut jadwal: ${s.jpJadwal || 0} JP. Sesuaikan bila ada jam yang tidak terlaksana. Jam menggantikan (infal) dihitung terpisah.`}>
@@ -222,7 +244,7 @@ function Tim({ d }: { d: any }) {
         <Stat label="Hadir hari ini" value={`${hadirHariIni}/${t.jumlahPegawai}`} sub={`${t.hariIni.T} terlambat · ${t.hariIni.belum} belum tercatat`} icon={CalendarCheck} tone="green" />
         <Stat label="Rata-rata kehadiran periode" value={`${t.rataHadir}%`} sub={`${t.hariKerja} hari kerja berjalan`} icon={TrendingUp} />
         <Stat label="Rata-rata tepat waktu" value={`${t.rataTepatWaktu}%`} sub={`total ${t.totalMenitTerlambat} menit terlambat`} icon={Clock} tone={t.rataTepatWaktu < 90 ? 'amber' : 'green'} />
-        <Stat label="Izin menunggu keputusan" value={t.izinMenunggu} sub={<Link className="text-brand-600 underline" to="/izin">tinjau</Link>} icon={AlertTriangle} tone={t.izinMenunggu ? 'amber' : 'brand'} />
+        <Stat label="Menunggu keputusan" value={t.izinMenunggu + (t.udzurMenunggu || 0)} sub={<span><Link className="text-brand-600 underline" to="/izin">{t.izinMenunggu} izin</Link> · <Link className="text-brand-600 underline" to="/kehadiran?tab=udzur">{t.udzurMenunggu || 0} udzur terlambat</Link></span>} icon={AlertTriangle} tone={t.izinMenunggu + (t.udzurMenunggu || 0) ? 'amber' : 'brand'} />
       </div>
       <div className="grid lg:grid-cols-3 gap-4">
         <Card title="Belum tercatat hari ini" action={<Link to="/kehadiran" className="text-xs text-brand-600 hover:underline">Isi lembar →</Link>}>

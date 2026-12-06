@@ -12,7 +12,7 @@ export default function LogPage() {
   const list = (logs || []).filter((l) => `${l.user} ${l.menu} ${l.action} ${l.target} ${l.details}`.toLowerCase().includes(q.toLowerCase()));
   return (
     <div>
-      <PageHeader icon={History} kicker="Administrasi" title="Log Aktivitas" desc="Jejak audit seluruh perubahan di SIM SDM (1.000 aktivitas terakhir)." />
+      <PageHeader icon={History} kicker="Administrasi" title="Log Aktivitas" desc="Jejak audit seluruh perubahan di SIM Pegawai (1.000 aktivitas terakhir)." />
       <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari…" className="w-72 mb-3" />
       <Card>
         {!logs ? <Spinner /> : list.length === 0 ? <Empty>Tidak ada aktivitas.</Empty> : (

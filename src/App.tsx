@@ -84,7 +84,7 @@ function Shell() {
       <div className="flex items-center gap-3 px-4 h-16 border-b border-white/10">
         <img src="/logo.png" alt="" className="w-9 h-9 rounded-lg bg-white/90 p-0.5 object-contain" onError={(e) => (e.currentTarget.style.display = 'none')} />
         <div className="leading-tight">
-          <div className="text-sm font-bold text-white">SIM SDM Guru</div>
+          <div className="text-sm font-bold text-white">SIM Pegawai</div>
           <div className="text-[11px] text-brand-200">Kinerja · Kehadiran · Gaji</div>
         </div>
       </div>
@@ -141,7 +141,7 @@ function Shell() {
       <div className="flex-1 lg:ml-64 min-w-0">
         <header className="lg:hidden sticky top-0 z-30 flex items-center gap-3 h-14 px-4 bg-white border-b border-slate-200">
           <button onClick={() => setOpen(true)} className="p-1.5 -ml-1.5 rounded-lg hover:bg-slate-100" aria-label="Menu"><Menu className="w-5 h-5" /></button>
-          <span className="font-semibold text-sm">SIM SDM Guru</span>
+          <span className="font-semibold text-sm">SIM Pegawai</span>
         </header>
         <main className="p-4 md:p-6 lg:p-8 max-w-[1400px] mx-auto">
           <Routes>
