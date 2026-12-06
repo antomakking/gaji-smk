@@ -2,7 +2,7 @@
 
 > Aplikasi saudara: **SIM Sarpras** — https://sim-sarpras-smkit.vercel.app
 
-Aplikasi pendamping guru & tenaga kependidikan untuk **kehadiran, kinerja, dan penggajian**.
+Aplikasi manajemen pegawai (guru & tenaga kependidikan) untuk kontribusi lebih efektif dan produktif — **kehadiran, jadwal, kinerja, dan penggajian**.
 Berjalan di **database Supabase yang sama dengan SIM Sarpras** — satu akun login untuk kedua aplikasi.
 
 | Menu | Isi |
