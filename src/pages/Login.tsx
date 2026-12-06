@@ -34,7 +34,12 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
           </div>
         </div>
         <div>
-          <h1 className="text-3xl font-bold leading-tight">Aplikasi manajemen pegawai<br />untuk kontribusi lebih efektif<br />dan produktif.</h1>
+          <figure>
+            <blockquote className="text-2xl font-semibold leading-snug">
+              “Sesungguhnya Allah mencintai seseorang yang apabila bekerja, ia mengerjakannya secara <span className="text-brand-200">itqan</span> (profesional, teliti, dan tuntas).”
+            </blockquote>
+            <figcaption className="mt-3 text-xs text-brand-300">— HR. Ath-Thabrani dalam <i>Al-Mu’jam Al-Awsath</i> no. 897 dan Al-Baihaqi dalam <i>Syu’abul Iman</i> no. 5312</figcaption>
+          </figure>
           <div className="mt-8 space-y-4 text-sm text-brand-100">
             <p className="flex gap-3"><CalendarCheck className="w-5 h-5 shrink-0 text-brand-300" /> Absen mandiri, izin & cuti, serta rekap kehadiran yang transparan.</p>
             <p className="flex gap-3"><Award className="w-5 h-5 shrink-0 text-brand-300" /> Penilaian kinerja (diri & atasan) dengan rencana tindak lanjut pembinaan.</p>
