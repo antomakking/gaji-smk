@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { UserCog, UserPlus, KeyRound, Printer, Link2 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useApp } from '../lib/app';
@@ -58,7 +58,7 @@ export default function AkunPage() {
             <div className="grid md:grid-cols-2 gap-x-6">
               {tanpaAkun.map((p) => (
                 <div key={p.id} className="flex items-center gap-2 text-sm py-1.5 border-b border-slate-100">
-                  <input type="checkbox" checked={sel.has(p.id)} onChange={(e) => { const n = new Set(sel); e.target.checked ? n.add(p.id) : n.delete(p.id); setSel(n); }} />
+                  <input type="checkbox" checked={sel.has(p.id)} onChange={(e) => { const n = new Set(sel); if (e.target.checked) n.add(p.id); else n.delete(p.id); setSel(n); }} />
                   <span className="flex-1 min-w-0"><span className="block truncate">{p.nama}</span><span className="block text-[11px] text-slate-500 truncate">{p.email || 'email belum diisi'}</span></span>
                   <Select className="w-40 h-8 text-xs" value="" onChange={(e) => e.target.value && tautkan(p.id, e.target.value)}>
                     <option value="">Tautkan ke akun…</option>

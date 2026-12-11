@@ -273,10 +273,9 @@ export function createApp(db: Db) {
   app.get('/api/bootstrap', auth, h(async (req, res) => {
     const me = req.me!;
     const settings = await getSettings();
-    let pegawai: unknown[] = [];
     const level = can(me.role, 'pegawai.edit') || can(me.role, 'gaji.view') ? 'full' : can(me.role, 'pegawai.view') ? 'basic' : 'name';
     const { rows } = await db.query('select * from sdm_pegawai order by aktif desc, urutan, nama');
-    pegawai = rows.map((r) => pegawaiOut(r, r.id === me.pegawaiId && level === 'name' ? 'full' : level));
+    const pegawai = rows.map((r) => pegawaiOut(r, r.id === me.pegawaiId && level === 'name' ? 'full' : level));
     res.json({ user: publicMe(me), settings, pegawai, now: nowWita() });
   }));
 
@@ -898,7 +897,7 @@ export function createApp(db: Db) {
     }
     const cur = (await db.query('select * from sdm_penilaian where pegawai_id=$1 and periode=$2 and jenis=$3', [pegawaiId, periode, jenis])).rows[0];
     if (cur?.status === 'FINAL' && !can(me.role, 'kinerja.final')) fail(403, 'Penilaian sudah final. Hanya Kepala Sekolah yang dapat mengubahnya.');
-    let status = b.status === 'FINAL' ? 'FINAL' : 'DRAF';
+    const status = b.status === 'FINAL' ? 'FINAL' : 'DRAF';
     if (jenis === 'atasan' && status === 'FINAL' && !can(me.role, 'kinerja.final')) fail(403, 'Hanya Kepala Sekolah yang dapat memfinalkan penilaian.');
     const instrumen = instrumenUntuk(peg.jenis);
     const valid = new Set(instrumen.flatMap((a) => a.indikator.map((i) => i.key)));
@@ -952,7 +951,7 @@ export function createApp(db: Db) {
     return { info, hadir, ganti, diganti, kinerja };
   }
 
-  function bangunSlip(p: any, periode: string, s: Settings, d: Awaited<ReturnType<typeof dasarGaji>>, adj: Penyesuaian) {
+  function bangunSlip(p: any, s: Settings, d: Awaited<ReturnType<typeof dasarGaji>>, adj: Penyesuaian) {
     const rk = d.hadir.rekap(p.id);
     const kin = d.kinerja.get(p.id);
     const hasil = hitungGaji(
@@ -1011,7 +1010,7 @@ export function createApp(db: Db) {
         const cur = existing.get(p.id);
         if (cur && !['DRAF', 'DITOLAK'].includes(cur.status)) { dilewati++; continue; }
         const adj = (cur?.penyesuaian || {}) as Penyesuaian;
-        const { rincian, hasil } = bangunSlip(p, periode, s, d, adj);
+        const { rincian, hasil } = bangunSlip(p, s, d, adj);
         await c.query(
           `insert into sdm_slip (id, periode, pegawai_id, rincian, penyesuaian, total_penerimaan, total_potongan, gaji_bersih, status, riwayat)
            values ($1,$2,$3,$4,$5,$6,$7,$8,'DRAF',$9)
@@ -1040,7 +1039,7 @@ export function createApp(db: Db) {
     const s = await getSettings();
     const p = (await db.query('select * from sdm_pegawai where id = $1', [cur.pegawai_id])).rows[0];
     const d = await dasarGaji(cur.periode, s);
-    const { rincian, hasil } = bangunSlip(p, cur.periode, s, d, adj);
+    const { rincian, hasil } = bangunSlip(p, s, d, adj);
     const { rows } = await db.query(
       `update sdm_slip set rincian=$1, penyesuaian=$2, total_penerimaan=$3, total_potongan=$4, gaji_bersih=$5,
          riwayat = riwayat || $6::jsonb, updated_at=now() where id=$7 returning *`,
