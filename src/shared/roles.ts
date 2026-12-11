@@ -5,40 +5,49 @@
  * Peran di aplikasi ini disimpan terpisah (data.sdmRole) sehingga peran SIM Sarpras
  * seseorang tidak berubah. Bila belum diatur, peran diturunkan dari peran SIM Sarpras.
  *
- * SIM Pegawai hanya memakai dua peran:
+ * SIM Pegawai memakai tiga peran:
  * - Kepala Sekolah: seluruh fitur, termasuk menyetujui izin, cuti, dan udzur terlambat.
- * - Guru & Staf: hanya data dirinya sendiri, dan dapat memantau progres pengajuannya.
+ * - Guru: hanya data dirinya sendiri, dan dapat memantau progres pengajuannya.
+ * - Tenaga Kependidikan (termasuk Bendahara): sama seperti Guru, tanpa menu khusus mengajar.
  * "Admin SDM" tetap ada untuk akun teknis IT (Admin Utama SIM Sarpras) dengan akses sama seperti Kepala Sekolah,
  * tetapi tidak ditawarkan saat mengatur peran.
  */
 export const SDM_ROLE = {
   ADMIN: 'Admin SDM',
   KEPSEK: 'Kepala Sekolah',
-  GURU: 'Guru & Staf',
+  GURU: 'Guru',
+  TENDIK: 'Tenaga Kependidikan',
 } as const;
 
 export type SdmRole = (typeof SDM_ROLE)[keyof typeof SDM_ROLE];
 export const ALL_SDM_ROLES = Object.values(SDM_ROLE) as SdmRole[];
 /** Peran yang dapat dipilih di menu Akun & Peran. */
-export const PILIHAN_PERAN: SdmRole[] = [SDM_ROLE.KEPSEK, SDM_ROLE.GURU];
+export const PILIHAN_PERAN: SdmRole[] = [SDM_ROLE.KEPSEK, SDM_ROLE.GURU, SDM_ROLE.TENDIK];
 
 export const SDM_ROLE_DESCRIPTION: Record<SdmRole, string> = {
   [SDM_ROLE.ADMIN]: 'Akun teknis IT. Aksesnya sama dengan Kepala Sekolah.',
   [SDM_ROLE.KEPSEK]: 'Seluruh fitur: data pegawai, kehadiran, jadwal, infal, kinerja, penggajian, akun, pengaturan, dan log. Menyetujui izin, cuti, dan udzur terlambat.',
-  [SDM_ROLE.GURU]: 'Hanya data diri sendiri: absen mandiri, mengajukan izin/cuti/udzur terlambat dan melihat progres persetujuannya, penilaian diri, kinerja, dan slip gaji.',
+  [SDM_ROLE.GURU]: 'Hanya data diri sendiri: absen mandiri, jadwal mengajar, mengajukan izin/cuti/udzur terlambat dan melihat progres persetujuannya, penilaian diri, kinerja, dan slip gaji.',
+  [SDM_ROLE.TENDIK]: 'Tenaga kependidikan, termasuk Bendahara. Sama seperti Guru (hanya data diri sendiri), tanpa menu jadwal mengajar dan guru pengganti.',
 };
 
 const FROM_SARPRAS: Record<string, SdmRole> = {
   'Admin Utama': SDM_ROLE.ADMIN,
   'Super Admin / IT Admin': SDM_ROLE.ADMIN,
   'Kepala Sekolah': SDM_ROLE.KEPSEK,
+  'Bendahara': SDM_ROLE.TENDIK,
 };
+/** Peran lama yang tersimpan (sebelum Des 2026) dipetakan ke peran baru. */
+const PERAN_LAMA: Record<string, SdmRole> = { Bendahara: SDM_ROLE.TENDIK, 'Petugas Kehadiran': SDM_ROLE.TENDIK };
 
-/** Peran tersimpan yang tidak dikenal lagi (mis. Bendahara, Tim Penilai) otomatis menjadi Guru & Staf. */
-export function resolveSdmRole(sdmRole: unknown, sarprasRole: string): SdmRole {
+/**
+ * Peran akun di SIM Pegawai. Bila belum diatur, diturunkan dari peran SIM Sarpras,
+ * lalu dari jenis pegawai yang tertaut (guru / tendik).
+ */
+export function resolveSdmRole(sdmRole: unknown, sarprasRole: string, jenisPegawai?: string | null): SdmRole {
   if (typeof sdmRole === 'string' && (ALL_SDM_ROLES as string[]).includes(sdmRole)) return sdmRole as SdmRole;
-  if (typeof sdmRole === 'string' && sdmRole) return SDM_ROLE.GURU;
-  return FROM_SARPRAS[sarprasRole] ?? SDM_ROLE.GURU;
+  if (typeof sdmRole === 'string' && PERAN_LAMA[sdmRole]) return PERAN_LAMA[sdmRole];
+  return FROM_SARPRAS[sarprasRole] ?? (jenisPegawai === 'tendik' ? SDM_ROLE.TENDIK : SDM_ROLE.GURU);
 }
 
 export type Permission =
@@ -63,7 +72,7 @@ export type Permission =
 
 const { ADMIN, KEPSEK } = SDM_ROLE;
 
-/** Semua hak akses hanya dimiliki Kepala Sekolah (dan akun teknis Admin SDM). Guru & Staf hanya mengakses data dirinya. */
+/** Semua hak akses hanya dimiliki Kepala Sekolah (dan akun teknis Admin SDM). Guru dan Tenaga Kependidikan hanya mengakses data dirinya. */
 const MATRIX: Record<Permission, SdmRole[]> = {
   'pegawai.view': [ADMIN, KEPSEK],
   'pegawai.edit': [ADMIN, KEPSEK],

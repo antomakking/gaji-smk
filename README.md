@@ -29,7 +29,7 @@ Berjalan di **database Supabase yang sama dengan SIM Sarpras** — satu akun log
 
 - **Satu akun**: login & ganti kata sandi berlaku di kedua aplikasi. Peran SIM Pegawai disimpan terpisah (`data.sdmRole`) sehingga peran di SIM Sarpras tidak berubah.
 - **Aman berjalan paralel**: tabel SIM Pegawai berawalan `sdm_`; sesi login terpisah (`sdm_sessions`); setiap perubahan akun menaikkan versi `iq-users` sehingga SIM Sarpras memuat ulang daftar pengguna dan tidak menimpa perubahan.
-- **Keamanan**: semua tabel memakai Row Level Security tanpa policy — kunci publik Supabase tidak bisa membaca data; hanya server aplikasi (koneksi `DATABASE_URL`) yang mengakses. Hanya ada dua peran: **Kepala Sekolah** (seluruh fitur, menyetujui izin, cuti, dan udzur terlambat) dan **Guru & Staf** (hanya data dirinya, termasuk progres persetujuan pengajuannya). Guru hanya melihat slip miliknya setelah disetujui.
+- **Keamanan**: semua tabel memakai Row Level Security tanpa policy — kunci publik Supabase tidak bisa membaca data; hanya server aplikasi (koneksi `DATABASE_URL`) yang mengakses. Ada tiga peran: **Kepala Sekolah** (seluruh fitur, menyetujui izin, cuti, dan udzur terlambat), **Guru**, dan **Tenaga Kependidikan** (termasuk Bendahara). Guru dan Tenaga Kependidikan hanya melihat data dirinya, termasuk progres persetujuan pengajuannya. Guru hanya melihat slip miliknya setelah disetujui.
 
 ## Hosting di Vercel
 
@@ -43,7 +43,7 @@ Berjalan di **database Supabase yang sama dengan SIM Sarpras** — satu akun log
 1. Login dengan akun Admin Utama SIM Sarpras (otomatis menjadi **Admin SDM**).
 2. **Pengaturan**: periksa jam masuk, hari kerja, tarif, penandatangan, periode kinerja aktif.
 3. **Data Pegawai**: lengkapi email & komponen gaji.
-4. **Akun & Peran**: pilih pegawai → **Buat akun** → cetak kata sandi sementara; atur peran (Kepala Sekolah atau Guru & Staf).
+4. **Akun & Peran**: pilih pegawai → **Buat akun** → cetak kata sandi sementara; atur peran (Kepala Sekolah, Guru, atau Tenaga Kependidikan).
 
 ## Pengembangan
 

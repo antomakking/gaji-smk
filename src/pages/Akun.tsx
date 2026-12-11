@@ -53,7 +53,7 @@ export default function AkunPage() {
         <Card className="mb-5" title={`Pegawai belum punya akun (${tanpaAkun.length})`}
           action={<Button size="sm" onClick={buat} loading={busy} disabled={!sel.size}><UserPlus className="w-4 h-4" /> Buat akun ({sel.size})</Button>}>
           <div className="px-4 pb-4">
-            <p className="text-xs text-slate-500 mb-2">Akun dibuat dengan email pegawai dan kata sandi sementara acak yang wajib diganti saat login pertama. Akun langsung bisa dipakai juga di SIM Sarpras sebagai "Guru & Staf". Bila email sudah terdaftar di SIM Sarpras, akun tersebut langsung ditautkan.</p>
+            <p className="text-xs text-slate-500 mb-2">Akun dibuat dengan email pegawai dan kata sandi sementara acak yang wajib diganti saat login pertama. Akun langsung bisa dipakai juga di SIM Sarpras sebagai "Guru & Staf" (peran SIM Sarpras); peran SIM Pegawai mengikuti jenis pegawai: Guru atau Tenaga Kependidikan. Bila email sudah terdaftar di SIM Sarpras, akun tersebut langsung ditautkan.</p>
             <label className="flex items-center gap-2 text-sm py-1 font-medium"><input type="checkbox" checked={sel.size === tanpaAkun.length} onChange={(e) => setSel(e.target.checked ? new Set(tanpaAkun.map((p) => p.id)) : new Set())} /> Pilih semua</label>
             <div className="grid md:grid-cols-2 gap-x-6">
               {tanpaAkun.map((p) => (

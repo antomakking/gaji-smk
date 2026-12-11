@@ -170,7 +170,7 @@ export function createApp(db: Db) {
     const token = parseCookies(req)[COOKIE];
     if (!token) return undefined;
     const { rows } = await db.query(
-      `select u.*, p.id as pegawai_id from sdm_sessions s
+      `select u.*, p.id as pegawai_id, p.jenis as pegawai_jenis from sdm_sessions s
        join sarpras_users u on u.id = s.user_id
        left join sdm_pegawai p on p.user_id = u.id
        where s.token = $1 and s.expires_at > now()`,
@@ -185,7 +185,7 @@ export function createApp(db: Db) {
   function toMe(u: any): Me {
     const data = u.data || {};
     return {
-      id: u.id, name: u.name, email: u.email, sarprasRole: u.role, role: resolveSdmRole(data.sdmRole, u.role),
+      id: u.id, name: u.name, email: u.email, sarprasRole: u.role, role: resolveSdmRole(data.sdmRole, u.role, u.pegawai_jenis),
       status: u.status, defaultPassword: !!u.default_password, passwordHash: u.password_hash, data,
       pegawaiId: u.pegawai_id ?? undefined,
     };
@@ -356,13 +356,13 @@ export function createApp(db: Db) {
 
   app.get('/api/users', auth, need('users.manage'), h(async (_req, res) => {
     const { rows } = await db.query(
-      `select u.id, u.email, u.name, u.role, u.status, u.default_password, u.data, p.id as pegawai_id
+      `select u.id, u.email, u.name, u.role, u.status, u.default_password, u.data, p.id as pegawai_id, p.jenis as pegawai_jenis
        from sarpras_users u left join sdm_pegawai p on p.user_id = u.id order by u.name`,
     );
     res.json({
       users: rows.map((u) => ({
         id: u.id, email: u.email, name: u.name, sarprasRole: u.role, status: u.status, defaultPassword: u.default_password,
-        sdmRole: resolveSdmRole(u.data?.sdmRole, u.role), sdmRoleSet: !!u.data?.sdmRole, pegawaiId: u.pegawai_id,
+        sdmRole: resolveSdmRole(u.data?.sdmRole, u.role, u.pegawai_jenis), sdmRoleSet: !!u.data?.sdmRole, pegawaiId: u.pegawai_id,
       })),
     });
   }));
@@ -424,7 +424,7 @@ export function createApp(db: Db) {
         await c.query(
           `insert into sarpras_users (id, email, name, role, status, password_hash, default_password, data)
            values ($1, $2, $3, 'Guru & Staf', 'Aktif', $4, true, $5)`,
-          [id, email, p.nama, hashPassword(password), JSON.stringify({ niy: p.niy, position: p.jabatan, sdmRole: SDM_ROLE.GURU, createdBy: 'SIM Pegawai' })],
+          [id, email, p.nama, hashPassword(password), JSON.stringify({ niy: p.niy, position: p.jabatan, sdmRole: p.jenis === 'tendik' ? SDM_ROLE.TENDIK : SDM_ROLE.GURU, createdBy: 'SIM Pegawai' })],
         );
         await c.query('update sdm_pegawai set user_id = $1 where id = $2', [id, p.id]);
         created.push({ nama: p.nama, email, password });

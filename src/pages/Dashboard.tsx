@@ -159,7 +159,7 @@ function Pribadi({ d, reload, sarpras }: { d: any; reload: () => void; sarpras: 
         )}
       </Card>
 
-      <Card className="p-5 lg:col-span-3">
+      {(user.role !== 'Tenaga Kependidikan' || s.jadwal?.length > 0 || s.tugasInfal?.length > 0) && <Card className="p-5 lg:col-span-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-sm font-semibold text-slate-800"><CalendarClock className="w-4 h-4 text-brand-500" /> Jadwal saya hari ini</div>
           <Link to="/jadwal" className="text-xs text-brand-600 hover:underline">Jadwal lengkap →</Link>
@@ -187,7 +187,7 @@ function Pribadi({ d, reload, sarpras }: { d: any; reload: () => void; sarpras: 
             ))}
           </div>
         ) : <p className="mt-3 text-sm text-slate-500">Tidak ada jadwal mengajar hari ini.</p>}
-      </Card>
+      </Card>}
 
       <Card className="p-5">
         <div className="flex items-center justify-between">

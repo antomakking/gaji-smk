@@ -39,7 +39,7 @@ export default function InfalPage() {
 
   return (
     <div>
-      <PageHeader icon={Repeat} kicker="Guru & Staf" title="Guru Pengganti (Infal)"
+      <PageHeader icon={Repeat} kicker="Guru & Tendik" title="Guru Pengganti (Infal)"
         desc={`Guru yang menggantikan menerima ${formatRp(settings.tarif.infalPerJp)}/JP; guru yang digantikan dipotong dengan nilai yang sama pada gaji periode berjalan.`}
         actions={can('infal.manage') && <Button onClick={() => setOpen(true)}><Plus className="w-4 h-4" /> Catat infal</Button>} />
       {can('hadir.view') && <Kebutuhan onChange={load} />}

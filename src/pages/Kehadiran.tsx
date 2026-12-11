@@ -24,7 +24,7 @@ export default function KehadiranPage() {
   const [tab, setTab] = useState<'harian' | 'rekap' | 'udzur' | 'saya'>(sp.get('tab') === 'udzur' && can('izin.approve') ? 'udzur' : can('hadir.view') ? 'harian' : 'saya');
   return (
     <div>
-      <PageHeader icon={CalendarCheck} kicker="Guru & Staf" title="Kehadiran"
+      <PageHeader icon={CalendarCheck} kicker="Guru & Tendik" title="Kehadiran"
         desc="Catatan kehadiran harian menjadi dasar tunjangan transport, honor JP mengajar, potongan keterlambatan tanpa udzur syar'i, dan skor kedisiplinan pada penilaian kinerja." />
       <div className="flex gap-1 mb-4 border-b border-slate-200">
         {can('hadir.view') && <Tab on={tab === 'harian'} onClick={() => setTab('harian')}>Lembar harian</Tab>}

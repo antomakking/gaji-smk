@@ -48,7 +48,7 @@ export default function IzinPage() {
 
   return (
     <div>
-      <PageHeader icon={ClipboardList} kicker="Guru & Staf" title="Izin & Cuti"
+      <PageHeader icon={ClipboardList} kicker="Guru & Tendik" title="Izin & Cuti"
         desc="Ajukan izin, sakit, cuti, atau dinas luar. Setelah disetujui Kepala Sekolah, kehadiran pada hari tersebut tercatat otomatis sehingga tidak dihitung alpa."
         actions={(user.pegawaiId || bisaAjukanUntukLain) && <Button onClick={() => setForm(true)}><Plus className="w-4 h-4" /> Ajukan</Button>} />
       <div className="flex gap-2 mb-3">
