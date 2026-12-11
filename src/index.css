@@ -29,6 +29,13 @@ body {
 table td, table th { font-variant-numeric: tabular-nums; }
 .num { font-variant-numeric: tabular-nums; }
 
+/* Scrollbar sidebar sama dengan SIM Sarpras */
+.sidebar-scrollbar::-webkit-scrollbar { width: 6px; }
+.sidebar-scrollbar::-webkit-scrollbar-track { background: transparent; }
+.sidebar-scrollbar::-webkit-scrollbar-thumb { background-color: rgba(255, 255, 255, 0.2); border-radius: 10px; }
+.sidebar-scrollbar::-webkit-scrollbar-thumb:hover { background-color: rgba(255, 255, 255, 0.3); }
+.sidebar-scrollbar { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.2) transparent; }
+
 @media print {
   aside, header, .no-print { display: none !important; }
   main { padding: 0 !important; }
