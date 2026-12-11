@@ -66,7 +66,7 @@ export default function PengaturanPage() {
               <p className="text-[11px] text-slate-500 mt-1">Keterlambatan dihitung dari jam masuk hari tersebut. Absen mandiri ditutup setelah jam pulang.</p>
             </div>
             <Field label="Toleransi keterlambatan (menit)" hint="0 = terlambat sejak menit pertama"><Input type="number" min={0} value={s.toleransiMenit} onChange={(e) => setS({ ...s, toleransiMenit: Number(e.target.value) || 0 })} /></Field>
-            <Field label="Absen mandiri oleh guru" className="sm:col-span-2"><Select value={s.absenMandiri ? '1' : '0'} onChange={(e) => setS({ ...s, absenMandiri: e.target.value === '1' })}><option value="1">Aktif — guru absen sendiri dari HP/laptop</option><option value="0">Nonaktif — hanya petugas yang mencatat</option></Select></Field>
+            <Field label="Absen mandiri oleh guru" className="sm:col-span-2"><Select value={s.absenMandiri ? '1' : '0'} onChange={(e) => setS({ ...s, absenMandiri: e.target.value === '1' })}><option value="1">Aktif — guru absen sendiri dari HP/laptop</option><option value="0">Nonaktif — hanya Kepala Sekolah yang mencatat</option></Select></Field>
             <div className="sm:col-span-3">
               <div className="flex items-center justify-between mb-1"><span className="text-xs font-medium text-slate-600">Hari libur (tidak dihitung hari kerja)</span>
                 <Button size="sm" variant="ghost" onClick={() => setS({ ...s, hariLibur: [...s.hariLibur, { tanggal: '', keterangan: '' }] })}><Plus className="w-3.5 h-3.5" /> Tambah</Button></div>

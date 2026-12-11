@@ -4,39 +4,40 @@
  * Akun login dipakai bersama dengan SIM Sarpras (tabel sarpras_users).
  * Peran di aplikasi ini disimpan terpisah (data.sdmRole) sehingga peran SIM Sarpras
  * seseorang tidak berubah. Bila belum diatur, peran diturunkan dari peran SIM Sarpras.
+ *
+ * SIM Pegawai hanya memakai dua peran:
+ * - Kepala Sekolah: seluruh fitur, termasuk menyetujui izin, cuti, dan udzur terlambat.
+ * - Guru & Staf: hanya data dirinya sendiri, dan dapat memantau progres pengajuannya.
+ * "Admin SDM" tetap ada untuk akun teknis IT (Admin Utama SIM Sarpras) dengan akses sama seperti Kepala Sekolah,
+ * tetapi tidak ditawarkan saat mengatur peran.
  */
 export const SDM_ROLE = {
   ADMIN: 'Admin SDM',
   KEPSEK: 'Kepala Sekolah',
-  YAYASAN: 'Ketua Yayasan',
-  BENDAHARA: 'Bendahara',
-  PENILAI: 'Tim Penilai (Waka)',
-  PIKET: 'Petugas Kehadiran',
   GURU: 'Guru & Staf',
 } as const;
 
 export type SdmRole = (typeof SDM_ROLE)[keyof typeof SDM_ROLE];
 export const ALL_SDM_ROLES = Object.values(SDM_ROLE) as SdmRole[];
+/** Peran yang dapat dipilih di menu Akun & Peran. */
+export const PILIHAN_PERAN: SdmRole[] = [SDM_ROLE.KEPSEK, SDM_ROLE.GURU];
 
 export const SDM_ROLE_DESCRIPTION: Record<SdmRole, string> = {
-  [SDM_ROLE.ADMIN]: 'Seluruh menu: data pegawai, akun & peran, pengaturan tarif, log.',
-  [SDM_ROLE.KEPSEK]: 'Memantau semua data, menyetujui izin/cuti, memfinalkan penilaian kinerja, menyetujui gaji tahap 1.',
-  [SDM_ROLE.YAYASAN]: 'Memantau kinerja & penggajian, menyetujui gaji tahap akhir.',
-  [SDM_ROLE.BENDAHARA]: 'Mengelola komponen gaji, menyusun & mengajukan penggajian, mencatat transfer.',
-  [SDM_ROLE.PENILAI]: 'Mencatat kehadiran & infal, mengelola jadwal mengajar, menilai kinerja guru/staf binaan.',
-  [SDM_ROLE.PIKET]: 'Mencatat kehadiran harian dan guru pengganti (infal).',
-  [SDM_ROLE.GURU]: 'Absen mandiri, mengajukan izin/cuti, penilaian diri, melihat kinerja & slip gaji sendiri.',
+  [SDM_ROLE.ADMIN]: 'Akun teknis IT. Aksesnya sama dengan Kepala Sekolah.',
+  [SDM_ROLE.KEPSEK]: 'Seluruh fitur: data pegawai, kehadiran, jadwal, infal, kinerja, penggajian, akun, pengaturan, dan log. Menyetujui izin, cuti, dan udzur terlambat.',
+  [SDM_ROLE.GURU]: 'Hanya data diri sendiri: absen mandiri, mengajukan izin/cuti/udzur terlambat dan melihat progres persetujuannya, penilaian diri, kinerja, dan slip gaji.',
 };
 
 const FROM_SARPRAS: Record<string, SdmRole> = {
   'Admin Utama': SDM_ROLE.ADMIN,
   'Super Admin / IT Admin': SDM_ROLE.ADMIN,
   'Kepala Sekolah': SDM_ROLE.KEPSEK,
-  'Bendahara': SDM_ROLE.BENDAHARA,
 };
 
+/** Peran tersimpan yang tidak dikenal lagi (mis. Bendahara, Tim Penilai) otomatis menjadi Guru & Staf. */
 export function resolveSdmRole(sdmRole: unknown, sarprasRole: string): SdmRole {
   if (typeof sdmRole === 'string' && (ALL_SDM_ROLES as string[]).includes(sdmRole)) return sdmRole as SdmRole;
+  if (typeof sdmRole === 'string' && sdmRole) return SDM_ROLE.GURU;
   return FROM_SARPRAS[sarprasRole] ?? SDM_ROLE.GURU;
 }
 
@@ -60,26 +61,27 @@ export type Permission =
   | 'settings.manage'
   | 'logs.view';
 
-const { ADMIN, KEPSEK, YAYASAN, BENDAHARA, PENILAI, PIKET } = SDM_ROLE;
+const { ADMIN, KEPSEK } = SDM_ROLE;
 
+/** Semua hak akses hanya dimiliki Kepala Sekolah (dan akun teknis Admin SDM). Guru & Staf hanya mengakses data dirinya. */
 const MATRIX: Record<Permission, SdmRole[]> = {
-  'pegawai.view': [ADMIN, KEPSEK, YAYASAN, BENDAHARA, PENILAI, PIKET],
-  'pegawai.edit': [ADMIN, BENDAHARA],
-  'gaji.view': [ADMIN, KEPSEK, YAYASAN, BENDAHARA],
-  'gaji.manage': [ADMIN, BENDAHARA],
+  'pegawai.view': [ADMIN, KEPSEK],
+  'pegawai.edit': [ADMIN, KEPSEK],
+  'gaji.view': [ADMIN, KEPSEK],
+  'gaji.manage': [ADMIN, KEPSEK],
   'gaji.approve1': [ADMIN, KEPSEK],
-  'gaji.approve2': [ADMIN, YAYASAN],
-  'gaji.transfer': [ADMIN, BENDAHARA],
-  'hadir.view': [ADMIN, KEPSEK, YAYASAN, BENDAHARA, PENILAI, PIKET],
-  'hadir.manage': [ADMIN, KEPSEK, PENILAI, PIKET],
+  'gaji.approve2': [ADMIN, KEPSEK],
+  'gaji.transfer': [ADMIN, KEPSEK],
+  'hadir.view': [ADMIN, KEPSEK],
+  'hadir.manage': [ADMIN, KEPSEK],
   'izin.approve': [ADMIN, KEPSEK],
-  'infal.manage': [ADMIN, KEPSEK, PENILAI, PIKET],
-  'jadwal.manage': [ADMIN, KEPSEK, PENILAI],
-  'kinerja.view': [ADMIN, KEPSEK, YAYASAN, PENILAI],
-  'kinerja.nilai': [ADMIN, KEPSEK, PENILAI],
+  'infal.manage': [ADMIN, KEPSEK],
+  'jadwal.manage': [ADMIN, KEPSEK],
+  'kinerja.view': [ADMIN, KEPSEK],
+  'kinerja.nilai': [ADMIN, KEPSEK],
   'kinerja.final': [ADMIN, KEPSEK],
-  'users.manage': [ADMIN],
-  'settings.manage': [ADMIN],
+  'users.manage': [ADMIN, KEPSEK],
+  'settings.manage': [ADMIN, KEPSEK],
   'logs.view': [ADMIN, KEPSEK],
 };
 

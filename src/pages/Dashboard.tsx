@@ -5,9 +5,11 @@ import {
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useApp } from '../lib/app';
-import { Badge, Button, Card, Empty, Field, Input, Modal, PageHeader, Spinner, Stat, Textarea, fmtTanggal, run, cn } from '../components/ui';
+import { Badge, Button, Card, Empty, Field, Input, Modal, PageHeader, Progres, Spinner, Stat, Textarea, fmtTanggal, run, cn } from '../components/ui';
 import { STATUS_HADIR, UDZUR_LABEL, formatRp, HARI, type StatusHadir } from '../shared/model';
 import { STATUS_SLIP } from '../shared/model';
+
+const JENIS_IZIN: Record<string, string> = { S: 'Sakit', I: 'Izin', C: 'Cuti', DL: 'Dinas luar' };
 
 const PRED_COLOR: Record<string, string> = { 'Amat Baik': 'green', Baik: 'sky', Cukup: 'amber', Kurang: 'rose', 'Sangat Kurang': 'rose', 'Belum dinilai': 'zinc' };
 
@@ -71,7 +73,7 @@ function Pribadi({ d, reload, sarpras }: { d: any; reload: () => void; sarpras: 
   const [alasan, setAlasan] = useState('');
   const ajukanUdzur = async () => {
     setBusy(true);
-    const r = await run(() => api(`/kehadiran/${h.id}/udzur`, { body: { alasan } }), "Udzur terkirim. Menunggu verifikasi petugas/Kepala Sekolah.");
+    const r = await run(() => api(`/kehadiran/${h.id}/udzur`, { body: { alasan } }), "Udzur terkirim. Menunggu keputusan Kepala Sekolah.");
     setBusy(false);
     if (r) { setUdzur(false); setAlasan(''); reload(); }
   };
@@ -115,7 +117,7 @@ function Pribadi({ d, reload, sarpras }: { d: any; reload: () => void; sarpras: 
             <Button className="flex-1" onClick={() => absen('masuk')} loading={busy} disabled={!!h?.jamMasuk || (h && !st?.hadir)}><LogIn className="w-4 h-4" /> Masuk</Button>
             <Button className="flex-1" variant="secondary" onClick={() => { setJp(String(h?.jpMengajar || s.jpJadwal || '')); setPulang(true); }} disabled={!h?.jamMasuk || !!h?.jamPulang}><LogOut className="w-4 h-4" /> Pulang</Button>
           </div>
-        ) : <p className="mt-4 text-xs text-slate-500">Absen dicatat oleh petugas kehadiran.</p>}
+        ) : <p className="mt-4 text-xs text-slate-500">Absen dicatat oleh Kepala Sekolah.</p>}
         <p className="mt-3 text-[11px] text-slate-400 flex items-center gap-1"><Clock className="w-3 h-3" /> Waktu dicatat dari jam server (WITA), bukan jam HP.</p>
       </Card>
 
@@ -133,6 +135,28 @@ function Pribadi({ d, reload, sarpras }: { d: any; reload: () => void; sarpras: 
         <div className="mt-4 flex flex-wrap gap-2">
           <Link to="/izin"><Button variant="secondary" size="sm">Ajukan izin / cuti</Button></Link>
         </div>
+        {(s.izin?.length > 0 || s.udzur?.length > 0) && (
+          <div className="mt-5 border-t border-slate-100 pt-4">
+            <div className="text-sm font-semibold text-slate-800 mb-1">Progres pengajuan saya</div>
+            <ul className="divide-y divide-slate-100">
+              {(s.izin || []).map((iz: any) => (
+                <li key={iz.id} className="py-2.5">
+                  <div className="text-sm"><b>{JENIS_IZIN[iz.jenis] || iz.jenis}</b> <span className="text-slate-600">{fmtTanggal(iz.tanggalMulai)}{iz.tanggalSelesai !== iz.tanggalMulai ? ` – ${fmtTanggal(iz.tanggalSelesai)}` : ''}</span></div>
+                  <Progres status={iz.status === 'DIAJUKAN' ? 'MENUNGGU' : iz.status === 'DISETUJUI' ? 'SETUJU' : 'TOLAK'}
+                    diajukan={iz.createdAt ? fmtTanggal(String(iz.createdAt).slice(0, 10)) : undefined} oleh={iz.diputuskanOleh} catatan={iz.catatan} />
+                </li>
+              ))}
+              {(s.udzur || []).map((k: any) => (
+                <li key={k.id} className="py-2.5">
+                  <div className="text-sm"><b>Udzur terlambat</b> <span className="text-slate-600">{fmtTanggal(k.tanggal)} · {k.menitTerlambat} menit</span></div>
+                  <Progres status={k.udzur === 'DIAJUKAN' ? 'MENUNGGU' : k.udzur === 'DITERIMA' ? 'SETUJU' : 'TOLAK'} diajukan={k.alasanUdzur}
+                    oleh={k.udzur !== 'DIAJUKAN' ? k.udzurOleh : undefined} labelSetuju="Diterima, tidak dipotong" />
+                </li>
+              ))}
+            </ul>
+            <Link to="/izin" className="text-xs text-brand-600 hover:underline">Semua pengajuan izin & cuti →</Link>
+          </div>
+        )}
       </Card>
 
       <Card className="p-5 lg:col-span-3">

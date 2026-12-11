@@ -33,7 +33,7 @@ export default function JadwalPage() {
         actions={can('jadwal.manage') && <Button onClick={() => setImpor(true)}><Upload className="w-4 h-4" /> Impor dari Google Sheets</Button>} />
       {!data ? <Spinner /> : !data.slot.length ? (
         <Card className="p-8 text-center text-sm text-slate-600">
-          Jadwal belum diimpor.{can('jadwal.manage') ? ' Unduh Google Sheets jadwal sebagai .xlsx (File → Download → Microsoft Excel), lalu klik "Impor dari Google Sheets".' : ' Hubungi Waka Kurikulum/Admin.'}
+          Jadwal belum diimpor.{can('jadwal.manage') ? ' Unduh Google Sheets jadwal sebagai .xlsx (File → Download → Microsoft Excel), lalu klik "Impor dari Google Sheets".' : ' Hubungi Kepala Sekolah.'}
         </Card>
       ) : (
         <>

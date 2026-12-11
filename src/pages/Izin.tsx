@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ClipboardList, Plus, Check, Ban, Trash2 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useApp } from '../lib/app';
-import { Badge, Button, Card, Empty, Field, Input, Modal, PageHeader, Select, Spinner, Textarea, fmtTanggal, run } from '../components/ui';
+import { Badge, Button, Card, Empty, Field, Input, Modal, PageHeader, Progres, Select, Spinner, Textarea, fmtTanggal, run } from '../components/ui';
 import type { Izin } from '../lib/types';
 
 const JENIS: Record<string, string> = { S: 'Sakit', I: 'Izin', C: 'Cuti', DL: 'Dinas luar / tugas' };
@@ -16,7 +16,7 @@ export default function IzinPage() {
   const [catatan, setCatatan] = useState('');
   const [f, setF] = useState({ pegawaiId: user.pegawaiId || '', jenis: 'S', tanggalMulai: now.tanggal, tanggalSelesai: now.tanggal, alasan: '' });
   const [busy, setBusy] = useState(false);
-  const [filter, setFilter] = useState('DIAJUKAN');
+  const [filter, setFilter] = useState(can('izin.approve') ? 'DIAJUKAN' : 'SEMUA');
 
   const load = useCallback(() => {
     api<{ izin: Izin[] }>('/izin').then((r) => setList(r.izin)).catch(() => setList([]));
@@ -71,7 +71,8 @@ export default function IzinPage() {
                     <Badge color={STATUS_COLOR[iz.status]}>{iz.status === 'DIAJUKAN' ? 'Menunggu' : iz.status === 'DISETUJUI' ? 'Disetujui' : 'Ditolak'}</Badge>
                   </div>
                   <div className="text-sm text-slate-600 mt-1">{fmtTanggal(iz.tanggalMulai)}{iz.tanggalSelesai !== iz.tanggalMulai ? ` – ${fmtTanggal(iz.tanggalSelesai)}` : ''} · {iz.alasan}</div>
-                  {iz.diputuskanOleh && <div className="text-xs text-slate-500 mt-0.5">Oleh {iz.diputuskanOleh}{iz.catatan ? ` — "${iz.catatan}"` : ''}</div>}
+                  <Progres status={iz.status === 'DIAJUKAN' ? 'MENUNGGU' : iz.status === 'DISETUJUI' ? 'SETUJU' : 'TOLAK'}
+                    diajukan={iz.createdAt ? fmtTanggal(String(iz.createdAt).slice(0, 10)) : undefined} oleh={iz.diputuskanOleh} catatan={iz.catatan} />
                 </div>
                 <div className="flex gap-2">
                   {iz.status === 'DIAJUKAN' && can('izin.approve') && (
