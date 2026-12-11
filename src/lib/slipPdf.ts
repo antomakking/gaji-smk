@@ -43,7 +43,7 @@ function tulisSlip(doc: jsPDF, slip: Slip, s: Settings) {
     ['Kinerja', r.kinerja ? `${r.kinerja.nilai} (${r.kinerja.predikat}, ${r.kinerja.periode})` : 'belum ada penilaian final'],
   ];
   doc.setFontSize(8.5);
-  ident.forEach(([k, v], i) => { doc.text(k, 14, 46 + i * 5); doc.text(`: ${v}`, 38, 46 + i * 5); });
+  ident.forEach(([k, v], i) => { doc.text(k, 14, 46 + i * 5); doc.text(`: ${v}`, 38, 46 + i * 5, { maxWidth: 70 }); });
   ident2.forEach(([k, v], i) => { doc.text(k, 112, 46 + i * 5); doc.text(`: ${v}`, 146, 46 + i * 5); });
 
   const body = (rows: any[]) => rows.map((x: any) => [x.label + (x.ket ? `\n${x.ket}` : ''), rp(x.jumlah)]);
