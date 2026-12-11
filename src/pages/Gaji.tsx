@@ -24,7 +24,7 @@ function SlipSaya() {
     <div>
       <PageHeader icon={Wallet} kicker="Guru & Tendik" title="Slip gaji saya" desc="Slip muncul setelah penggajian disetujui Kepala Sekolah. Rincian menunjukkan dasar perhitungan dari kehadiran, JP mengajar, infal, dan kinerja." />
       <Card>
-        {!user.pegawaiId ? <Empty>Akun Anda belum ditautkan ke data pegawai.</Empty> : !list ? <Spinner /> : list.length === 0 ? <Empty>Belum ada slip gaji yang disetujui.</Empty> : (
+        {!user.pegawaiId ? <Empty>Akun Ustadz/Ustadzah belum ditautkan ke data pegawai.</Empty> : !list ? <Spinner /> : list.length === 0 ? <Empty>Belum ada slip gaji yang disetujui.</Empty> : (
           <ul className="divide-y divide-slate-100">
             {list.map((s) => (
               <li key={s.id} className="p-4 flex flex-wrap items-center gap-3">

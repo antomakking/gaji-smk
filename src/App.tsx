@@ -211,7 +211,7 @@ function ChangePassword({ open, forced, onClose }: { open: boolean; forced: bool
   return (
     <Modal open={open} onClose={forced ? () => undefined : onClose} title={<span className="flex items-center gap-2"><Lock className="w-4 h-4" /> Ganti kata sandi</span>}>
       <form onSubmit={submit} className="space-y-3">
-        {forced && <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">Akun Anda masih memakai kata sandi bawaan/sementara. Silakan buat kata sandi baru untuk melanjutkan.</p>}
+        {forced && <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">Akun Ustadz/Ustadzah masih memakai kata sandi bawaan/sementara. Silakan buat kata sandi baru untuk melanjutkan.</p>}
         <p className="text-xs text-slate-500">Akun ini dipakai bersama dengan SIM Sarpras, jadi kata sandi baru juga berlaku di sana.</p>
         <Field label="Kata sandi lama"><Input type="password" required value={f.oldPassword} onChange={(e) => setF({ ...f, oldPassword: e.target.value })} autoComplete="current-password" /></Field>
         <Field label="Kata sandi baru (min. 8 karakter)"><Input type="password" required minLength={8} value={f.newPassword} onChange={(e) => setF({ ...f, newPassword: e.target.value })} autoComplete="new-password" /></Field>

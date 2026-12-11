@@ -266,7 +266,7 @@ function Saya() {
     setList(null);
     api<{ kehadiran: Kehadiran[] }>(`/kehadiran?mulai=${info.mulai}&selesai=${info.selesai}&pegawaiId=${user.pegawaiId}`).then((r) => setList(r.kehadiran)).catch(() => setList([]));
   }, [info.mulai, info.selesai, user.pegawaiId, rev]);
-  if (!user.pegawaiId) return <Card className="p-5 text-sm text-slate-600">Akun Anda belum ditautkan ke data pegawai.</Card>;
+  if (!user.pegawaiId) return <Card className="p-5 text-sm text-slate-600">Akun Ustadz/Ustadzah belum ditautkan ke data pegawai.</Card>;
   return (
     <Card>
       <div className="flex items-center gap-2 p-4 border-b border-slate-100">
