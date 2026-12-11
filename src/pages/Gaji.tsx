@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Wallet, Calculator, Send, Check, Ban, RotateCcw, CircleDollarSign, Download, FileText, Save } from 'lucide-react';
 import { api } from '../lib/api';
 import { useApp } from '../lib/app';
@@ -164,7 +164,7 @@ function Kelola() {
                   return (
                     <tr key={s.id} className={cn('hover:bg-slate-50 cursor-pointer', sel.has(s.id) && 'bg-brand-50/50')} onClick={() => setDetail(s)}>
                       <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
-                        <input type="checkbox" checked={sel.has(s.id)} onChange={(e) => { const n = new Set(sel); e.target.checked ? n.add(s.id) : n.delete(s.id); setSel(n); }} />
+                        <input type="checkbox" checked={sel.has(s.id)} onChange={(e) => { const n = new Set(sel); if (e.target.checked) n.add(s.id); else n.delete(s.id); setSel(n); }} />
                       </td>
                       <td className="px-3 py-2"><div className="font-medium">{r.pegawai.nama}</div><div className="text-[11px] text-slate-500">{r.pegawai.jabatan}{r.pegawai.statusInduk === 'Non Induk' ? ' · Non Induk' : ''}</div></td>
                       <td className="px-3 py-2 text-right">{r.rekap?.hadir ?? 0}</td>

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Award, Pencil, Eye, Download, Target, Info } from 'lucide-react';
 import { api } from '../lib/api';
 import { useApp } from '../lib/app';

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { History } from 'lucide-react';
 import { api } from '../lib/api';
 import { Card, Empty, Input, PageHeader, Spinner, fmtWaktu } from '../components/ui';

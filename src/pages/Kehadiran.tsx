@@ -190,7 +190,7 @@ function Rekap() {
   useEffect(() => {
     setData(null);
     api(`/kehadiran/rekap?mulai=${info.mulai}&selesai=${info.selesai}`).then(setData).catch(() => setData({ hariKerja: 0, rekap: {} }));
-  }, [periode]);
+  }, [info.mulai, info.selesai]);
   const list = pegawai.filter((p) => p.aktif && data?.rekap[p.id]).map((p) => ({ p, r: data!.rekap[p.id] }));
 
   const unduh = () => {
@@ -261,7 +261,7 @@ function Saya() {
     if (!user.pegawaiId) return setList([]);
     setList(null);
     api<{ kehadiran: Kehadiran[] }>(`/kehadiran?mulai=${info.mulai}&selesai=${info.selesai}&pegawaiId=${user.pegawaiId}`).then((r) => setList(r.kehadiran)).catch(() => setList([]));
-  }, [periode, user.pegawaiId, rev]);
+  }, [info.mulai, info.selesai, user.pegawaiId, rev]);
   if (!user.pegawaiId) return <Card className="p-5 text-sm text-slate-600">Akun Anda belum ditautkan ke data pegawai.</Card>;
   return (
     <Card>
