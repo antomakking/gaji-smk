@@ -783,7 +783,8 @@ export function createApp(db: Db) {
   /**
    * Kebutuhan guru pengganti pada tanggal tertentu:
    * guru yang tidak hadir (status S/I/C/DL/A atau izin disetujui) → jam mengajarnya hari itu →
-   * calon pengganti = guru yang hadir & sedang jam kosong, diurutkan paling sedikit beban.
+   * calon pengganti = guru yang hadir & sedang jam kosong, diurutkan paling sedikit beban;
+   * tenaga kependidikan (tanpa jadwal mengajar) ikut sebagai calon cadangan setelah guru.
    */
   app.get('/api/infal/kebutuhan', auth, need('hadir.view'), h(async (req, res) => {
     const tanggal = isDate(req.query.tanggal) ? String(req.query.tanggal) : nowWita().tanggal;
@@ -792,7 +793,7 @@ export function createApp(db: Db) {
     const jadwal = await bacaJadwal();
     if (!jadwal.length) return res.json({ tanggal, hari, adaJadwal: false, absen: [], sesi: [] });
 
-    const peg = (await db.query('select id, nama, jabatan from sdm_pegawai where aktif')).rows;
+    const peg = (await db.query('select id, nama, jabatan, jenis from sdm_pegawai where aktif')).rows;
     const pegById = new Map(peg.map((p) => [p.id, p]));
     const hadirRows = (await db.query('select * from sdm_kehadiran where tanggal = $1', [tanggal])).rows.map(hadirOut);
     const statusHariIni = new Map(hadirRows.map((k) => [k.pegawaiId, k.status]));
@@ -808,6 +809,7 @@ export function createApp(db: Db) {
       beban.set(r.guru_pengganti_id, Number(r.jp));
     }
     const guruJadwal = new Set(jadwal.map((x) => x.pegawaiId).filter(Boolean) as string[]);
+    const tendik = peg.filter((p) => p.jenis === 'tendik' && !guruJadwal.has(p.id)).map((p) => p.id as string);
     const sesi = sesiHari(jadwal, hari);
 
     const absen = [...absenIds.entries()].filter(([id]) => pegById.has(id)).map(([id, alasan]) => {
@@ -819,20 +821,26 @@ export function createApp(db: Db) {
           const sudah = infal.find((i) => i.guruAbsenId === id && i.jam === jam && i.kelas === x.kelas);
           const sibuk = sibukPada(jadwal, hari, x.jamMulai);
           const sudahInfal = new Set(infal.filter((i) => i.jam === jam).map((i) => i.guruPenggantiId));
-          const kandidat = [...guruJadwal]
-            .filter((g) => pegById.has(g) && !absenIds.has(g) && !sibuk.has(g) && !sudahInfal.has(g))
+          const bisa = (g: string) => pegById.has(g) && !absenIds.has(g) && !sibuk.has(g) && !sudahInfal.has(g);
+          const kandidatTendik = tendik.filter(bisa)
+            .map((g) => ({ pegawaiId: g, nama: pegById.get(g)!.nama, jpHariIni: 0, infalPeriode: beban.get(g) || 0, samaMapel: false, samaKelas: false, status: statusHariIni.get(g) || null, tendik: true }))
+            .sort((a, b) => a.infalPeriode - b.infalPeriode || a.nama.localeCompare(b.nama))
+            .slice(0, 3);
+          const kandidatGuru = [...guruJadwal]
+            .filter(bisa)
             .map((g) => {
               const samaMapel = jadwal.some((y) => y.pegawaiId === g && y.mapel && y.mapel === x.mapel);
               const samaKelas = jadwal.some((y) => y.pegawaiId === g && y.kelas === x.kelas);
               return {
                 pegawaiId: g, nama: pegById.get(g)!.nama, jpHariIni: jpHari(jadwal, g, hari), infalPeriode: beban.get(g) || 0,
-                samaMapel, samaKelas, status: statusHariIni.get(g) || null,
+                samaMapel, samaKelas, status: statusHariIni.get(g) || null, tendik: false,
               };
             })
             .sort((a, b) =>
               Number(b.samaMapel) - Number(a.samaMapel) || a.infalPeriode - b.infalPeriode ||
               Number(b.samaKelas) - Number(a.samaKelas) || a.jpHariIni - b.jpHariIni || a.nama.localeCompare(b.nama))
-            .slice(0, 8);
+            .slice(0, 6);
+          const kandidat = [...kandidatGuru, ...kandidatTendik];
           return { jam, jamKe: x.jamKe, kelas: x.kelas, mapel: x.mapel, infal: sudah || null, kandidat };
         }),
       };

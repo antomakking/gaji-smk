@@ -55,7 +55,7 @@ const NAV: { label: string; items: NavItem[] }[] = [
       { to: '/kehadiran', label: 'Kehadiran', icon: CalendarCheck },
       { to: '/jadwal', label: 'Jadwal Mengajar', icon: CalendarClock, mengajar: true },
       { to: '/izin', label: 'Izin & Cuti', icon: ClipboardList },
-      { to: '/infal', label: 'Guru Pengganti', icon: Repeat, mengajar: true },
+      { to: '/infal', label: 'Guru Pengganti', icon: Repeat },
       { to: '/kinerja', label: 'Kinerja', icon: Award },
       { to: '/gaji', label: 'Penggajian', icon: Wallet },
     ],

@@ -8,7 +8,7 @@
  * SIM Pegawai memakai tiga peran:
  * - Kepala Sekolah: seluruh fitur, termasuk menyetujui izin, cuti, dan udzur terlambat.
  * - Guru: hanya data dirinya sendiri, dan dapat memantau progres pengajuannya.
- * - Tenaga Kependidikan (termasuk Bendahara): sama seperti Guru, tanpa menu khusus mengajar.
+ * - Tenaga Kependidikan (termasuk Bendahara): sama seperti Guru, tanpa jadwal mengajar; bisa diperbantukan sebagai guru pengganti.
  * "Admin SDM" tetap ada untuk akun teknis IT (Admin Utama SIM Sarpras) dengan akses sama seperti Kepala Sekolah,
  * tetapi tidak ditawarkan saat mengatur peran.
  */
@@ -28,7 +28,7 @@ export const SDM_ROLE_DESCRIPTION: Record<SdmRole, string> = {
   [SDM_ROLE.ADMIN]: 'Akun teknis IT. Aksesnya sama dengan Kepala Sekolah.',
   [SDM_ROLE.KEPSEK]: 'Seluruh fitur: data pegawai, kehadiran, jadwal, infal, kinerja, penggajian, akun, pengaturan, dan log. Menyetujui izin, cuti, dan udzur terlambat.',
   [SDM_ROLE.GURU]: 'Hanya data diri sendiri: absen mandiri, jadwal mengajar, mengajukan izin/cuti/udzur terlambat dan melihat progres persetujuannya, penilaian diri, kinerja, dan slip gaji.',
-  [SDM_ROLE.TENDIK]: 'Tenaga kependidikan, termasuk Bendahara. Sama seperti Guru (hanya data diri sendiri), tanpa menu jadwal mengajar dan guru pengganti.',
+  [SDM_ROLE.TENDIK]: 'Tenaga kependidikan, termasuk Bendahara. Sama seperti Guru (hanya data diri sendiri), tanpa jadwal mengajar; dapat diperbantukan sebagai guru pengganti dan melihat tugas infalnya.',
 };
 
 const FROM_SARPRAS: Record<string, SdmRole> = {
