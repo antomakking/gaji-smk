@@ -78,7 +78,7 @@ function FormPegawai({ awal, readOnly, onClose, onSaved }: { awal: Pegawai; read
     <Field label={label} hint={hint}><Input type={type} disabled={readOnly} value={(f[k] as any) ?? ''} onChange={(e) => set({ [k]: e.target.value } as any)} /></Field>
   );
   const simulasi = hitungGaji({ pendidikan: f.pendidikan || '', statusInduk: f.statusInduk || 'Induk' }, f.komponen!, {
-    hadir: 24, alpa: 0, menitTerlambat: 0, jpMengajar: 0, jamLembur: 0, jpMenggantikan: 0, jpDigantikan: 0,
+    hadir: 25, alpa: 0, hariKerja: 25, tidakMasuk: 0, menitTerlambat: 0, jpMengajar: 0, jamLembur: 0, jpMenggantikan: 0, jpDigantikan: 0,
   }, mergeSettings(settings));
 
   const simpan = async (e: React.FormEvent) => {
@@ -134,7 +134,7 @@ function FormPegawai({ awal, readOnly, onClose, onSaved }: { awal: Pegawai; read
               ))}
             </div>
             <div className="rounded-xl bg-slate-50 p-3 text-sm self-start sticky top-0">
-              <div className="text-xs font-semibold text-slate-500 mb-2">Simulasi (24 hari hadir, tanpa JP)</div>
+              <div className="text-xs font-semibold text-slate-500 mb-2">Simulasi (25 hari kerja, hadir penuh, tanpa JP)</div>
               {simulasi.penerimaan.map((x) => <div key={x.kode} className="flex justify-between gap-2 text-xs py-0.5"><span>{x.label}</span><span className="num">{formatRp(x.jumlah)}</span></div>)}
               {simulasi.potongan.map((x) => <div key={x.kode} className="flex justify-between gap-2 text-xs py-0.5 text-rose-700"><span>{x.label}</span><span className="num">−{formatRp(x.jumlah)}</span></div>)}
               <div className="flex justify-between border-t border-slate-200 mt-2 pt-2 font-semibold"><span>Bersih</span><span className="num">{formatRp(simulasi.gajiBersih)}</span></div>

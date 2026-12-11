@@ -199,7 +199,7 @@ export const DEFAULT_SETTINGS: Settings = {
   lokasiAbsen: { aktif: true, lat: -5.0933955, lng: 119.5287268, radiusMeter: 15 },
   tarif: {
     potonganTerlambatPerMenit: 1500,
-    potonganAlpaPerHari: 20000,
+    potonganAlpaPerHari: 0,
     infalPerJp: 7500,
     ijazah: { SMA: 200000, D1: 225000, D2: 250000, D3: 275000, S1: 300000, S2: 500000, S3: 500000 },
     linier: 50000,
@@ -462,6 +462,7 @@ export interface Komponen {
   tahunPengalaman: number;
   tahunMasaKerja: number;
   tjKinerja: number;
+  tjPpg: number;
   tarifJp: number;
   tarifTransport: number;
   tarifLembur: number;
@@ -475,7 +476,7 @@ export interface Komponen {
 export const DEFAULT_KOMPONEN: Komponen = {
   gajiPokok: 0, tjKepsek: 0, tjWakasek: 0, tjWaliKelas: 0, tjItOfficer: 0, tjDkm: 0, tjAsrama: 0,
   tjBendahara: 0, tjPj: 0, tjJabatanLain: 0, tjIjazah: null, linier: false, tahunPengalaman: 0,
-  tahunMasaKerja: 0, tjKinerja: 0, tarifJp: 18000, tarifTransport: 20000, tarifLembur: 20000,
+  tahunMasaKerja: 0, tjKinerja: 0, tjPpg: 0, tarifJp: 18000, tarifTransport: 20000, tarifLembur: 20000,
   tjKeluarga: 0, tjVokasi: 0, potBpjsKes: 0, potBpjsTk: 0, potKas: 0,
 };
 
@@ -495,8 +496,9 @@ export const KOMPONEN_LABEL: Record<keyof Komponen, string> = {
   tahunPengalaman: 'Tahun pengalaman',
   tahunMasaKerja: 'Tahun masa kerja di sekolah',
   tjKinerja: 'Tunjangan kinerja (dasar)',
+  tjPpg: 'Tunjangan PPG',
   tarifJp: 'Honor per JP mengajar',
-  tarifTransport: 'Transport per hari hadir',
+  tarifTransport: 'Uang kehadiran per hari kerja',
   tarifLembur: 'Lembur per jam',
   tjKeluarga: 'Tunjangan keluarga',
   tjVokasi: 'Tunjangan khusus vokasi/IT',
@@ -506,6 +508,8 @@ export const KOMPONEN_LABEL: Record<keyof Komponen, string> = {
 };
 
 export interface Penyesuaian {
+  /** Tambahan insidentil / tidak tetap bulan ini (mis. LDK, TKA, Tambahan lainnya) */
+  tambahan?: { label: string; jumlah: number }[];
   insentifLain?: number;
   koreksiPenerimaan?: number;
   potPinjaman?: number;
@@ -515,7 +519,7 @@ export interface Penyesuaian {
   catatan?: string;
 }
 
-export const PENYESUAIAN_LABEL: Record<Exclude<keyof Penyesuaian, 'catatan'>, string> = {
+export const PENYESUAIAN_LABEL: Record<Exclude<keyof Penyesuaian, 'catatan' | 'tambahan'>, string> = {
   insentifLain: 'Insentif lain (mis. kajian, kegiatan)',
   koreksiPenerimaan: 'Koreksi penerimaan',
   potPinjaman: 'Potongan pinjaman',
@@ -527,6 +531,10 @@ export const PENYESUAIAN_LABEL: Record<Exclude<keyof Penyesuaian, 'catatan'>, st
 export interface DasarGaji {
   hadir: number;
   alpa: number;
+  /** Hari kerja periode; bila ada, uang kehadiran = hari kerja × tarif dikurangi hari tidak masuk (seperti sheet gaji) */
+  hariKerja?: number;
+  /** Sakit + izin + cuti + alpa yang tercatat */
+  tidakMasuk?: number;
   menitTerlambat: number;
   jpMengajar: number;
   jamLembur: number;
@@ -601,21 +609,30 @@ export function hitungGaji(
       P, 'tjKinerja', 'Tunjangan kinerja', k.tjKinerja * faktorKinerja,
       dasar.predikatKinerja && s.kinerja.kaitkanTunjangan ? `${Math.round(faktorKinerja * 100)}% (predikat ${dasar.predikatKinerja})` : undefined,
     );
-    add(P, 'transport', 'Tunjangan kehadiran/transport', dasar.hadir * k.tarifTransport, `${dasar.hadir} hari × ${rp(k.tarifTransport)}`);
+    add(P, 'tjPpg', 'Tunjangan PPG', k.tjPpg);
+    if (dasar.hariKerja !== undefined) {
+      add(P, 'transport', 'Kehadiran', dasar.hariKerja * k.tarifTransport, `${dasar.hariKerja} hari kerja × ${rp(k.tarifTransport)}`);
+    } else {
+      add(P, 'transport', 'Kehadiran', dasar.hadir * k.tarifTransport, `${dasar.hadir} hari × ${rp(k.tarifTransport)}`);
+    }
   }
-  add(P, 'honorJp', 'Honor jam mengajar', dasar.jpMengajar * k.tarifJp, `${dasar.jpMengajar} JP × ${rp(k.tarifJp)}`);
-  add(P, 'honorInfal', 'Honor mengganti (infal)', dasar.jpMenggantikan * t.infalPerJp, `${dasar.jpMenggantikan} JP × ${rp(t.infalPerJp)}`);
+  add(P, 'honorJp', 'Jam mengajar', dasar.jpMengajar * k.tarifJp, `${dasar.jpMengajar} JP × ${rp(k.tarifJp)}`);
+  add(P, 'honorInfal', 'Mengganti JP (infal)', dasar.jpMenggantikan * t.infalPerJp, `${dasar.jpMenggantikan} JP × ${rp(t.infalPerJp)}`);
   if (!nonInduk) {
     add(P, 'lembur', 'Honor lembur', dasar.jamLembur * k.tarifLembur, `${dasar.jamLembur} jam × ${rp(k.tarifLembur)}`);
     add(P, 'tjKeluarga', 'Tunjangan keluarga', k.tjKeluarga);
     add(P, 'tjVokasi', 'Tunjangan khusus vokasi/IT', k.tjVokasi);
+    (adj.tambahan || []).forEach((x, i) => add(P, `tambahan${i}`, x.label || 'Tambahan lainnya', x.jumlah));
     add(P, 'insentifLain', 'Insentif lain', adj.insentifLain || 0);
     add(P, 'koreksiPenerimaan', 'Koreksi penerimaan', adj.koreksiPenerimaan || 0);
 
-    add(D, 'potTerlambat', "Potongan terlambat tanpa udzur syar'i", dasar.menitTerlambat * t.potonganTerlambatPerMenit, `${dasar.menitTerlambat} menit × ${rp(t.potonganTerlambatPerMenit)}`);
-    add(D, 'potAlpa', 'Potongan tidak hadir tanpa keterangan', dasar.alpa * t.potonganAlpaPerHari, `${dasar.alpa} hari × ${rp(t.potonganAlpaPerHari)}`);
+    add(D, 'potTerlambat', "Terlambat (tanpa udzur syar'i)", dasar.menitTerlambat * t.potonganTerlambatPerMenit, `${dasar.menitTerlambat} menit × ${rp(t.potonganTerlambatPerMenit)}`);
+    if (dasar.tidakMasuk !== undefined) {
+      add(D, 'potTidakMasuk', 'Tidak masuk', dasar.tidakMasuk * k.tarifTransport, `${dasar.tidakMasuk} hari × ${rp(k.tarifTransport)} (sakit/izin/cuti/alpa)`);
+    }
+    add(D, 'potAlpa', 'Potongan tambahan alpa', dasar.alpa * t.potonganAlpaPerHari, `${dasar.alpa} hari × ${rp(t.potonganAlpaPerHari)}`);
   }
-  add(D, 'potInfal', 'Potongan JP digantikan (infal)', dasar.jpDigantikan * t.infalPerJp, `${dasar.jpDigantikan} JP × ${rp(t.infalPerJp)}`);
+  add(D, 'potInfal', 'Diganti JP (infal)', dasar.jpDigantikan * t.infalPerJp, `${dasar.jpDigantikan} JP × ${rp(t.infalPerJp)}`);
   if (!nonInduk) {
     add(D, 'potBpjsKes', 'BPJS Kesehatan', k.potBpjsKes);
     add(D, 'potBpjsTk', 'BPJS Ketenagakerjaan', k.potBpjsTk);
@@ -636,6 +653,13 @@ export function hitungGaji(
     dasar,
     faktorKinerja,
   };
+}
+
+/** Komponen yang dibayar pada transfer tahap 1 (gaji pokok + tunjangan jabatan), seperti sheet Transfer. */
+const KODE_TAHAP1 = ['gajiPokok', 'tjKepsek', 'tjWakasek', 'tjWaliKelas', 'tjItOfficer', 'tjDkm', 'tjAsrama', 'tjBendahara', 'tjPj', 'tjJabatanLain'];
+export function tahapTransfer(penerimaan: BarisGaji[], gajiBersih: number) {
+  const t1 = Math.min(gajiBersih, penerimaan.filter((x) => KODE_TAHAP1.includes(x.kode)).reduce((a, b) => a + b.jumlah, 0));
+  return { tahap1: t1, tahap2: gajiBersih - t1 };
 }
 
 export const STATUS_SLIP = {

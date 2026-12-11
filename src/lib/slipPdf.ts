@@ -38,13 +38,13 @@ function tulisSlip(doc: jsPDF, slip: Slip, s: Settings) {
   const ident2: [string, string][] = [
     ['Hadir', `${rk.hadir ?? 0} dari ${rk.hariKerja ?? 0} hari kerja`],
     ['Terlambat', `${rk.terlambat ?? 0} kali (${rk.menitTerlambat ?? 0} mnt, dipotong ${rk.menitTerlambatDipotong ?? rk.menitTerlambat ?? 0} mnt)`],
-    ['Sakit / Izin / Alpa', `${rk.sakit ?? 0} / ${(rk.izin ?? 0) + (rk.cuti ?? 0)} / ${rk.alpa ?? 0}`],
+    ['Sakit/Izin/Cuti/Alpa', `${rk.sakit ?? 0} / ${rk.izin ?? 0} / ${rk.cuti ?? 0} / ${rk.alpa ?? 0}`],
     ['JP mengajar', `${rk.jpMengajar ?? 0} JP`],
     ['Kinerja', r.kinerja ? `${r.kinerja.nilai} (${r.kinerja.predikat}, ${r.kinerja.periode})` : 'belum ada penilaian final'],
   ];
   doc.setFontSize(8.5);
   ident.forEach(([k, v], i) => { doc.text(k, 14, 46 + i * 5); doc.text(`: ${v}`, 38, 46 + i * 5); });
-  ident2.forEach(([k, v], i) => { doc.text(k, 112, 46 + i * 5); doc.text(`: ${v}`, 142, 46 + i * 5); });
+  ident2.forEach(([k, v], i) => { doc.text(k, 112, 46 + i * 5); doc.text(`: ${v}`, 146, 46 + i * 5); });
 
   const body = (rows: any[]) => rows.map((x: any) => [x.label + (x.ket ? `\n${x.ket}` : ''), rp(x.jumlah)]);
   const startY = 74;
@@ -79,6 +79,17 @@ function tulisSlip(doc: jsPDF, slip: Slip, s: Settings) {
   doc.setFont('helvetica', 'normal').setFontSize(7.5);
   if (s.sekolah.bendaharaNiy) doc.text(`NIY. ${s.sekolah.bendaharaNiy}`, 30, ty + 30);
   if (s.sekolah.kepsekNiy) doc.text(`NIY. ${s.sekolah.kepsekNiy}`, W - 60, ty + 30);
+  doc.setFont('helvetica', 'bold').setFontSize(7.5).text('CATATAN', 14, ty + 40);
+  doc.setFont('helvetica', 'normal');
+  [
+    'Memberitahukan dan atau menanyakan nominal gaji kepada sesama pegawai adalah pelanggaran kode etik pegawai di lingkungan Ibnul Qayyim Islamic School Makassar.',
+    "Kedisiplinan dan kinerja kita semua sangat berpengaruh pada kemajuan lembaga dan kenaikan mukafa'ah.",
+    "Semoga apa yang kita dapatkan diberkahi oleh Allah subhanahu wa ta'ala.",
+  ].reduce((cy, c) => {
+    const baris = doc.splitTextToSize(`- ${c}`, W - 28) as string[];
+    doc.text(baris, 14, cy);
+    return cy + baris.length * 3.6 + 0.8;
+  }, ty + 44.5);
   const status = slip.riwayat?.filter((h) => /Disetujui|Ditransfer/.test(h.aksi)).map((h) => `${h.aksi} (${h.by}, ${new Date(h.at).toLocaleDateString('id-ID')})`).join(' · ');
   doc.setTextColor(120).setFontSize(7).text(`Dokumen dibuat oleh SIM Pegawai. ${status || ''}`, 14, doc.internal.pageSize.getHeight() - 10, { maxWidth: W - 28 });
   doc.setTextColor(0);

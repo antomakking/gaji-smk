@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Wallet, Calculator, Check, Ban, CircleDollarSign, Download, FileText, Save } from 'lucide-react';
+import { Wallet, Calculator, Check, Ban, CircleDollarSign, Download, FileText, Save, Plus, Trash2 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useApp } from '../lib/app';
 import { Badge, Button, Card, Empty, Field, Input, Modal, PageHeader, Spinner, Textarea, cn, fmtWaktu, run, toast } from '../components/ui';
-import { PENYESUAIAN_LABEL, STATUS_SLIP, formatRp, periodeDariTanggal, periodeInfo } from '../shared/model';
+import { PENYESUAIAN_LABEL, STATUS_SLIP, formatRp, periodeDariTanggal, periodeInfo, tahapTransfer } from '../shared/model';
 import { unduhSlip } from '../lib/slipPdf';
 import type { Slip } from '../lib/types';
 
@@ -54,6 +54,7 @@ function Kelola() {
   const [aksi, setAksi] = useState<{ aksi: string; label: string; perluCatatan?: boolean; perluRef?: boolean } | null>(null);
   const [catatan, setCatatan] = useState('');
   const [busy, setBusy] = useState(false);
+  const [tampil, setTampil] = useState<'rincian' | 'transfer'>('rincian');
 
   const load = useCallback(() => {
     setList(null);
@@ -93,9 +94,10 @@ function Kelola() {
   const unduhRekap = () => {
     const rows = sorted.map((s) => {
       const p = s.rincian.pegawai;
-      return [p.nama, p.jabatan, p.bank, p.noRekening, p.atasNama, s.totalPenerimaan, s.totalPotongan, s.gajiBersih, STATUS_SLIP[s.status as keyof typeof STATUS_SLIP]];
+      const t = tahapTransfer(s.rincian.penerimaan, s.gajiBersih);
+      return [p.nama, p.jabatan, p.bank, p.noRekening, p.atasNama, s.totalPenerimaan, s.totalPotongan, t.tahap1, t.tahap2, s.gajiBersih, STATUS_SLIP[s.status as keyof typeof STATUS_SLIP]];
     });
-    const csv = [['Nama', 'Jabatan', 'Bank', 'No. rekening', 'Atas nama', 'Penerimaan', 'Potongan', 'Gaji bersih', 'Status'], ...rows]
+    const csv = [['Nama', 'Jabatan', 'Bank', 'No. rekening', 'Atas nama', 'Penerimaan', 'Potongan', 'Transfer tahap 1', 'Transfer tahap 2', 'Take home pay', 'Status'], ...rows]
       .map((l) => l.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
@@ -134,12 +136,17 @@ function Kelola() {
             <Button key={t.aksi} size="sm" variant={t.variant || 'primary'} disabled={!sel.size} onClick={() => setAksi(t)}><t.icon className="w-3.5 h-3.5" /> {t.label}</Button>
           ))}
           <div className="flex-1" />
+          <div className="inline-flex rounded-lg border border-slate-200 p-0.5 text-xs">
+            {(['rincian', 'transfer'] as const).map((v) => (
+              <button key={v} type="button" onClick={() => setTampil(v)} className={cn('px-2.5 py-1 rounded-md', tampil === v ? 'bg-brand-600 text-white' : 'text-slate-600')}>{v === 'rincian' ? 'Rincian' : 'Transfer'}</button>
+            ))}
+          </div>
           <Button size="sm" variant="secondary" disabled={!pilih.length} onClick={() => unduhSlip(pilih, settings, `slip-gaji-${periode}.pdf`)}><FileText className="w-3.5 h-3.5" /> PDF slip</Button>
           <Button size="sm" variant="secondary" disabled={!list?.length} onClick={unduhRekap}><Download className="w-3.5 h-3.5" /> Rekap transfer</Button>
         </div>
         {!list ? <Spinner /> : list.length === 0 ? (
           <Empty>Gaji periode ini belum dihitung.{can('gaji.manage') ? ' Klik "Hitung gaji" setelah data kehadiran periode lengkap.' : ''}</Empty>
-        ) : (
+        ) : tampil === 'transfer' ? <TabelTransfer list={sorted} /> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-slate-50 text-xs text-slate-500">
@@ -235,6 +242,24 @@ function DetailSlip({ slip, onClose, onSaved }: { slip: Slip; onClose: () => voi
               <Field key={k} label={label}><Input type="number" value={adj[k] ?? ''} onChange={(e) => setAdj({ ...adj, [k]: e.target.value })} placeholder="0" /></Field>
             ))}
           </div>
+          <div className="mt-3">
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-xs font-medium text-slate-600">Tambahan insidentil / tidak tetap (mis. LDK, TKA, Tambahan lainnya)</span>
+              <Button size="sm" variant="ghost" onClick={() => setAdj({ ...adj, tambahan: [...(adj.tambahan || []), { label: '', jumlah: '' }] })}><Plus className="w-3.5 h-3.5" /> Tambah</Button>
+            </div>
+            <div className="space-y-1.5">
+              {(adj.tambahan || []).map((x: any, i: number) => {
+                const ubah = (v: any) => setAdj({ ...adj, tambahan: adj.tambahan.map((y: any, j: number) => (j === i ? { ...y, ...v } : y)) });
+                return (
+                  <div key={i} className="flex gap-2">
+                    <Input className="flex-1" placeholder="Keterangan, mis. LDK" value={x.label} onChange={(e) => ubah({ label: e.target.value })} />
+                    <Input className="w-40" type="number" placeholder="0" value={x.jumlah} onChange={(e) => ubah({ jumlah: e.target.value })} />
+                    <Button size="sm" variant="ghost" onClick={() => setAdj({ ...adj, tambahan: adj.tambahan.filter((_: any, j: number) => j !== i) })}><Trash2 className="w-3.5 h-3.5" /></Button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
           <Field className="mt-3" label="Catatan"><Input value={adj.catatan ?? ''} onChange={(e) => setAdj({ ...adj, catatan: e.target.value })} /></Field>
         </div>
       )}
@@ -264,6 +289,52 @@ function Rincian({ judul, rows, total, merah }: { judul: string; rows: any[]; to
         ))}
       </ul>
       <div className="px-3 py-2 border-t border-slate-200 flex justify-between font-semibold text-sm"><span>Total</span><span className="num">{formatRp(total)}</span></div>
+    </div>
+  );
+}
+
+function TabelTransfer({ list }: { list: Slip[] }) {
+  const baris = list.map((s) => ({ s, ...tahapTransfer(s.rincian.penerimaan, s.gajiBersih) }));
+  const jml = (k: 'tahap1' | 'tahap2') => baris.reduce((a, b) => a + b[k], 0);
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead className="bg-slate-50 text-xs text-slate-500">
+          <tr>
+            <th className="text-left font-medium px-3 py-2">No</th>
+            <th className="text-left font-medium px-3 py-2">Nama</th>
+            <th className="text-right font-medium px-3 py-2">Tahap 1<div className="font-normal text-[10px]">gaji pokok + tunj. jabatan</div></th>
+            <th className="text-right font-medium px-3 py-2">Tahap 2<div className="font-normal text-[10px]">sisanya</div></th>
+            <th className="text-right font-medium px-3 py-2">Total</th>
+            <th className="text-left font-medium px-3 py-2">Bank</th>
+            <th className="text-left font-medium px-3 py-2">Nomor</th>
+            <th className="text-left font-medium px-3 py-2">Atas nama</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {baris.map(({ s, tahap1, tahap2 }, i) => (
+            <tr key={s.id}>
+              <td className="px-3 py-2 text-slate-500">{i + 1}</td>
+              <td className="px-3 py-2 font-medium">{s.rincian.pegawai.nama}</td>
+              <td className="px-3 py-2 text-right num">{formatRp(tahap1)}</td>
+              <td className="px-3 py-2 text-right num">{formatRp(tahap2)}</td>
+              <td className="px-3 py-2 text-right num font-semibold">{formatRp(s.gajiBersih)}</td>
+              <td className="px-3 py-2 text-xs">{s.rincian.pegawai.bank}</td>
+              <td className="px-3 py-2 num text-xs">{s.rincian.pegawai.noRekening}</td>
+              <td className="px-3 py-2 text-xs">{s.rincian.pegawai.atasNama}</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot className="bg-slate-50 font-semibold">
+          <tr>
+            <td className="px-3 py-2" colSpan={2}>Total</td>
+            <td className="px-3 py-2 text-right num">{formatRp(jml('tahap1'))}</td>
+            <td className="px-3 py-2 text-right num">{formatRp(jml('tahap2'))}</td>
+            <td className="px-3 py-2 text-right num">{formatRp(jml('tahap1') + jml('tahap2'))}</td>
+            <td colSpan={3} />
+          </tr>
+        </tfoot>
+      </table>
     </div>
   );
 }

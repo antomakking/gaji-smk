@@ -99,7 +99,7 @@ export default function PengaturanPage() {
         <Card title="Tarif & potongan" className="pb-4">
           <div className="px-4 grid sm:grid-cols-2 gap-3">
             <Field label="Potongan terlambat tanpa udzur syar'i (per menit)"><Input type="number" value={s.tarif.potonganTerlambatPerMenit} onChange={(e) => tarif('potonganTerlambatPerMenit', e.target.value)} /></Field>
-            <Field label="Potongan alpa per hari"><Input type="number" value={s.tarif.potonganAlpaPerHari} onChange={(e) => tarif('potonganAlpaPerHari', e.target.value)} /></Field>
+            <Field label="Potongan tambahan alpa per hari" hint="Di luar uang kehadiran yang sudah hilang. 0 = seperti sheet gaji."><Input type="number" value={s.tarif.potonganAlpaPerHari} onChange={(e) => tarif('potonganAlpaPerHari', e.target.value)} /></Field>
             <Field label="Honor/potongan infal per JP"><Input type="number" value={s.tarif.infalPerJp} onChange={(e) => tarif('infalPerJp', e.target.value)} /></Field>
             <Field label="Tunjangan kompetensi linier"><Input type="number" value={s.tarif.linier} onChange={(e) => tarif('linier', e.target.value)} /></Field>
             <Field label="Tunjangan per tahun pengalaman"><Input type="number" value={s.tarif.perTahunPengalaman} onChange={(e) => tarif('perTahunPengalaman', e.target.value)} /></Field>
