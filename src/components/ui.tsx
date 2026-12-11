@@ -218,5 +218,7 @@ export async function run<T>(fn: () => Promise<T>, okMsg?: string): Promise<T | 
 }
 
 export const fmtTanggal = (t?: string | null, opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' }) =>
-  t ? new Date(`${String(t).slice(0, 10)}T00:00:00`).toLocaleDateString('id-ID', opts) : '-';
+  t ? ahad(new Date(`${String(t).slice(0, 10)}T00:00:00`).toLocaleDateString('id-ID', opts)) : '-';
+/** Sebutan hari pertama pekan: Ahad, bukan Minggu. */
+const ahad = (s: string) => s.replace(/\bMinggu\b/g, 'Ahad').replace(/\bMin\b/g, 'Ahd');
 export const fmtWaktu = (t?: string) => (t ? new Date(t).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '-');
