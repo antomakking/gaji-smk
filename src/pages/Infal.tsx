@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Repeat, Plus, Trash2, UserCheck, Wand2, CalendarClock } from 'lucide-react';
 import { api } from '../lib/api';
 import { useApp } from '../lib/app';
+import { sapaan } from '../shared/sapaan';
 import { Badge, Button, Card, Empty, Field, Input, Modal, PageHeader, Select, Spinner, cn, fmtTanggal, run, toast } from '../components/ui';
 import { HARI } from '../shared/model';
 import { Link } from 'react-router-dom';
@@ -112,7 +113,7 @@ interface SlotKebutuhan { jam: string; jamKe: string; kelas: string; mapel: stri
 interface Kebutuhan { tanggal: string; hari: number; adaJadwal: boolean; absen: { pegawaiId: string; nama: string; alasan: string; slot: SlotKebutuhan[] }[] }
 
 function Kebutuhan({ onChange }: { onChange: () => void }) {
-  const { now, can, namaPegawai } = useApp();
+  const { now, can, namaPegawai, user } = useApp();
   const [tanggal, setTanggal] = useState(now.tanggal);
   const [data, setData] = useState<Kebutuhan | null>(null);
   const [busy, setBusy] = useState('');
@@ -137,7 +138,7 @@ function Kebutuhan({ onChange }: { onChange: () => void }) {
     if (!data) return;
     const kosong = data.absen.flatMap((a) => a.slot.filter((s) => !s.infal && s.kandidat.length).map((s) => ({ a, s })));
     if (!kosong.length) return toast.info('Tidak ada jam yang perlu diisi.');
-    if (!confirm(`Tetapkan otomatis ${kosong.length} jam dengan calon teratas (sama mapel, lalu beban infal paling sedikit)? Ustadz/Ustadzah tetap bisa menghapus/mengganti setelahnya.`)) return;
+    if (!confirm(`Tetapkan otomatis ${kosong.length} jam dengan calon teratas (sama mapel, lalu beban infal paling sedikit)? ${sapaan(user.jenisKelamin)} tetap bisa menghapus/mengganti setelahnya.`)) return;
     const dipakai = new Set<string>();
     let n = 0;
     for (const { a, s } of kosong) {

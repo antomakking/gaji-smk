@@ -9,6 +9,7 @@ export interface User {
   sarprasRole: string;
   defaultPassword: boolean;
   pegawaiId: string | null;
+  jenisKelamin?: string;
 }
 
 export interface Pegawai {

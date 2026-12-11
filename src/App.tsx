@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { api, setUnauthorizedHandler } from './lib/api';
 import { AppProvider, useApp, type Boot } from './lib/app';
+import { sapaan } from './shared/sapaan';
 import { Button, Field, Input, Modal, Spinner, Toaster, cn, run } from './components/ui';
 import type { Permission } from './shared/roles';
 import Login from './pages/Login';
@@ -193,7 +194,7 @@ function Shell() {
 }
 
 function ChangePassword({ open, forced, onClose }: { open: boolean; forced: boolean; onClose: () => void }) {
-  const { reload, logout } = useApp();
+  const { reload, logout, user } = useApp();
   const [f, setF] = useState({ oldPassword: '', newPassword: '', ulang: '' });
   const [busy, setBusy] = useState(false);
   const submit = async (e: React.FormEvent) => {
@@ -211,7 +212,7 @@ function ChangePassword({ open, forced, onClose }: { open: boolean; forced: bool
   return (
     <Modal open={open} onClose={forced ? () => undefined : onClose} title={<span className="flex items-center gap-2"><Lock className="w-4 h-4" /> Ganti kata sandi</span>}>
       <form onSubmit={submit} className="space-y-3">
-        {forced && <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">Akun Ustadz/Ustadzah masih memakai kata sandi bawaan/sementara. Silakan buat kata sandi baru untuk melanjutkan.</p>}
+        {forced && <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">Akun {sapaan(user.jenisKelamin)} masih memakai kata sandi bawaan/sementara. Silakan buat kata sandi baru untuk melanjutkan.</p>}
         <p className="text-xs text-slate-500">Akun ini dipakai bersama dengan SIM Sarpras, jadi kata sandi baru juga berlaku di sana.</p>
         <Field label="Kata sandi lama"><Input type="password" required value={f.oldPassword} onChange={(e) => setF({ ...f, oldPassword: e.target.value })} autoComplete="current-password" /></Field>
         <Field label="Kata sandi baru (min. 8 karakter)"><Input type="password" required minLength={8} value={f.newPassword} onChange={(e) => setF({ ...f, newPassword: e.target.value })} autoComplete="new-password" /></Field>
