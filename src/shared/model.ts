@@ -105,6 +105,16 @@ export function hitungTerlambat(jamMasuk: string, batas: string, toleransi = 0) 
   return telat > 0 ? telat + toleransi : 0;
 }
 
+/** Jarak dua koordinat dalam meter (rumus haversine). */
+export function jarakMeter(lat1: number, lng1: number, lat2: number, lng2: number) {
+  const R = 6371000;
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const dLat = rad(lat2 - lat1);
+  const dLng = rad(lng2 - lng1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+
 /* --------------------------------- Pengaturan ------------------------------- */
 
 export interface Settings {
@@ -130,6 +140,8 @@ export interface Settings {
   hariLibur: { tanggal: string; keterangan: string }[];
   /** Absen mandiri oleh guru melalui aplikasi */
   absenMandiri: boolean;
+  /** Absen mandiri hanya dari sekitar sekolah (lokasi HP diperiksa di server) */
+  lokasiAbsen: { aktif: boolean; lat: number; lng: number; radiusMeter: number };
   tarif: {
     potonganTerlambatPerMenit: number;
     potonganAlpaPerHari: number;
@@ -165,7 +177,7 @@ export const DEFAULT_SETTINGS: Settings = {
     '3': { masuk: '07:00', pulang: '16:00' },
     '4': { masuk: '07:00', pulang: '16:00' },
     '5': { masuk: '07:00', pulang: '16:00' },
-    '6': { masuk: '07:30', pulang: '11:00' },
+    '6': { masuk: '07:30', pulang: '11:30' },
   },
   jamMasuk: '07:00',
   toleransiMenit: 0,
@@ -173,6 +185,8 @@ export const DEFAULT_SETTINGS: Settings = {
   hariKerja: [1, 2, 3, 4, 5, 6],
   hariLibur: [],
   absenMandiri: true,
+  // SMK IT Ibnul Qayyim Makassar, Jl. Goa Ria Taman Bunga 2 (Google Maps)
+  lokasiAbsen: { aktif: true, lat: -5.0933955, lng: 119.5287268, radiusMeter: 15 },
   tarif: {
     potonganTerlambatPerMenit: 1500,
     potonganAlpaPerHari: 20000,
@@ -197,6 +211,7 @@ export function mergeSettings(raw: unknown): Settings {
     ...r,
     sekolah: { ...DEFAULT_SETTINGS.sekolah, ...(r.sekolah || {}) },
     jamKerja: { ...DEFAULT_SETTINGS.jamKerja, ...(r.jamKerja || {}) },
+    lokasiAbsen: { ...DEFAULT_SETTINGS.lokasiAbsen, ...(r.lokasiAbsen || {}) },
     tarif: {
       ...DEFAULT_SETTINGS.tarif,
       ...(r.tarif || {}),

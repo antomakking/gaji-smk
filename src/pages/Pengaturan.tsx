@@ -67,6 +67,20 @@ export default function PengaturanPage() {
             </div>
             <Field label="Toleransi keterlambatan (menit)" hint="0 = terlambat sejak menit pertama"><Input type="number" min={0} value={s.toleransiMenit} onChange={(e) => setS({ ...s, toleransiMenit: Number(e.target.value) || 0 })} /></Field>
             <Field label="Absen mandiri oleh guru" className="sm:col-span-2"><Select value={s.absenMandiri ? '1' : '0'} onChange={(e) => setS({ ...s, absenMandiri: e.target.value === '1' })}><option value="1">Aktif — guru absen sendiri dari HP/laptop</option><option value="0">Nonaktif — hanya Kepala Sekolah yang mencatat</option></Select></Field>
+            <div className="sm:col-span-3 rounded-lg border border-slate-200 p-3">
+              <div className="text-xs font-medium text-slate-600 mb-2">Lokasi absen mandiri (dari HP)</div>
+              <div className="grid sm:grid-cols-4 gap-3">
+                <Field label="Batasi lokasi"><Select value={s.lokasiAbsen.aktif ? '1' : '0'} onChange={(e) => setS({ ...s, lokasiAbsen: { ...s.lokasiAbsen, aktif: e.target.value === '1' } })}><option value="1">Aktif — hanya di sekitar sekolah</option><option value="0">Nonaktif — dari mana saja</option></Select></Field>
+                <Field label="Lintang (latitude)"><Input type="number" step="any" value={s.lokasiAbsen.lat} onChange={(e) => setS({ ...s, lokasiAbsen: { ...s.lokasiAbsen, lat: Number(e.target.value) } })} /></Field>
+                <Field label="Bujur (longitude)"><Input type="number" step="any" value={s.lokasiAbsen.lng} onChange={(e) => setS({ ...s, lokasiAbsen: { ...s.lokasiAbsen, lng: Number(e.target.value) } })} /></Field>
+                <Field label="Radius (meter)"><Input type="number" min={5} value={s.lokasiAbsen.radiusMeter} onChange={(e) => setS({ ...s, lokasiAbsen: { ...s.lokasiAbsen, radiusMeter: Number(e.target.value) || 0 } })} /></Field>
+              </div>
+              <p className="text-[11px] text-slate-500 mt-2">
+                Titik sekolah dapat dicek di <a className="text-brand-600 underline" href={`https://www.google.com/maps?q=${s.lokasiAbsen.lat},${s.lokasiAbsen.lng}`} target="_blank" rel="noreferrer">Google Maps</a>.
+                Untuk mengubahnya, buka lokasi di Google Maps, klik kanan/tahan titiknya, lalu salin angka koordinatnya ke sini.
+                Karena GPS HP tidak selalu tepat, server memberi kelonggaran sebesar akurasi GPS, paling banyak sebesar radius.
+              </p>
+            </div>
             <div className="sm:col-span-3">
               <div className="flex items-center justify-between mb-1"><span className="text-xs font-medium text-slate-600">Hari libur (tidak dihitung hari kerja)</span>
                 <Button size="sm" variant="ghost" onClick={() => setS({ ...s, hariLibur: [...s.hariLibur, { tanggal: '', keterangan: '' }] })}><Plus className="w-3.5 h-3.5" /> Tambah</Button></div>
