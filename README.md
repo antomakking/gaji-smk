@@ -1,6 +1,6 @@
 # SIM Pegawai — SMK IT Ibnul Qayyim Makassar
 
-> Aplikasi saudara: **SIM Sarpras** — https://sim-sarpras-smkit.vercel.app
+> Alamat: **https://ptk.smk.iqis.sch.id** · Aplikasi saudara: **SIM Sarpras** — https://sarpras.smk.iqis.sch.id
 
 Aplikasi manajemen pegawai (guru & tenaga kependidikan) untuk kontribusi lebih efektif dan produktif — **kehadiran, jadwal, kinerja, dan penggajian**.
 Berjalan di **database Supabase yang sama dengan SIM Sarpras** — satu akun login untuk kedua aplikasi.
