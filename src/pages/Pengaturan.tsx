@@ -28,6 +28,7 @@ export default function PengaturanPage() {
           <div className="px-4 grid sm:grid-cols-2 gap-3">
             <Field label="Nama sekolah" className="sm:col-span-2"><Input value={s.sekolah.nama} onChange={(e) => sek('nama', e.target.value)} /></Field>
             <Field label="Alamat" className="sm:col-span-2"><Input value={s.sekolah.alamat} onChange={(e) => sek('alamat', e.target.value)} /></Field>
+            <Field label="Kontak di kop surat" className="sm:col-span-2" hint="Tampil di bawah alamat pada kop slip gaji."><Input value={s.sekolah.kontak} onChange={(e) => sek('kontak', e.target.value)} /></Field>
             <Field label="Kota (tempat tanda tangan)"><Input value={s.sekolah.kota} onChange={(e) => sek('kota', e.target.value)} /></Field>
             <Field label="Ketua Yayasan"><Input value={s.sekolah.ketuaYayasan} onChange={(e) => sek('ketuaYayasan', e.target.value)} /></Field>
             <Field label="Kepala Sekolah"><Input value={s.sekolah.kepsek} onChange={(e) => sek('kepsek', e.target.value)} /></Field>

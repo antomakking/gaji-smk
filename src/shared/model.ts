@@ -128,6 +128,8 @@ export interface Settings {
   sekolah: {
     nama: string;
     alamat: string;
+    /** Baris kontak di kop surat (NPSN, situs, surel) */
+    kontak: string;
     kota: string;
     kepsek: string;
     kepsekNiy: string;
@@ -171,7 +173,8 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   sekolah: {
     nama: 'SMK IT Ibnul Qayyim Makassar',
-    alamat: '',
+    alamat: 'Jl. Goa Ria Taman Bunga 2, Laikang, Kec. Biringkanaya, Kota Makassar, Sulawesi Selatan 90242',
+    kontak: 'NPSN 70031494 · smkit.iqis.sch.id · smkit@iqis.sch.id',
     kota: 'Makassar',
     kepsek: 'Anto, S.E.I., M.E., Gr., MCF.',
     kepsekNiy: '',
