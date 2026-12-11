@@ -304,7 +304,7 @@ function Pribadi({ d, reload, sarpras }: { d: any; reload: () => void; sarpras: 
         </div>
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 leading-relaxed">
           <p className="font-semibold">Jazakumullahu khairan.</p>
-          <p className="mt-1">Terima kasih atas ikhtiar dan pengabdian Bapak/Ibu hari ini. Semoga Allah menerima setiap amal kebaikan, menjadikannya pemberat timbangan, dan mengampuni segala kekurangan kita.</p>
+          <p className="mt-1">Terima kasih atas ikhtiar dan pengabdian Ustadz/Ustadzah hari ini. Semoga Allah menerima setiap amal kebaikan, menjadikannya pemberat timbangan, dan mengampuni segala kekurangan kita.</p>
           <p className="mt-1">Selamat beristirahat. Semoga Allah mudahkan segala urusan dan mempertemukan kita kembali esok dalam keadaan sehat dan penuh semangat. Aamiin.</p>
         </div>
         </div>
