@@ -81,6 +81,7 @@ export default function PengaturanPage() {
                 Karena GPS HP tidak selalu tepat, server memberi kelonggaran sebesar akurasi GPS, paling banyak sebesar radius.
               </p>
             </div>
+            <Field label="Batas pengajuan cuti (H-minus hari)" hint="Guru/tendik mengajukan cuti paling lambat sekian hari sebelum tanggal mulai. 0 = tanpa batas."><Input type="number" min={0} max={60} value={s.batasCutiHari} onChange={(e) => setS({ ...s, batasCutiHari: Number(e.target.value) || 0 })} /></Field>
             <div className="sm:col-span-3">
               <div className="flex items-center justify-between mb-1"><span className="text-xs font-medium text-slate-600">Hari libur (tidak dihitung hari kerja)</span>
                 <Button size="sm" variant="ghost" onClick={() => setS({ ...s, hariLibur: [...s.hariLibur, { tanggal: '', keterangan: '' }] })}><Plus className="w-3.5 h-3.5" /> Tambah</Button></div>

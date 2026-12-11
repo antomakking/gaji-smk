@@ -4,12 +4,15 @@ import { api } from '../lib/api';
 import { useApp } from '../lib/app';
 import { Badge, Button, Card, Empty, Field, Input, Modal, PageHeader, Progres, Select, Spinner, Textarea, fmtTanggal, run } from '../components/ui';
 import type { Izin } from '../lib/types';
+import { tambahHari } from '../shared/model';
 
 const JENIS: Record<string, string> = { S: 'Sakit', I: 'Izin', C: 'Cuti', DL: 'Dinas luar / tugas' };
 const STATUS_COLOR: Record<string, string> = { DIAJUKAN: 'amber', DISETUJUI: 'green', DITOLAK: 'rose' };
 
 export default function IzinPage() {
-  const { can, user, namaPegawai, pegawai, now } = useApp();
+  const { can, user, namaPegawai, pegawai, now, settings } = useApp();
+  const batasCuti = can('izin.approve') ? 0 : settings.batasCutiHari;
+  const minCuti = tambahHari(now.tanggal, batasCuti);
   const [list, setList] = useState<Izin[] | null>(null);
   const [form, setForm] = useState(false);
   const [putus, setPutus] = useState<{ iz: Izin; status: 'DISETUJUI' | 'DITOLAK' } | null>(null);
@@ -102,12 +105,19 @@ export default function IzinPage() {
             </Field>
           )}
           <Field label="Jenis">
-            <Select value={f.jenis} onChange={(e) => setF({ ...f, jenis: e.target.value })}>
+            <Select value={f.jenis} onChange={(e) => {
+              const jenis = e.target.value;
+              const mulai = jenis === 'C' && batasCuti > 0 && f.tanggalMulai < minCuti ? minCuti : f.tanggalMulai;
+              setF({ ...f, jenis, tanggalMulai: mulai, tanggalSelesai: f.tanggalSelesai < mulai ? mulai : f.tanggalSelesai });
+            }}>
               {Object.entries(JENIS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </Select>
           </Field>
+          {f.jenis === 'C' && batasCuti > 0 && (
+            <p className="text-xs text-amber-700 bg-amber-50 rounded-lg px-3 py-2">Cuti diajukan paling lambat H-{batasCuti}: tanggal mulai paling cepat {fmtTanggal(minCuti, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}.</p>
+          )}
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Mulai"><Input type="date" required value={f.tanggalMulai} onChange={(e) => setF({ ...f, tanggalMulai: e.target.value, tanggalSelesai: e.target.value > f.tanggalSelesai ? e.target.value : f.tanggalSelesai })} /></Field>
+            <Field label="Mulai"><Input type="date" required min={f.jenis === 'C' && batasCuti > 0 ? minCuti : undefined} value={f.tanggalMulai} onChange={(e) => setF({ ...f, tanggalMulai: e.target.value, tanggalSelesai: e.target.value > f.tanggalSelesai ? e.target.value : f.tanggalSelesai })} /></Field>
             <Field label="Selesai"><Input type="date" required min={f.tanggalMulai} value={f.tanggalSelesai} onChange={(e) => setF({ ...f, tanggalSelesai: e.target.value })} /></Field>
           </div>
           <Field label="Alasan / keterangan" hint="Untuk sakit lebih dari 2 hari, sertakan keterangan dokter kepada Tata Usaha."><Textarea required value={f.alasan} onChange={(e) => setF({ ...f, alasan: e.target.value })} /></Field>
