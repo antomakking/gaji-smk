@@ -157,7 +157,7 @@ export const DEFAULT_SETTINGS: Settings = {
     bendahara: '',
     bendaharaNiy: '',
     ketuaYayasan: '',
-    linkSarpras: 'https://sim-sarpras-smkit.vercel.app',
+    linkSarpras: 'https://sarpras.smk.iqis.sch.id',
   },
   jamKerja: {
     '1': { masuk: '07:00', pulang: '16:00' },
