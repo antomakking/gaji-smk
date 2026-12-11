@@ -103,6 +103,8 @@ const hadirOut = (r: any): Kehadiran => ({
   menitTerlambat: r.menit_terlambat, jpMengajar: r.jp_mengajar, jamLembur: r.jam_lembur, metode: r.metode,
   keterangan: r.keterangan, dicatatOleh: r.dicatat_oleh, udzur: r.udzur || '', alasanUdzur: r.alasan_udzur || '', udzurOleh: r.udzur_oleh || '',
   pakaianRapi: r.pakaian_rapi || '', alasanPakaian: r.alasan_pakaian || '',
+  tadarus: r.tadarus || '', tadarusJumlah: Number(r.tadarus_jumlah) || 0, tadarusSatuan: r.tadarus_satuan || '', alasanTadarus: r.alasan_tadarus || '',
+  areaRapi: r.area_rapi || '', alasanArea: r.alasan_area || '',
 });
 
 const izinOut = (r: any) => ({
@@ -536,8 +538,25 @@ export function createApp(db: Db) {
     if (req.body?.aksi === 'pulang') {
       if (!cur || !cur.jam_masuk) fail(400, 'Anda belum absen masuk hari ini.');
       const jp = Math.min(16, Math.max(0, num(req.body?.jpMengajar, cur.jp_mengajar)));
-      await db.query('update sdm_kehadiran set jam_pulang = $1, jp_mengajar = $2, updated_at = now() where id = $3', [jam, jp, cur.id]);
-      await log(me, 'Absen Mandiri', 'Pulang', me.name, `${tanggal} ${jam}, ${jp} JP${lokasi}`);
+      const yt = (v: any) => (v === 'YA' ? 'YA' : v === 'TIDAK' ? 'TIDAK' : '');
+      const tadarus = yt(req.body?.tadarus);
+      if (!tadarus) fail(400, 'Jawab dulu: apakah hari ini Anda sudah tadarus?');
+      const tJumlah = tadarus === 'YA' ? Math.min(604, Math.max(0, num(req.body?.tadarusJumlah))) : 0;
+      const tSatuan = tadarus === 'YA' ? (req.body?.tadarusSatuan === 'LEMBAR' ? 'LEMBAR' : 'HALAMAN') : '';
+      if (tadarus === 'YA' && !(tJumlah > 0)) fail(400, 'Isi berapa halaman/lembar tadarus hari ini.');
+      const alasanTadarus = tadarus === 'TIDAK' ? str(req.body?.alasanTadarus, 300) : '';
+      if (tadarus === 'TIDAK' && !alasanTadarus) fail(400, 'Tuliskan alasan belum tadarus hari ini.');
+      const area = yt(req.body?.areaRapi);
+      if (!area) fail(400, 'Jawab dulu: apakah area kerja sudah rapi sebelum ditinggalkan?');
+      const alasanArea = area === 'TIDAK' ? str(req.body?.alasanArea, 300) : '';
+      if (area === 'TIDAK' && !alasanArea) fail(400, 'Tuliskan alasan area kerja belum rapi.');
+      await db.query(
+        `update sdm_kehadiran set jam_pulang = $1, jp_mengajar = $2, tadarus = $4, tadarus_jumlah = $5, tadarus_satuan = $6, alasan_tadarus = $7,
+           area_rapi = $8, alasan_area = $9, updated_at = now() where id = $3`,
+        [jam, jp, cur.id, tadarus, tJumlah, tSatuan, alasanTadarus, area, alasanArea],
+      );
+      const ket = `${tadarus === 'YA' ? `tadarus ${tJumlah} ${tSatuan.toLowerCase()}` : `belum tadarus: ${alasanTadarus}`}${area === 'TIDAK' ? `, area kerja belum rapi: ${alasanArea}` : ''}`;
+      await log(me, 'Absen Mandiri', 'Pulang', me.name, `${tanggal} ${jam}, ${jp} JP${lokasi}, ${ket}`);
       return res.json({ ok: true, jam });
     }
     if (cur?.jam_masuk) fail(400, `Anda sudah absen masuk pukul ${cur.jam_masuk}.`);
