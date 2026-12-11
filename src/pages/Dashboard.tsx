@@ -71,6 +71,15 @@ function Pribadi({ d, reload, sarpras }: { d: any; reload: () => void; sarpras: 
   const [rapi, setRapi] = useState<'' | 'YA' | 'TIDAK'>('');
   const [alasanPakaian, setAlasanPakaian] = useState('');
   const [jp, setJp] = useState('');
+  const [tadarus, setTadarus] = useState<'' | 'YA' | 'TIDAK'>('');
+  const [tJumlah, setTJumlah] = useState('');
+  const [tSatuan, setTSatuan] = useState<'HALAMAN' | 'LEMBAR'>('HALAMAN');
+  const [alasanTadarus, setAlasanTadarus] = useState('');
+  const [area, setArea] = useState<'' | 'YA' | 'TIDAK'>('');
+  const [alasanArea, setAlasanArea] = useState('');
+  const pulangLengkap = !!tadarus && !!area
+    && (tadarus === 'YA' ? Number(tJumlah) > 0 : alasanTadarus.trim().length >= 3)
+    && (area === 'YA' || alasanArea.trim().length >= 3);
   const [busy, setBusy] = useState(false);
   const [udzur, setUdzur] = useState(false);
   const [alasan, setAlasan] = useState('');
@@ -84,7 +93,10 @@ function Pribadi({ d, reload, sarpras }: { d: any; reload: () => void; sarpras: 
     setBusy(true);
     const r = await run(async () => {
       const pos = settings.lokasiAbsen?.aktif ? await ambilLokasi() : null;
-      const pakaian = aksi === 'masuk' ? { pakaianRapi: rapi, alasanPakaian: rapi === 'TIDAK' ? alasanPakaian.trim() : '' } : {};
+      const pakaian = aksi === 'masuk'
+        ? { pakaianRapi: rapi, alasanPakaian: rapi === 'TIDAK' ? alasanPakaian.trim() : '' }
+        : { tadarus, tadarusJumlah: tadarus === 'YA' ? Number(tJumlah) : 0, tadarusSatuan: tSatuan, alasanTadarus: tadarus === 'TIDAK' ? alasanTadarus.trim() : '',
+            areaRapi: area, alasanArea: area === 'TIDAK' ? alasanArea.trim() : '' };
       return api('/absen', { body: { aksi, jpMengajar: jp === '' ? undefined : Number(jp), ...pakaian, ...(pos || {}) } });
     });
     setBusy(false);
@@ -118,6 +130,10 @@ function Pribadi({ d, reload, sarpras }: { d: any; reload: () => void; sarpras: 
               {h.pakaianRapi === 'YA' && <p className="text-xs text-emerald-700">Seragam rapi & sepatu sesuai aturan</p>}
               {h.pakaianRapi === 'TIDAK' && <p className="text-xs text-rose-700">Seragam/sepatu belum sesuai aturan: <span className="text-slate-600">{h.alasanPakaian}</span></p>}
               {h.jamPulang && <p className="text-sm text-slate-600">Pulang <b className="num">{h.jamPulang}</b> · {h.jpMengajar} JP mengajar</p>}
+              {h.tadarus === 'YA' && <p className="text-xs text-emerald-700">Tadarus {h.tadarusJumlah} {h.tadarusSatuan === 'LEMBAR' ? 'lembar' : 'halaman'}</p>}
+              {h.tadarus === 'TIDAK' && <p className="text-xs text-rose-700">Belum tadarus: <span className="text-slate-600">{h.alasanTadarus}</span></p>}
+              {h.areaRapi === 'YA' && <p className="text-xs text-emerald-700">Area kerja rapi sebelum ditinggalkan</p>}
+              {h.areaRapi === 'TIDAK' && <p className="text-xs text-rose-700">Area kerja belum rapi: <span className="text-slate-600">{h.alasanArea}</span></p>}
               {h.keterangan && <p className="text-xs text-slate-500">{h.keterangan}</p>}
             </div>
           )}
@@ -125,7 +141,7 @@ function Pribadi({ d, reload, sarpras }: { d: any; reload: () => void; sarpras: 
         {settings.absenMandiri ? (
           <div className="mt-4 flex gap-2">
             <Button className="flex-1" onClick={() => { setRapi(''); setAlasanPakaian(''); setMasuk(true); }} loading={busy && !masuk && !pulang} disabled={!!h?.jamMasuk || (h && !st?.hadir)}><LogIn className="w-4 h-4" /> Masuk</Button>
-            <Button className="flex-1" variant="secondary" onClick={() => { setJp(String(h?.jpMengajar || s.jpJadwal || '')); setPulang(true); }} disabled={!h?.jamMasuk || !!h?.jamPulang}><LogOut className="w-4 h-4" /> Pulang</Button>
+            <Button className="flex-1" variant="secondary" onClick={() => { setJp(String(h?.jpMengajar || s.jpJadwal || '')); setTadarus(''); setTJumlah(''); setAlasanTadarus(''); setArea(''); setAlasanArea(''); setPulang(true); }} disabled={!h?.jamMasuk || !!h?.jamPulang}><LogOut className="w-4 h-4" /> Pulang</Button>
           </div>
         ) : <p className="mt-4 text-xs text-slate-500">Absen dicatat oleh Kepala Sekolah.</p>}
         <p className="mt-3 text-[11px] text-slate-400 flex items-center gap-1"><Clock className="w-3 h-3" /> Waktu dicatat dari jam server (WITA), bukan jam HP.</p>
@@ -253,14 +269,7 @@ function Pribadi({ d, reload, sarpras }: { d: any; reload: () => void; sarpras: 
       <Modal open={masuk} onClose={() => setMasuk(false)} title="Absen masuk"
         footer={<><Button variant="secondary" onClick={() => setMasuk(false)}>Batal</Button><Button onClick={() => absen('masuk')} loading={busy} disabled={!rapi || (rapi === 'TIDAK' && alasanPakaian.trim().length < 3)}>Simpan absen masuk</Button></>}>
         <p className="text-sm font-medium text-slate-800">Saya hari ini menggunakan seragam rapi dan menggunakan sepatu sesuai aturan?</p>
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          {(['YA', 'TIDAK'] as const).map((v) => (
-            <button key={v} type="button" onClick={() => setRapi(v)}
-              className={cn('rounded-lg border px-3 py-2.5 text-sm font-semibold transition', rapi === v ? (v === 'YA' ? 'border-emerald-500 bg-emerald-50 text-emerald-700' : 'border-rose-500 bg-rose-50 text-rose-700') : 'border-slate-200 text-slate-600 hover:bg-slate-50')}>
-              {v === 'YA' ? 'Ya' : 'Tidak'}
-            </button>
-          ))}
-        </div>
+        <YaTidak value={rapi} onChange={setRapi} />
         {rapi === 'TIDAK' && (
           <div className="mt-3">
             <Field label="Alasan (wajib)" hint="Contoh: sepatu basah kehujanan, seragam sedang dicuci."><Textarea value={alasanPakaian} onChange={(e) => setAlasanPakaian(e.target.value)} maxLength={300} autoFocus /></Field>
@@ -268,11 +277,46 @@ function Pribadi({ d, reload, sarpras }: { d: any; reload: () => void; sarpras: 
         )}
       </Modal>
       <Modal open={pulang} onClose={() => setPulang(false)} title="Absen pulang"
-        footer={<><Button variant="secondary" onClick={() => setPulang(false)}>Batal</Button><Button onClick={() => absen('pulang')} loading={busy}>Simpan absen pulang</Button></>}>
+        footer={<><Button variant="secondary" onClick={() => setPulang(false)}>Batal</Button><Button onClick={() => absen('pulang')} loading={busy} disabled={!pulangLengkap}>Simpan absen pulang</Button></>}>
+        <div className="space-y-4">
+        <div>
+          <p className="text-sm font-medium text-slate-800">Apakah hari ini sudah tadarus?</p>
+          <YaTidak value={tadarus} onChange={setTadarus} />
+          {tadarus === 'YA' && (
+            <div className="mt-3 flex items-end gap-2">
+              <Field label="Berapa?" className="flex-1"><Input type="number" min={1} max={604} value={tJumlah} onChange={(e) => setTJumlah(e.target.value)} placeholder="0" /></Field>
+              <div className="flex rounded-lg border border-slate-200 overflow-hidden h-10">
+                {(['HALAMAN', 'LEMBAR'] as const).map((v) => (
+                  <button key={v} type="button" onClick={() => setTSatuan(v)} className={cn('px-3 text-sm', tSatuan === v ? 'bg-brand-600 text-white' : 'text-slate-600 hover:bg-slate-50')}>{v === 'HALAMAN' ? 'Halaman' : 'Lembar'}</button>
+                ))}
+              </div>
+            </div>
+          )}
+          {tadarus === 'TIDAK' && <div className="mt-3"><Field label="Alasan (wajib)"><Textarea value={alasanTadarus} onChange={(e) => setAlasanTadarus(e.target.value)} maxLength={300} /></Field></div>}
+        </div>
+        <div>
+          <p className="text-sm font-medium text-slate-800">Apakah area kerja sudah rapi sebelum ditinggalkan?</p>
+          <YaTidak value={area} onChange={setArea} />
+          {area === 'TIDAK' && <div className="mt-3"><Field label="Alasan (wajib)"><Textarea value={alasanArea} onChange={(e) => setAlasanArea(e.target.value)} maxLength={300} /></Field></div>}
+        </div>
         <Field label="Jumlah JP yang Anda ajar hari ini" hint={`Menurut jadwal: ${s.jpJadwal || 0} JP. Sesuaikan bila ada jam yang tidak terlaksana. Jam menggantikan (infal) dihitung terpisah.`}>
           <Input type="number" min={0} max={16} value={jp} onChange={(e) => setJp(e.target.value)} placeholder="0" />
         </Field>
+        </div>
       </Modal>
+    </div>
+  );
+}
+
+function YaTidak({ value, onChange }: { value: '' | 'YA' | 'TIDAK'; onChange: (v: 'YA' | 'TIDAK') => void }) {
+  return (
+    <div className="mt-2 grid grid-cols-2 gap-2">
+      {(['YA', 'TIDAK'] as const).map((v) => (
+        <button key={v} type="button" onClick={() => onChange(v)}
+          className={cn('rounded-lg border px-3 py-2.5 text-sm font-semibold transition', value === v ? (v === 'YA' ? 'border-emerald-500 bg-emerald-50 text-emerald-700' : 'border-rose-500 bg-rose-50 text-rose-700') : 'border-slate-200 text-slate-600 hover:bg-slate-50')}>
+          {v === 'YA' ? 'Ya' : 'Tidak'}
+        </button>
+      ))}
     </div>
   );
 }

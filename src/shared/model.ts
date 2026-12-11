@@ -39,6 +39,13 @@ export interface Kehadiran {
   /** Pernyataan saat absen masuk: menggunakan seragam rapi & sepatu sesuai aturan ('' = tidak diisi) */
   pakaianRapi?: '' | 'YA' | 'TIDAK';
   alasanPakaian?: string;
+  /** Pernyataan saat absen pulang: tadarus hari ini dan kerapian area kerja */
+  tadarus?: '' | 'YA' | 'TIDAK';
+  tadarusJumlah?: number;
+  tadarusSatuan?: '' | 'HALAMAN' | 'LEMBAR';
+  alasanTadarus?: string;
+  areaRapi?: '' | 'YA' | 'TIDAK';
+  alasanArea?: string;
 }
 
 export type UdzurStatus = '' | 'DIAJUKAN' | 'DITERIMA' | 'DITOLAK';

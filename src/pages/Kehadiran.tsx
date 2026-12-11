@@ -48,7 +48,7 @@ export function Tab({ on, children, onClick }: { on: boolean; children: React.Re
   );
 }
 
-type Row = { status: StatusHadir | ''; jamMasuk: string; jamPulang: string; jpMengajar: string; jamLembur: string; keterangan: string; udzur?: UdzurStatus; alasanUdzur?: string; metode?: string; pakaianRapi?: string; alasanPakaian?: string; dirty?: boolean };
+type Row = { status: StatusHadir | ''; jamMasuk: string; jamPulang: string; jpMengajar: string; jamLembur: string; keterangan: string; udzur?: UdzurStatus; alasanUdzur?: string; metode?: string; pakaianRapi?: string; alasanPakaian?: string; tadarus?: string; tadarusJumlah?: number; tadarusSatuan?: string; alasanTadarus?: string; areaRapi?: string; alasanArea?: string; dirty?: boolean };
 
 function LembarHarian() {
   const { pegawai, now, settings, can } = useApp();
@@ -67,7 +67,7 @@ function LembarHarian() {
     const r = await run(() => api<{ kehadiran: Kehadiran[] }>(`/kehadiran?mulai=${tanggal}&selesai=${tanggal}`));
     const m: Record<string, Row> = {};
     for (const k of r?.kehadiran || []) {
-      m[k.pegawaiId] = { status: k.status, jamMasuk: k.jamMasuk, jamPulang: k.jamPulang, jpMengajar: String(k.jpMengajar || ''), jamLembur: String(k.jamLembur || ''), keterangan: k.keterangan, udzur: k.udzur, alasanUdzur: k.alasanUdzur, metode: k.metode, pakaianRapi: k.pakaianRapi, alasanPakaian: k.alasanPakaian };
+      m[k.pegawaiId] = { status: k.status, jamMasuk: k.jamMasuk, jamPulang: k.jamPulang, jpMengajar: String(k.jpMengajar || ''), jamLembur: String(k.jamLembur || ''), keterangan: k.keterangan, udzur: k.udzur, alasanUdzur: k.alasanUdzur, metode: k.metode, pakaianRapi: k.pakaianRapi, alasanPakaian: k.alasanPakaian, tadarus: k.tadarus, tadarusJumlah: k.tadarusJumlah, tadarusSatuan: k.tadarusSatuan, alasanTadarus: k.alasanTadarus, areaRapi: k.areaRapi, alasanArea: k.alasanArea };
     }
     setRows(m);
     setLoading(false);
@@ -158,6 +158,9 @@ function LembarHarian() {
                     <td className="px-2 py-1.5">
                       <Input disabled={!editable} value={r?.keterangan || ''} onChange={(e) => set(p.id, { keterangan: e.target.value })} className="h-8" />
                       {r?.pakaianRapi === 'TIDAK' && <div className="mt-1 text-[11px] text-rose-700 truncate max-w-64" title={r.alasanPakaian}>Seragam/sepatu tidak sesuai: {r.alasanPakaian}</div>}
+                      {r?.tadarus === 'YA' && <div className="mt-1 text-[11px] text-emerald-700">Tadarus {r.tadarusJumlah} {r.tadarusSatuan === 'LEMBAR' ? 'lembar' : 'halaman'}</div>}
+                      {r?.tadarus === 'TIDAK' && <div className="mt-1 text-[11px] text-rose-700 truncate max-w-64" title={r.alasanTadarus}>Belum tadarus: {r.alasanTadarus}</div>}
+                      {r?.areaRapi === 'TIDAK' && <div className="mt-1 text-[11px] text-rose-700 truncate max-w-64" title={r.alasanArea}>Area kerja belum rapi: {r.alasanArea}</div>}
                       {telat > 0 && (
                         <div className="mt-1 flex items-center gap-1">
                           <Select disabled={!editable} value={r?.udzur || ''} onChange={(e) => set(p.id, { udzur: e.target.value as UdzurStatus })} className={cn('h-7 text-[11px] w-44 shrink-0', r?.udzur === 'DITERIMA' ? 'border-emerald-400' : r?.udzur === 'DIAJUKAN' ? 'border-amber-400' : '')}>
@@ -291,6 +294,9 @@ function Saya() {
               {k.jpMengajar > 0 && <span className="text-xs text-slate-500">{k.jpMengajar} JP</span>}
               {k.keterangan && <span className="text-xs text-slate-500">{k.keterangan}</span>}
               {k.pakaianRapi === 'TIDAK' && <span className="text-xs text-rose-700">Seragam/sepatu tidak sesuai: {k.alasanPakaian}</span>}
+              {k.tadarus === 'YA' && <span className="text-xs text-emerald-700">Tadarus {k.tadarusJumlah} {k.tadarusSatuan === 'LEMBAR' ? 'lembar' : 'halaman'}</span>}
+              {k.tadarus === 'TIDAK' && <span className="text-xs text-rose-700">Belum tadarus: {k.alasanTadarus}</span>}
+              {k.areaRapi === 'TIDAK' && <span className="text-xs text-rose-700">Area kerja belum rapi: {k.alasanArea}</span>}
               {k.status === 'T' && k.udzur && (
                 <div className="basis-full pl-0 sm:pl-[9.75rem]">
                   <Progres status={k.udzur === 'DIAJUKAN' ? 'MENUNGGU' : k.udzur === 'DITERIMA' ? 'SETUJU' : 'TOLAK'} diajukan={k.alasanUdzur}

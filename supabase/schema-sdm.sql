@@ -96,6 +96,13 @@ alter table sdm_kehadiran add column if not exists udzur_oleh text not null defa
 -- Pernyataan kerapian saat absen masuk mandiri: '' (tidak diisi) | YA | TIDAK
 alter table sdm_kehadiran add column if not exists pakaian_rapi text not null default '';
 alter table sdm_kehadiran add column if not exists alasan_pakaian text not null default '';
+-- Pernyataan saat absen pulang mandiri: tadarus (YA/TIDAK + jumlah halaman/lembar) dan kerapian area kerja
+alter table sdm_kehadiran add column if not exists tadarus text not null default '';
+alter table sdm_kehadiran add column if not exists tadarus_jumlah numeric not null default 0;
+alter table sdm_kehadiran add column if not exists tadarus_satuan text not null default '';
+alter table sdm_kehadiran add column if not exists alasan_tadarus text not null default '';
+alter table sdm_kehadiran add column if not exists area_rapi text not null default '';
+alter table sdm_kehadiran add column if not exists alasan_area text not null default '';
 
 create table if not exists sdm_izin (
   id text primary key,
