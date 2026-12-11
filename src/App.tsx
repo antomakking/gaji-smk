@@ -48,7 +48,7 @@ export default function App() {
 
 type NavItem = { to: string; label: string; icon: React.ComponentType<{ className?: string }>; perm?: Permission; self?: boolean; mengajar?: boolean };
 const NAV: { label: string; items: NavItem[] }[] = [
-  { label: 'Utama', items: [{ to: '/', label: 'Dasbor', icon: LayoutDashboard }] },
+  { label: 'Utama', items: [{ to: '/', label: 'Beranda', icon: LayoutDashboard }] },
   {
     label: 'Guru & Tendik',
     items: [

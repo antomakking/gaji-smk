@@ -30,7 +30,7 @@ export default function Dashboard() {
   return (
     <div className="space-y-6">
       <PageHeader icon={LayoutDashboard} kicker={hariStr} title={`Assalamu'alaikum, ${user.name.split(',')[0]}`}
-        desc={`Periode gaji ${d.periodeInfo?.label} — kehadiran dihitung ${d.periodeInfo?.labelCutoff}.`} />
+        desc={doaHariIni(d.tanggal)} />
 
       {d.saya ? <Pribadi d={d} reload={load} sarpras={sarpras} /> : (
         !can('hadir.view') && <Card className="p-5 text-sm text-slate-600">Akun Anda belum ditautkan ke data pegawai. Hubungi Admin SDM agar dapat absen dan melihat kinerja/slip gaji.</Card>
@@ -333,4 +333,19 @@ function ambilLokasi(): Promise<{ lat: number; lng: number; akurasi: number }> {
       { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
     );
   });
+}
+
+/** Doa penyemangat, berganti setiap hari. */
+const DOA = [
+  'Bismillah. Semoga Allah memudahkan setiap langkah kita hari ini dan menjadikannya amal jariyah.',
+  'Rabbisyrah lī shadrī wa yassir lī amrī. Ya Allah, lapangkanlah dadaku dan mudahkanlah urusanku.',
+  'Rabbi zidnī ‘ilmā. Ya Allah, tambahkanlah ilmu kepadaku, dan berkahilah ilmu yang kami ajarkan.',
+  'Allāhumma innī as’aluka ‘ilman nāfi‘ā, wa rizqan thayyibā, wa ‘amalan mutaqabbalā. Semoga hari ini penuh berkah.',
+  'Semoga lelah hari ini menjadi penggugur dosa dan pemberat timbangan kebaikan kita. Semangat!',
+  'Ya Allah, jadikanlah murid-murid kami generasi yang shalih, cerdas, dan bermanfaat bagi umat.',
+  'Hasbunallāh wa ni‘mal wakīl. Cukuplah Allah bagi kami; semoga setiap ikhtiar hari ini bernilai ibadah.',
+];
+function doaHariIni(tanggal: string) {
+  const hari = Math.floor(new Date(`${tanggal}T00:00:00Z`).getTime() / 86400000);
+  return DOA[((hari % DOA.length) + DOA.length) % DOA.length];
 }

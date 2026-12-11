@@ -129,13 +129,13 @@ export interface Settings {
     ketuaYayasan: string;
     linkSarpras: string;
   };
-  /** Jam kerja per hari (kunci 0 = Minggu … 6 = Sabtu); dipakai untuk hari yang ada di hariKerja */
+  /** Jam kerja per hari (kunci 0 = Ahad … 6 = Sabtu); dipakai untuk hari yang ada di hariKerja */
   jamKerja: Record<string, { masuk: string; pulang: string }>;
   /** Cadangan bila jam hari tertentu belum diatur */
   jamMasuk: string;
   toleransiMenit: number;
   jamPulang: string;
-  /** 0 = Minggu … 6 = Sabtu */
+  /** 0 = Ahad … 6 = Sabtu */
   hariKerja: number[];
   hariLibur: { tanggal: string; keterangan: string }[];
   /** Absen mandiri oleh guru melalui aplikasi */
@@ -228,7 +228,7 @@ export function mergeSettings(raw: unknown): Settings {
 /* ---------------------------------- Periode --------------------------------- */
 
 export const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-export const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+export const HARI = ['Ahad', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 
 /**
  * Periode gaji "YYYY-MM": kehadiran & JP dihitung 23 bulan sebelumnya s.d. 22 bulan berjalan,
