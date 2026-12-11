@@ -102,6 +102,7 @@ const hadirOut = (r: any): Kehadiran => ({
   id: r.id, pegawaiId: r.pegawai_id, tanggal: r.tanggal, status: r.status, jamMasuk: r.jam_masuk, jamPulang: r.jam_pulang,
   menitTerlambat: r.menit_terlambat, jpMengajar: r.jp_mengajar, jamLembur: r.jam_lembur, metode: r.metode,
   keterangan: r.keterangan, dicatatOleh: r.dicatat_oleh, udzur: r.udzur || '', alasanUdzur: r.alasan_udzur || '', udzurOleh: r.udzur_oleh || '',
+  pakaianRapi: r.pakaian_rapi || '', alasanPakaian: r.alasan_pakaian || '',
 });
 
 const izinOut = (r: any) => ({
@@ -540,17 +541,22 @@ export function createApp(db: Db) {
       return res.json({ ok: true, jam });
     }
     if (cur?.jam_masuk) fail(400, `Anda sudah absen masuk pukul ${cur.jam_masuk}.`);
+    const rapi = req.body?.pakaianRapi === 'YA' ? 'YA' : req.body?.pakaianRapi === 'TIDAK' ? 'TIDAK' : '';
+    if (!rapi) fail(400, 'Jawab dulu: apakah hari ini Anda menggunakan seragam rapi dan sepatu sesuai aturan?');
+    const alasanPakaian = rapi === 'TIDAK' ? str(req.body?.alasanPakaian, 300) : '';
+    if (rapi === 'TIDAK' && !alasanPakaian) fail(400, 'Tuliskan alasan belum menggunakan seragam rapi/sepatu sesuai aturan.');
     if (cur && !STATUS_HADIR[cur.status as StatusHadir]?.hadir) fail(400, `Hari ini tercatat ${STATUS_HADIR[cur.status as StatusHadir]?.label}. Hubungi Kepala Sekolah bila keliru.`);
     const jk = jamKerjaHari(s, tanggal);
     if (jam >= jk.pulang) fail(400, `Absen masuk ditutup setelah pukul ${jk.pulang}. Hubungi Kepala Sekolah.`);
     const menit = hitungTerlambat(jam, jk.masuk, s.toleransiMenit);
     await db.query(
-      `insert into sdm_kehadiran (id, pegawai_id, tanggal, status, jam_masuk, menit_terlambat, metode, keterangan, dicatat_oleh)
-       values ($1,$2,$3,$4,$5,$6,'mandiri',$7,$8)
-       on conflict (pegawai_id, tanggal) do update set status=$4, jam_masuk=$5, menit_terlambat=$6, metode='mandiri', keterangan=$7, updated_at=now()`,
-      [uid(), me.pegawaiId, tanggal, menit > 0 ? 'T' : 'H', jam, menit, str(req.body?.keterangan, 200), me.name],
+      `insert into sdm_kehadiran (id, pegawai_id, tanggal, status, jam_masuk, menit_terlambat, metode, keterangan, dicatat_oleh, pakaian_rapi, alasan_pakaian)
+       values ($1,$2,$3,$4,$5,$6,'mandiri',$7,$8,$9,$10)
+       on conflict (pegawai_id, tanggal) do update set status=$4, jam_masuk=$5, menit_terlambat=$6, metode='mandiri', keterangan=$7,
+         pakaian_rapi=$9, alasan_pakaian=$10, updated_at=now()`,
+      [uid(), me.pegawaiId, tanggal, menit > 0 ? 'T' : 'H', jam, menit, str(req.body?.keterangan, 200), me.name, rapi, alasanPakaian],
     );
-    await log(me, 'Absen Mandiri', 'Masuk', me.name, `${tanggal} ${jam}${menit ? `, terlambat ${menit} menit` : ''}${lokasi}`);
+    await log(me, 'Absen Mandiri', 'Masuk', me.name, `${tanggal} ${jam}${menit ? `, terlambat ${menit} menit` : ''}${lokasi}${rapi === 'TIDAK' ? `, seragam/sepatu tidak sesuai: ${alasanPakaian}` : ''}`);
     res.json({ ok: true, jam, menitTerlambat: menit });
   }));
 

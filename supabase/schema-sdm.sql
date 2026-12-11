@@ -93,6 +93,9 @@ create index if not exists sdm_kehadiran_tanggal_idx on sdm_kehadiran (tanggal);
 alter table sdm_kehadiran add column if not exists udzur text not null default '';
 alter table sdm_kehadiran add column if not exists alasan_udzur text not null default '';
 alter table sdm_kehadiran add column if not exists udzur_oleh text not null default '';
+-- Pernyataan kerapian saat absen masuk mandiri: '' (tidak diisi) | YA | TIDAK
+alter table sdm_kehadiran add column if not exists pakaian_rapi text not null default '';
+alter table sdm_kehadiran add column if not exists alasan_pakaian text not null default '';
 
 create table if not exists sdm_izin (
   id text primary key,
