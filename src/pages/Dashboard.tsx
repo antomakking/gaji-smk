@@ -115,8 +115,8 @@ function Pribadi({ d, reload, sarpras }: { d: any; reload: () => void; sarpras: 
                   <p className="text-xs text-slate-500">Dipotong {formatRp(h.menitTerlambat * settings.tarif.potonganTerlambatPerMenit)} kecuali ada udzur syar'i. <button className="text-brand-600 underline" onClick={() => setUdzur(true)}>Ajukan udzur</button></p>
                 )
               )}
-              {h.pakaianRapi === 'YA' && <p className="text-xs text-emerald-700">Berpakaian rapi & bersepatu sesuai aturan</p>}
-              {h.pakaianRapi === 'TIDAK' && <p className="text-xs text-rose-700">Belum rapi/bersepatu sesuai aturan: <span className="text-slate-600">{h.alasanPakaian}</span></p>}
+              {h.pakaianRapi === 'YA' && <p className="text-xs text-emerald-700">Seragam rapi & sepatu sesuai aturan</p>}
+              {h.pakaianRapi === 'TIDAK' && <p className="text-xs text-rose-700">Seragam/sepatu belum sesuai aturan: <span className="text-slate-600">{h.alasanPakaian}</span></p>}
               {h.jamPulang && <p className="text-sm text-slate-600">Pulang <b className="num">{h.jamPulang}</b> · {h.jpMengajar} JP mengajar</p>}
               {h.keterangan && <p className="text-xs text-slate-500">{h.keterangan}</p>}
             </div>
@@ -252,7 +252,7 @@ function Pribadi({ d, reload, sarpras }: { d: any; reload: () => void; sarpras: 
       </Modal>
       <Modal open={masuk} onClose={() => setMasuk(false)} title="Absen masuk"
         footer={<><Button variant="secondary" onClick={() => setMasuk(false)}>Batal</Button><Button onClick={() => absen('masuk')} loading={busy} disabled={!rapi || (rapi === 'TIDAK' && alasanPakaian.trim().length < 3)}>Simpan absen masuk</Button></>}>
-        <p className="text-sm font-medium text-slate-800">Saya hari ini berpakaian rapi dan menggunakan sepatu sesuai aturan?</p>
+        <p className="text-sm font-medium text-slate-800">Saya hari ini menggunakan seragam rapi dan menggunakan sepatu sesuai aturan?</p>
         <div className="mt-3 grid grid-cols-2 gap-2">
           {(['YA', 'TIDAK'] as const).map((v) => (
             <button key={v} type="button" onClick={() => setRapi(v)}

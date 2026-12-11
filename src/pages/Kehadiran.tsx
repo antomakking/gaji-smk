@@ -157,7 +157,7 @@ function LembarHarian() {
                     <td className="px-2 py-1.5"><Input disabled={!editable || !hadir} type="number" min={0} max={12} step={0.5} value={r?.jamLembur || ''} onChange={(e) => set(p.id, { jamLembur: e.target.value })} className="w-20 h-8" /></td>
                     <td className="px-2 py-1.5">
                       <Input disabled={!editable} value={r?.keterangan || ''} onChange={(e) => set(p.id, { keterangan: e.target.value })} className="h-8" />
-                      {r?.pakaianRapi === 'TIDAK' && <div className="mt-1 text-[11px] text-rose-700 truncate max-w-64" title={r.alasanPakaian}>Tidak rapi/bersepatu: {r.alasanPakaian}</div>}
+                      {r?.pakaianRapi === 'TIDAK' && <div className="mt-1 text-[11px] text-rose-700 truncate max-w-64" title={r.alasanPakaian}>Seragam/sepatu tidak sesuai: {r.alasanPakaian}</div>}
                       {telat > 0 && (
                         <div className="mt-1 flex items-center gap-1">
                           <Select disabled={!editable} value={r?.udzur || ''} onChange={(e) => set(p.id, { udzur: e.target.value as UdzurStatus })} className={cn('h-7 text-[11px] w-44 shrink-0', r?.udzur === 'DITERIMA' ? 'border-emerald-400' : r?.udzur === 'DIAJUKAN' ? 'border-amber-400' : '')}>
@@ -290,7 +290,7 @@ function Saya() {
                 : <button className="text-xs text-brand-600 underline" onClick={() => setAju(k)}>Ajukan udzur</button>)}
               {k.jpMengajar > 0 && <span className="text-xs text-slate-500">{k.jpMengajar} JP</span>}
               {k.keterangan && <span className="text-xs text-slate-500">{k.keterangan}</span>}
-              {k.pakaianRapi === 'TIDAK' && <span className="text-xs text-rose-700">Tidak rapi/bersepatu: {k.alasanPakaian}</span>}
+              {k.pakaianRapi === 'TIDAK' && <span className="text-xs text-rose-700">Seragam/sepatu tidak sesuai: {k.alasanPakaian}</span>}
               {k.status === 'T' && k.udzur && (
                 <div className="basis-full pl-0 sm:pl-[9.75rem]">
                   <Progres status={k.udzur === 'DIAJUKAN' ? 'MENUNGGU' : k.udzur === 'DITERIMA' ? 'SETUJU' : 'TOLAK'} diajukan={k.alasanUdzur}
