@@ -12,7 +12,7 @@ import {
   jamKerjaHari, mergeSettings, nilaiAkhir, nowWita, periodeDariTanggal, periodeInfo, predikat, rekapKehadiran, skorKehadiran,
   type Kehadiran, type Penyesuaian, type Predikat, type Settings, type StatusHadir, type StatusSlip,
 } from '../src/shared/model';
-import { dayOfWeek, jarakMeter } from '../src/shared/model';
+import { dayOfWeek, jarakMeter, tambahHari } from '../src/shared/model';
 import { jpHari, sesiHari, sibukPada, type SlotJadwal } from '../src/shared/jadwal';
 
 const SESSION_DAYS = 7;
@@ -295,6 +295,7 @@ export function createApp(db: Db) {
       if (!Number.isFinite(radius) || radius < 5 || radius > 5000) fail(400, 'Radius absen harus antara 5 dan 5000 meter.');
       s.lokasiAbsen = { aktif: !!l.aktif, lat, lng, radiusMeter: radius };
     }
+    s.batasCutiHari = Math.min(60, Math.max(0, Math.round(Number(s.batasCutiHari) || 0)));
     s.hariLibur = (Array.isArray(s.hariLibur) ? s.hariLibur : []).filter((x) => isDate(x?.tanggal)).map((x) => ({ tanggal: x.tanggal, keterangan: str(x.keterangan, 120) }));
     await db.query(
       `insert into sdm_settings (key, value, updated_by) values ('app', $1, $2)
@@ -640,6 +641,13 @@ export function createApp(db: Db) {
     if (!['S', 'I', 'C', 'DL'].includes(b.jenis)) fail(400, 'Jenis izin tidak valid.');
     if (!isDate(b.tanggalMulai) || !isDate(b.tanggalSelesai) || b.tanggalSelesai < b.tanggalMulai) fail(400, 'Tanggal tidak valid.');
     if (!str(b.alasan)) fail(400, 'Alasan wajib diisi.');
+    if (b.jenis === 'C' && !can(me.role, 'izin.approve')) {
+      const batas = (await getSettings()).batasCutiHari;
+      const paling = tambahHari(nowWita().tanggal, batas);
+      if (batas > 0 && b.tanggalMulai < paling) {
+        fail(400, `Cuti diajukan paling lambat ${batas} hari sebelumnya (H-${batas}). Tanggal mulai paling cepat ${paling.split('-').reverse().join('-')}.`);
+      }
+    }
     const id = uid();
     await db.query(
       'insert into sdm_izin (id, pegawai_id, jenis, tanggal_mulai, tanggal_selesai, alasan) values ($1,$2,$3,$4,$5,$6)',

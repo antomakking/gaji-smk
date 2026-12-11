@@ -115,6 +115,13 @@ export function jarakMeter(lat1: number, lng1: number, lat2: number, lng2: numbe
   return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
 }
 
+/** Tambah n hari ke tanggal "YYYY-MM-DD". */
+export function tambahHari(tanggal: string, n: number) {
+  const d = new Date(`${tanggal}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
 /* --------------------------------- Pengaturan ------------------------------- */
 
 export interface Settings {
@@ -140,6 +147,8 @@ export interface Settings {
   hariLibur: { tanggal: string; keterangan: string }[];
   /** Absen mandiri oleh guru melalui aplikasi */
   absenMandiri: boolean;
+  /** Cuti diajukan paling lambat H-n sebelum tanggal mulai (0 = tanpa batas) */
+  batasCutiHari: number;
   /** Absen mandiri hanya dari sekitar sekolah (lokasi HP diperiksa di server) */
   lokasiAbsen: { aktif: boolean; lat: number; lng: number; radiusMeter: number };
   tarif: {
@@ -185,6 +194,7 @@ export const DEFAULT_SETTINGS: Settings = {
   hariKerja: [1, 2, 3, 4, 5, 6],
   hariLibur: [],
   absenMandiri: true,
+  batasCutiHari: 5,
   // SMK IT Ibnul Qayyim Makassar, Jl. Goa Ria Taman Bunga 2 (Google Maps)
   lokasiAbsen: { aktif: true, lat: -5.0933955, lng: 119.5287268, radiusMeter: 15 },
   tarif: {
