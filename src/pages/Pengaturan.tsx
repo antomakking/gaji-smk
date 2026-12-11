@@ -28,6 +28,7 @@ export default function PengaturanPage() {
           <div className="px-4 grid sm:grid-cols-2 gap-3">
             <Field label="Nama sekolah" className="sm:col-span-2"><Input value={s.sekolah.nama} onChange={(e) => sek('nama', e.target.value)} /></Field>
             <Field label="Alamat" className="sm:col-span-2"><Input value={s.sekolah.alamat} onChange={(e) => sek('alamat', e.target.value)} /></Field>
+            <Field label="Kontak di kop surat" className="sm:col-span-2" hint="Tampil di bawah alamat pada kop slip gaji."><Input value={s.sekolah.kontak} onChange={(e) => sek('kontak', e.target.value)} /></Field>
             <Field label="Kota (tempat tanda tangan)"><Input value={s.sekolah.kota} onChange={(e) => sek('kota', e.target.value)} /></Field>
             <Field label="Ketua Yayasan"><Input value={s.sekolah.ketuaYayasan} onChange={(e) => sek('ketuaYayasan', e.target.value)} /></Field>
             <Field label="Kepala Sekolah"><Input value={s.sekolah.kepsek} onChange={(e) => sek('kepsek', e.target.value)} /></Field>
@@ -99,7 +100,7 @@ export default function PengaturanPage() {
         <Card title="Tarif & potongan" className="pb-4">
           <div className="px-4 grid sm:grid-cols-2 gap-3">
             <Field label="Potongan terlambat tanpa udzur syar'i (per menit)"><Input type="number" value={s.tarif.potonganTerlambatPerMenit} onChange={(e) => tarif('potonganTerlambatPerMenit', e.target.value)} /></Field>
-            <Field label="Potongan alpa per hari"><Input type="number" value={s.tarif.potonganAlpaPerHari} onChange={(e) => tarif('potonganAlpaPerHari', e.target.value)} /></Field>
+            <Field label="Potongan tambahan alpa per hari" hint="Di luar uang kehadiran yang sudah hilang. 0 = seperti sheet gaji."><Input type="number" value={s.tarif.potonganAlpaPerHari} onChange={(e) => tarif('potonganAlpaPerHari', e.target.value)} /></Field>
             <Field label="Honor/potongan infal per JP"><Input type="number" value={s.tarif.infalPerJp} onChange={(e) => tarif('infalPerJp', e.target.value)} /></Field>
             <Field label="Tunjangan kompetensi linier"><Input type="number" value={s.tarif.linier} onChange={(e) => tarif('linier', e.target.value)} /></Field>
             <Field label="Tunjangan per tahun pengalaman"><Input type="number" value={s.tarif.perTahunPengalaman} onChange={(e) => tarif('perTahunPengalaman', e.target.value)} /></Field>

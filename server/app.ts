@@ -985,7 +985,9 @@ export function createApp(db: Db) {
       diganti.set(r.guru_absen_id, (diganti.get(r.guru_absen_id) || 0) + Number(r.jumlah_jp));
     }
     const kinerja = await kinerjaTerbaru(s);
-    return { info, hadir, ganti, diganti, kinerja };
+    // Uang kehadiran memakai seluruh hari kerja periode (seperti sheet gaji), bukan hanya sejak aplikasi dipakai
+    const hariKerjaPeriode = hariKerjaDalam(info.mulai, info.selesai, s).length;
+    return { info, hadir, ganti, diganti, kinerja, hariKerjaPeriode };
   }
 
   function bangunSlip(p: any, s: Settings, d: Awaited<ReturnType<typeof dasarGaji>>, adj: Penyesuaian) {
@@ -995,7 +997,7 @@ export function createApp(db: Db) {
       { pendidikan: p.pendidikan, statusInduk: p.status_induk },
       p.komponen || {},
       {
-        hadir: rk.hadir, alpa: rk.alpa, menitTerlambat: rk.menitTerlambatDipotong, jpMengajar: rk.jpMengajar, jamLembur: rk.jamLembur,
+        hadir: rk.hadir, alpa: rk.alpa, hariKerja: d.hariKerjaPeriode, tidakMasuk: rk.sakit + rk.izin + rk.cuti + rk.alpa, menitTerlambat: rk.menitTerlambatDipotong, jpMengajar: rk.jpMengajar, jamLembur: rk.jamLembur,
         jpMenggantikan: d.ganti.get(p.id) || 0, jpDigantikan: d.diganti.get(p.id) || 0,
         predikatKinerja: kin?.predikat, nilaiKinerja: kin?.nilai,
       },
@@ -1068,7 +1070,12 @@ export function createApp(db: Db) {
     if (!cur) fail(404, 'Slip tidak ditemukan.');
     if (!['DRAF', 'DITOLAK'].includes(cur.status)) fail(400, 'Slip yang sudah diajukan tidak dapat diubah. Kembalikan ke draf terlebih dahulu.');
     const b = req.body || {};
+    const tambahan = (Array.isArray(b.tambahan) ? b.tambahan : [])
+      .map((x: any) => ({ label: str(x?.label, 80) || 'Tambahan lainnya', jumlah: num(x?.jumlah) }))
+      .filter((x: { jumlah: number }) => x.jumlah !== 0)
+      .slice(0, 20);
     const adj: Penyesuaian = {
+      tambahan,
       insentifLain: Math.max(0, num(b.insentifLain)), koreksiPenerimaan: num(b.koreksiPenerimaan), potPinjaman: Math.max(0, num(b.potPinjaman)),
       potKoperasi: Math.max(0, num(b.potKoperasi)), koreksiPotongan: num(b.koreksiPotongan), potLain: Math.max(0, num(b.potLain)),
       catatan: str(b.catatan, 300),
