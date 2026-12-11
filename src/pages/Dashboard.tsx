@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  LayoutDashboard, CalendarClock, Fingerprint, LogIn, LogOut, Clock, CalendarCheck, Award, Wallet, AlertTriangle, Users, Boxes, Wrench, BookOpen, Target, TrendingUp,
+  LayoutDashboard, CalendarClock, Fingerprint, LogIn, LogOut, Clock, CalendarCheck, Award, Wallet, AlertTriangle, Users, Boxes, Wrench, BookOpen, Target, TrendingUp, MapPin,
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useApp } from '../lib/app';
@@ -79,7 +79,10 @@ function Pribadi({ d, reload, sarpras }: { d: any; reload: () => void; sarpras: 
   };
   const absen = async (aksi: 'masuk' | 'pulang') => {
     setBusy(true);
-    const r = await run(() => api('/absen', { body: { aksi, jpMengajar: jp === '' ? undefined : Number(jp) } }));
+    const r = await run(async () => {
+      const pos = settings.lokasiAbsen?.aktif ? await ambilLokasi() : null;
+      return api('/absen', { body: { aksi, jpMengajar: jp === '' ? undefined : Number(jp), ...(pos || {}) } });
+    });
     setBusy(false);
     if (r) {
       setPulang(false);
@@ -119,6 +122,9 @@ function Pribadi({ d, reload, sarpras }: { d: any; reload: () => void; sarpras: 
           </div>
         ) : <p className="mt-4 text-xs text-slate-500">Absen dicatat oleh Kepala Sekolah.</p>}
         <p className="mt-3 text-[11px] text-slate-400 flex items-center gap-1"><Clock className="w-3 h-3" /> Waktu dicatat dari jam server (WITA), bukan jam HP.</p>
+        {settings.absenMandiri && settings.lokasiAbsen?.aktif && (
+          <p className="mt-1 text-[11px] text-slate-400 flex items-center gap-1"><MapPin className="w-3 h-3" /> Absen hanya dalam radius {settings.lokasiAbsen.radiusMeter} m dari sekolah. Izinkan akses lokasi (GPS) saat diminta.</p>
+        )}
       </Card>
 
       <Card className="p-5 lg:col-span-2">
@@ -313,4 +319,18 @@ function Tim({ d }: { d: any }) {
       )}
     </div>
   );
+}
+
+/** Ambil lokasi HP lewat GPS browser. */
+function ambilLokasi(): Promise<{ lat: number; lng: number; akurasi: number }> {
+  return new Promise((resolve, reject) => {
+    if (!('geolocation' in navigator)) return reject(new Error('Browser ini tidak mendukung lokasi. Gunakan Chrome/Safari di HP.'));
+    navigator.geolocation.getCurrentPosition(
+      (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, akurasi: p.coords.accuracy }),
+      (e) => reject(new Error(e.code === e.PERMISSION_DENIED
+        ? 'Akses lokasi ditolak. Izinkan lokasi untuk situs ini di pengaturan browser, lalu coba lagi.'
+        : 'Lokasi belum terbaca. Pastikan GPS HP aktif, lalu coba lagi.')),
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
+    );
+  });
 }

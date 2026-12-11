@@ -12,7 +12,7 @@ import {
   jamKerjaHari, mergeSettings, nilaiAkhir, nowWita, periodeDariTanggal, periodeInfo, predikat, rekapKehadiran, skorKehadiran,
   type Kehadiran, type Penyesuaian, type Predikat, type Settings, type StatusHadir, type StatusSlip,
 } from '../src/shared/model';
-import { dayOfWeek } from '../src/shared/model';
+import { dayOfWeek, jarakMeter } from '../src/shared/model';
 import { jpHari, sesiHari, sibukPada, type SlotJadwal } from '../src/shared/jadwal';
 
 const SESSION_DAYS = 7;
@@ -288,6 +288,13 @@ export function createApp(db: Db) {
     s.jamKerja = Object.fromEntries(Object.entries(s.jamKerja || {}).filter(([k]) => /^[0-6]$/.test(k))
       .map(([k, v]: [string, any]) => [k, { masuk: jam(v?.masuk, s.jamMasuk), pulang: jam(v?.pulang, s.jamPulang) }]));
     for (const [k, v] of Object.entries(s.jamKerja)) if (v.pulang <= v.masuk) fail(400, `Jam pulang hari ke-${k} harus setelah jam masuk.`);
+    {
+      const l = s.lokasiAbsen;
+      const lat = Number(l.lat), lng = Number(l.lng), radius = Math.round(Number(l.radiusMeter));
+      if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180) fail(400, 'Koordinat lokasi absen tidak valid.');
+      if (!Number.isFinite(radius) || radius < 5 || radius > 5000) fail(400, 'Radius absen harus antara 5 dan 5000 meter.');
+      s.lokasiAbsen = { aktif: !!l.aktif, lat, lng, radiusMeter: radius };
+    }
     s.hariLibur = (Array.isArray(s.hariLibur) ? s.hariLibur : []).filter((x) => isDate(x?.tanggal)).map((x) => ({ tanggal: x.tanggal, keterangan: str(x.keterangan, 120) }));
     await db.query(
       `insert into sdm_settings (key, value, updated_by) values ('app', $1, $2)
@@ -507,13 +514,28 @@ export function createApp(db: Db) {
     const s = await getSettings();
     if (!s.absenMandiri) fail(403, 'Absen mandiri sedang dinonaktifkan. Hubungi Kepala Sekolah.');
     if (!me.pegawaiId) fail(400, 'Akun Anda belum ditautkan ke data pegawai. Hubungi Kepala Sekolah.');
+    // Lokasi HP harus berada dalam radius sekolah.
+    let lokasi = '';
+    if (s.lokasiAbsen.aktif) {
+      const lat = Number(req.body?.lat), lng = Number(req.body?.lng), akurasi = Math.max(0, Number(req.body?.akurasi) || 0);
+      if (req.body?.lat == null || req.body?.lng == null || !Number.isFinite(lat) || !Number.isFinite(lng)) {
+        fail(400, 'Lokasi HP tidak terbaca. Izinkan akses lokasi (GPS) di browser lalu coba lagi.');
+      }
+      const r = s.lokasiAbsen.radiusMeter;
+      const jarak = jarakMeter(lat, lng, s.lokasiAbsen.lat, s.lokasiAbsen.lng);
+      // Ketidakpastian GPS diberi kelonggaran paling banyak sebesar radius itu sendiri.
+      if (jarak - Math.min(akurasi, r) > r) {
+        fail(400, `Anda berada sekitar ${Math.round(jarak)} m dari sekolah. Absen hanya bisa dalam radius ${r} m dari sekolah.`);
+      }
+      lokasi = `, ${Math.round(jarak)} m dari sekolah`;
+    }
     const { tanggal, jam } = nowWita();
     const cur = (await db.query('select * from sdm_kehadiran where pegawai_id = $1 and tanggal = $2', [me.pegawaiId, tanggal])).rows[0];
     if (req.body?.aksi === 'pulang') {
       if (!cur || !cur.jam_masuk) fail(400, 'Anda belum absen masuk hari ini.');
       const jp = Math.min(16, Math.max(0, num(req.body?.jpMengajar, cur.jp_mengajar)));
       await db.query('update sdm_kehadiran set jam_pulang = $1, jp_mengajar = $2, updated_at = now() where id = $3', [jam, jp, cur.id]);
-      await log(me, 'Absen Mandiri', 'Pulang', me.name, `${tanggal} ${jam}, ${jp} JP`);
+      await log(me, 'Absen Mandiri', 'Pulang', me.name, `${tanggal} ${jam}, ${jp} JP${lokasi}`);
       return res.json({ ok: true, jam });
     }
     if (cur?.jam_masuk) fail(400, `Anda sudah absen masuk pukul ${cur.jam_masuk}.`);
@@ -527,7 +549,7 @@ export function createApp(db: Db) {
        on conflict (pegawai_id, tanggal) do update set status=$4, jam_masuk=$5, menit_terlambat=$6, metode='mandiri', keterangan=$7, updated_at=now()`,
       [uid(), me.pegawaiId, tanggal, menit > 0 ? 'T' : 'H', jam, menit, str(req.body?.keterangan, 200), me.name],
     );
-    await log(me, 'Absen Mandiri', 'Masuk', me.name, `${tanggal} ${jam}${menit ? `, terlambat ${menit} menit` : ''}`);
+    await log(me, 'Absen Mandiri', 'Masuk', me.name, `${tanggal} ${jam}${menit ? `, terlambat ${menit} menit` : ''}${lokasi}`);
     res.json({ ok: true, jam, menitTerlambat: menit });
   }));
 
