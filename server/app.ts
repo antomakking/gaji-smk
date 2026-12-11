@@ -537,7 +537,9 @@ export function createApp(db: Db) {
     const cur = (await db.query('select * from sdm_kehadiran where pegawai_id = $1 and tanggal = $2', [me.pegawaiId, tanggal])).rows[0];
     if (req.body?.aksi === 'pulang') {
       if (!cur || !cur.jam_masuk) fail(400, 'Anda belum absen masuk hari ini.');
-      const jp = Math.min(16, Math.max(0, num(req.body?.jpMengajar, cur.jp_mengajar)));
+      // JP mengajar mengikuti jadwal pelajaran hari itu (bukan isian pegawai); jam infal dihitung terpisah.
+      const slot = (await db.query(`select distinct jam_mulai from sdm_jadwal where pegawai_id = $1 and hari = $2 and jam_ke <> ''`, [me.pegawaiId, dayOfWeek(tanggal)])).rows;
+      const jp = Math.min(16, slot.length);
       const yt = (v: any) => (v === 'YA' ? 'YA' : v === 'TIDAK' ? 'TIDAK' : '');
       const tadarus = yt(req.body?.tadarus);
       if (!tadarus) fail(400, 'Jawab dulu: apakah hari ini Anda sudah tadarus?');

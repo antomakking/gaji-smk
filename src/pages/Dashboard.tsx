@@ -70,7 +70,6 @@ function Pribadi({ d, reload, sarpras }: { d: any; reload: () => void; sarpras: 
   const [masuk, setMasuk] = useState(false);
   const [rapi, setRapi] = useState<'' | 'YA' | 'TIDAK'>('');
   const [alasanPakaian, setAlasanPakaian] = useState('');
-  const [jp, setJp] = useState('');
   const [tadarus, setTadarus] = useState<'' | 'YA' | 'TIDAK'>('');
   const [tJumlah, setTJumlah] = useState('');
   const [tSatuan, setTSatuan] = useState<'HALAMAN' | 'LEMBAR'>('HALAMAN');
@@ -97,8 +96,8 @@ function Pribadi({ d, reload, sarpras }: { d: any; reload: () => void; sarpras: 
         ? { pakaianRapi: rapi, alasanPakaian: rapi === 'TIDAK' ? alasanPakaian.trim() : '' }
         : { tadarus, tadarusJumlah: tadarus === 'YA' ? Number(tJumlah) : 0, tadarusSatuan: tSatuan, alasanTadarus: tadarus === 'TIDAK' ? alasanTadarus.trim() : '',
             areaRapi: area, alasanArea: area === 'TIDAK' ? alasanArea.trim() : '' };
-      return api('/absen', { body: { aksi, jpMengajar: jp === '' ? undefined : Number(jp), ...pakaian, ...(pos || {}) } });
-    });
+      return api('/absen', { body: { aksi, ...pakaian, ...(pos || {}) } });
+    }, aksi === 'pulang' ? 'Absen pulang tersimpan. Selamat beristirahat, semoga Allah mudahkan.' : undefined);
     setBusy(false);
     if (r) {
       setPulang(false);
@@ -141,7 +140,7 @@ function Pribadi({ d, reload, sarpras }: { d: any; reload: () => void; sarpras: 
         {settings.absenMandiri ? (
           <div className="mt-4 flex gap-2">
             <Button className="flex-1" onClick={() => { setRapi(''); setAlasanPakaian(''); setMasuk(true); }} loading={busy && !masuk && !pulang} disabled={!!h?.jamMasuk || (h && !st?.hadir)}><LogIn className="w-4 h-4" /> Masuk</Button>
-            <Button className="flex-1" variant="secondary" onClick={() => { setJp(String(h?.jpMengajar || s.jpJadwal || '')); setTadarus(''); setTJumlah(''); setAlasanTadarus(''); setArea(''); setAlasanArea(''); setPulang(true); }} disabled={!h?.jamMasuk || !!h?.jamPulang}><LogOut className="w-4 h-4" /> Pulang</Button>
+            <Button className="flex-1" variant="secondary" onClick={() => { setTadarus(''); setTJumlah(''); setAlasanTadarus(''); setArea(''); setAlasanArea(''); setPulang(true); }} disabled={!h?.jamMasuk || !!h?.jamPulang}><LogOut className="w-4 h-4" /> Pulang</Button>
           </div>
         ) : <p className="mt-4 text-xs text-slate-500">Absen dicatat oleh Kepala Sekolah.</p>}
         <p className="mt-3 text-[11px] text-slate-400 flex items-center gap-1"><Clock className="w-3 h-3" /> Waktu dicatat dari jam server (WITA), bukan jam HP.</p>
@@ -284,7 +283,7 @@ function Pribadi({ d, reload, sarpras }: { d: any; reload: () => void; sarpras: 
           <YaTidak value={tadarus} onChange={setTadarus} />
           {tadarus === 'YA' && (
             <div className="mt-3 flex items-end gap-2">
-              <Field label="Berapa?" className="flex-1"><Input type="number" min={1} max={604} value={tJumlah} onChange={(e) => setTJumlah(e.target.value)} placeholder="0" /></Field>
+              <Field label="Berapa?" className="flex-1"><Input type="text" inputMode="numeric" pattern="[0-9]*" maxLength={3} value={tJumlah} onChange={(e) => setTJumlah(e.target.value.replace(/\D/g, '').replace(/^0+/, ''))} placeholder="Angka saja, mis. 2" /></Field>
               <div className="flex rounded-lg border border-slate-200 overflow-hidden h-10">
                 {(['HALAMAN', 'LEMBAR'] as const).map((v) => (
                   <button key={v} type="button" onClick={() => setTSatuan(v)} className={cn('px-3 text-sm', tSatuan === v ? 'bg-brand-600 text-white' : 'text-slate-600 hover:bg-slate-50')}>{v === 'HALAMAN' ? 'Halaman' : 'Lembar'}</button>
@@ -299,9 +298,15 @@ function Pribadi({ d, reload, sarpras }: { d: any; reload: () => void; sarpras: 
           <YaTidak value={area} onChange={setArea} />
           {area === 'TIDAK' && <div className="mt-3"><Field label="Alasan (wajib)"><Textarea value={alasanArea} onChange={(e) => setAlasanArea(e.target.value)} maxLength={300} /></Field></div>}
         </div>
-        <Field label="Jumlah JP yang Anda ajar hari ini" hint={`Menurut jadwal: ${s.jpJadwal || 0} JP. Sesuaikan bila ada jam yang tidak terlaksana. Jam menggantikan (infal) dihitung terpisah.`}>
-          <Input type="number" min={0} max={16} value={jp} onChange={(e) => setJp(e.target.value)} placeholder="0" />
-        </Field>
+        <div className="rounded-lg bg-slate-50 px-3 py-2.5 text-sm text-slate-700">
+          JP mengajar hari ini sesuai jadwal: <b className="num">{s.jpJadwal || 0} JP</b>
+          <p className="text-[11px] text-slate-500 mt-0.5">Diambil otomatis dari jadwal pelajaran. Jam menggantikan (infal) dihitung terpisah.</p>
+        </div>
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 leading-relaxed">
+          <p className="font-semibold">Jazakumullahu khairan.</p>
+          <p className="mt-1">Terima kasih atas ikhtiar dan pengabdian Bapak/Ibu hari ini. Semoga Allah menerima setiap amal kebaikan, menjadikannya pemberat timbangan, dan mengampuni segala kekurangan kita.</p>
+          <p className="mt-1">Selamat beristirahat. Semoga Allah mudahkan segala urusan dan mempertemukan kita kembali esok dalam keadaan sehat dan penuh semangat. Aamiin.</p>
+        </div>
         </div>
       </Modal>
     </div>
