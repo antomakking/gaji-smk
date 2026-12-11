@@ -34,6 +34,8 @@ export interface Kehadiran {
   /** Udzur syar'i atas keterlambatan: '' (tidak ada) | DIAJUKAN | DITERIMA | DITOLAK */
   udzur: UdzurStatus;
   alasanUdzur: string;
+  /** Pengaju (saat DIAJUKAN) atau pemutus (saat DITERIMA/DITOLAK) */
+  udzurOleh?: string;
 }
 
 export type UdzurStatus = '' | 'DIAJUKAN' | 'DITERIMA' | 'DITOLAK';
@@ -614,7 +616,7 @@ export function hitungGaji(
 export const STATUS_SLIP = {
   DRAF: 'Draf',
   DIAJUKAN: 'Diajukan ke Kepala Sekolah',
-  DISETUJUI_KEPSEK: 'Disetujui Kepsek, menunggu Yayasan',
+  DISETUJUI_KEPSEK: 'Disetujui Kepala Sekolah',
   DISETUJUI: 'Disetujui, siap transfer',
   DITRANSFER: 'Sudah ditransfer',
   DITOLAK: 'Dikembalikan untuk revisi',

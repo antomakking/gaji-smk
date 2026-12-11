@@ -17,6 +17,8 @@ export default function InfalPage() {
   const [busy, setBusy] = useState(false);
   const [f, setF] = useState({ tanggal: now.tanggal, guruAbsenId: '', guruPenggantiId: '', kelas: '', mapel: '', jumlahJp: '2', alasan: '' });
   const guru = pegawai.filter((p) => p.aktif && p.jenis === 'guru');
+  // Tenaga kependidikan tidak punya jadwal mengajar, tetapi bisa diperbantukan sebagai guru pengganti
+  const calonPengganti = pegawai.filter((p) => p.aktif && (p.jenis === 'guru' || p.jenis === 'tendik'));
 
   const load = useCallback(() => {
     setList(null);
@@ -39,7 +41,7 @@ export default function InfalPage() {
 
   return (
     <div>
-      <PageHeader icon={Repeat} kicker="Guru & Staf" title="Guru Pengganti (Infal)"
+      <PageHeader icon={Repeat} kicker="Guru & Tendik" title="Guru Pengganti (Infal)"
         desc={`Guru yang menggantikan menerima ${formatRp(settings.tarif.infalPerJp)}/JP; guru yang digantikan dipotong dengan nilai yang sama pada gaji periode berjalan.`}
         actions={can('infal.manage') && <Button onClick={() => setOpen(true)}><Plus className="w-4 h-4" /> Catat infal</Button>} />
       {can('hadir.view') && <Kebutuhan onChange={load} />}
@@ -84,7 +86,7 @@ export default function InfalPage() {
           </Field>
           <Field label="Guru pengganti">
             <Select required value={f.guruPenggantiId} onChange={(e) => setF({ ...f, guruPenggantiId: e.target.value })}>
-              <option value="">— pilih —</option>{guru.filter((p) => p.id !== f.guruAbsenId).map((p) => <option key={p.id} value={p.id}>{p.nama}</option>)}
+              <option value="">— pilih —</option>{calonPengganti.filter((p) => p.id !== f.guruAbsenId).map((p) => <option key={p.id} value={p.id}>{p.nama}{p.jenis === 'tendik' ? ' (Tendik)' : ''}</option>)}
             </Select>
           </Field>
           <div className="grid grid-cols-3 gap-3">
@@ -105,7 +107,7 @@ export default function InfalPage() {
 
 /* ------------------------- Kebutuhan guru pengganti ------------------------- */
 
-interface Kandidat { pegawaiId: string; nama: string; jpHariIni: number; infalPeriode: number; samaMapel: boolean; samaKelas: boolean; status: string | null }
+interface Kandidat { pegawaiId: string; nama: string; jpHariIni: number; infalPeriode: number; samaMapel: boolean; samaKelas: boolean; status: string | null; tendik?: boolean }
 interface SlotKebutuhan { jam: string; jamKe: string; kelas: string; mapel: string; infal: Infal | null; kandidat: Kandidat[] }
 interface Kebutuhan { tanggal: string; hari: number; adaJadwal: boolean; absen: { pegawaiId: string; nama: string; alasan: string; slot: SlotKebutuhan[] }[] }
 
@@ -193,7 +195,8 @@ function Kebutuhan({ onChange }: { onChange: () => void }) {
                             <span className="font-medium">{k.nama.split(',')[0]}</span>
                             {k.samaMapel && <span className="ml-1 text-emerald-700">· mapel sama</span>}
                             {!k.samaMapel && k.samaKelas && <span className="ml-1 text-sky-700">· kenal kelas</span>}
-                            <span className="block text-slate-500">{k.jpHariIni} JP hari ini · infal {k.infalPeriode} JP</span>
+                            {k.tendik && <span className="ml-1 text-violet-700">· tendik</span>}
+                            <span className="block text-slate-500">{k.tendik ? 'tanpa jadwal mengajar' : `${k.jpHariIni} JP hari ini`} · infal {k.infalPeriode} JP</span>
                           </button>
                         ))}
                       </div>
@@ -205,7 +208,7 @@ function Kebutuhan({ onChange }: { onChange: () => void }) {
           ))}
         </div>
       )}
-      <p className="px-4 py-2 text-[11px] text-slate-500 border-t border-slate-100">Calon pengganti = guru yang hadir/belum tercatat tidak hadir dan sedang jam kosong, diurutkan: mapel sama → beban infal periode ini paling sedikit → mengajar kelas itu → JP hari ini paling sedikit. {bisa ? 'Klik nama untuk menetapkan (1 jam = 1 JP).' : ''}</p>
+      <p className="px-4 py-2 text-[11px] text-slate-500 border-t border-slate-100">Calon pengganti = guru yang hadir/belum tercatat tidak hadir dan sedang jam kosong, diurutkan: mapel sama → beban infal periode ini paling sedikit → mengajar kelas itu → JP hari ini paling sedikit. Tenaga kependidikan yang hadir ditampilkan sebagai cadangan setelah guru. {bisa ? 'Klik nama untuk menetapkan (1 jam = 1 JP).' : ''}</p>
     </Card>
   );
 }

@@ -46,14 +46,14 @@ export default function App() {
   );
 }
 
-type NavItem = { to: string; label: string; icon: React.ComponentType<{ className?: string }>; perm?: Permission; self?: boolean };
+type NavItem = { to: string; label: string; icon: React.ComponentType<{ className?: string }>; perm?: Permission; self?: boolean; mengajar?: boolean };
 const NAV: { label: string; items: NavItem[] }[] = [
   { label: 'Utama', items: [{ to: '/', label: 'Dasbor', icon: LayoutDashboard }] },
   {
-    label: 'Guru & Staf',
+    label: 'Guru & Tendik',
     items: [
       { to: '/kehadiran', label: 'Kehadiran', icon: CalendarCheck },
-      { to: '/jadwal', label: 'Jadwal Mengajar', icon: CalendarClock },
+      { to: '/jadwal', label: 'Jadwal Mengajar', icon: CalendarClock, mengajar: true },
       { to: '/izin', label: 'Izin & Cuti', icon: ClipboardList },
       { to: '/infal', label: 'Guru Pengganti', icon: Repeat },
       { to: '/kinerja', label: 'Kinerja', icon: Award },
@@ -90,7 +90,7 @@ function Shell() {
       </div>
       <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
         {NAV.map((g) => {
-          const items = g.items.filter((i) => !i.perm || can(i.perm));
+          const items = g.items.filter((i) => (!i.perm || can(i.perm)) && !(i.mengajar && user.role === 'Tenaga Kependidikan'));
           if (!items.length) return null;
           return (
             <div key={g.label}>

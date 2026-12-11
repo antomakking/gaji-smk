@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Wallet, Calculator, Send, Check, Ban, RotateCcw, CircleDollarSign, Download, FileText, Save } from 'lucide-react';
+import { Wallet, Calculator, Check, Ban, CircleDollarSign, Download, FileText, Save } from 'lucide-react';
 import { api } from '../lib/api';
 import { useApp } from '../lib/app';
 import { Badge, Button, Card, Empty, Field, Input, Modal, PageHeader, Spinner, Textarea, cn, fmtWaktu, run, toast } from '../components/ui';
@@ -22,7 +22,7 @@ function SlipSaya() {
   }, []);
   return (
     <div>
-      <PageHeader icon={Wallet} kicker="Guru & Staf" title="Slip gaji saya" desc="Slip muncul setelah penggajian disetujui Yayasan. Rincian menunjukkan dasar perhitungan dari kehadiran, JP mengajar, infal, dan kinerja." />
+      <PageHeader icon={Wallet} kicker="Guru & Tendik" title="Slip gaji saya" desc="Slip muncul setelah penggajian disetujui Kepala Sekolah. Rincian menunjukkan dasar perhitungan dari kehadiran, JP mengajar, infal, dan kinerja." />
       <Card>
         {!user.pegawaiId ? <Empty>Akun Anda belum ditautkan ke data pegawai.</Empty> : !list ? <Spinner /> : list.length === 0 ? <Empty>Belum ada slip gaji yang disetujui.</Empty> : (
           <ul className="divide-y divide-slate-100">
@@ -104,18 +104,15 @@ function Kelola() {
   };
 
   const tombol = [
-    can('gaji.manage') && { aksi: 'ajukan', label: 'Ajukan ke Kepsek', icon: Send },
-    can('gaji.manage') && { aksi: 'batal', label: 'Tarik ke draf', icon: RotateCcw, variant: 'secondary' },
-    can('gaji.approve1') && { aksi: 'setujui1', label: 'Setujui (Kepsek)', icon: Check, variant: 'success' },
-    can('gaji.approve2') && { aksi: 'setujui2', label: 'Setujui (Yayasan)', icon: Check, variant: 'success' },
-    (can('gaji.approve1') || can('gaji.approve2')) && { aksi: 'tolak', label: 'Kembalikan', icon: Ban, variant: 'secondary', perluCatatan: true },
+    can('gaji.approve1') && { aksi: 'setujui1', label: 'Setujui', icon: Check, variant: 'success' },
+    can('gaji.approve1') && { aksi: 'tolak', label: 'Kembalikan ke draf', icon: Ban, variant: 'secondary', perluCatatan: true },
     can('gaji.transfer') && { aksi: 'transfer', label: 'Tandai ditransfer', icon: CircleDollarSign, variant: 'secondary', perluRef: true },
   ].filter(Boolean) as { aksi: string; label: string; icon: any; variant?: any; perluCatatan?: boolean; perluRef?: boolean }[];
 
   return (
     <div>
       <PageHeader icon={Wallet} kicker="Penggajian" title={`Penggajian ${info.label}`}
-        desc={`Dihitung dari kehadiran ${info.labelCutoff}, infal, dan kinerja final terakhir. Dibayarkan mulai ${new Date(`${info.bayar}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}. Alur: Draf → Kepala Sekolah → Yayasan → Transfer.`}
+        desc={`Dihitung dari kehadiran ${info.labelCutoff}, infal, dan kinerja final terakhir. Dibayarkan mulai ${new Date(`${info.bayar}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}. Alur: Hitung (draf) → Disetujui Kepala Sekolah → Ditransfer.`}
         actions={<>
           <Input type="month" value={periode} onChange={(e) => e.target.value && setPeriode(e.target.value)} className="w-44" />
           {can('gaji.manage') && <Button onClick={hitung} loading={busy}><Calculator className="w-4 h-4" /> {list?.length ? 'Hitung ulang' : 'Hitung gaji'}</Button>}

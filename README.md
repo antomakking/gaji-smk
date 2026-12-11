@@ -12,7 +12,7 @@ Berjalan di **database Supabase yang sama dengan SIM Sarpras** — satu akun log
 | **Izin & Cuti** | Guru mengajukan → Kepala Sekolah memutuskan → kehadiran terisi otomatis. |
 | **Guru Pengganti** | Catatan infal: honor untuk pengganti, potongan untuk yang digantikan. |
 | **Kinerja** | Penilaian diri + penilaian atasan per semester (instrumen guru & tendik, skor 1–4, kedisiplinan otomatis dari kehadiran), nilai akhir & predikat, rencana tindak lanjut (coaching). |
-| **Penggajian** | Hitung otomatis dari kehadiran (23 s.d. 22), JP, infal, dan kinerja; penyesuaian per slip; alur Draf → Kepala Sekolah → Yayasan → Transfer; slip PDF & rekap transfer. |
+| **Penggajian** | Hitung otomatis dari kehadiran (23 s.d. 22), JP, infal, dan kinerja; penyesuaian per slip; alur Hitung (draf) → Disetujui Kepala Sekolah → Ditransfer; slip PDF & rekap transfer. |
 | **Administrasi** | Data pegawai & komponen gaji, akun & peran (buat akun massal dengan kata sandi sementara), pengaturan tarif/jam kerja/kebijakan kinerja, log aktivitas. |
 
 ## Berbagi database dengan SIM Sarpras
@@ -29,7 +29,7 @@ Berjalan di **database Supabase yang sama dengan SIM Sarpras** — satu akun log
 
 - **Satu akun**: login & ganti kata sandi berlaku di kedua aplikasi. Peran SIM Pegawai disimpan terpisah (`data.sdmRole`) sehingga peran di SIM Sarpras tidak berubah.
 - **Aman berjalan paralel**: tabel SIM Pegawai berawalan `sdm_`; sesi login terpisah (`sdm_sessions`); setiap perubahan akun menaikkan versi `iq-users` sehingga SIM Sarpras memuat ulang daftar pengguna dan tidak menimpa perubahan.
-- **Keamanan**: semua tabel memakai Row Level Security tanpa policy — kunci publik Supabase tidak bisa membaca data; hanya server aplikasi (koneksi `DATABASE_URL`) yang mengakses. Data gaji hanya terlihat oleh Admin SDM, Bendahara, Kepala Sekolah, dan Ketua Yayasan; guru hanya melihat slip miliknya setelah disetujui.
+- **Keamanan**: semua tabel memakai Row Level Security tanpa policy — kunci publik Supabase tidak bisa membaca data; hanya server aplikasi (koneksi `DATABASE_URL`) yang mengakses. Ada tiga peran: **Kepala Sekolah** (seluruh fitur, menyetujui izin, cuti, dan udzur terlambat), **Guru**, dan **Tenaga Kependidikan** (termasuk Bendahara). Guru dan Tenaga Kependidikan hanya melihat data dirinya, termasuk progres persetujuan pengajuannya. Guru hanya melihat slip miliknya setelah disetujui.
 
 ## Hosting di Vercel
 
@@ -43,7 +43,7 @@ Berjalan di **database Supabase yang sama dengan SIM Sarpras** — satu akun log
 1. Login dengan akun Admin Utama SIM Sarpras (otomatis menjadi **Admin SDM**).
 2. **Pengaturan**: periksa jam masuk, hari kerja, tarif, penandatangan, periode kinerja aktif.
 3. **Data Pegawai**: lengkapi email & komponen gaji.
-4. **Akun & Peran**: pilih pegawai → **Buat akun** → cetak kata sandi sementara; atur peran (Bendahara, Tim Penilai, Petugas Kehadiran, Ketua Yayasan).
+4. **Akun & Peran**: pilih pegawai → **Buat akun** → cetak kata sandi sementara; atur peran (Kepala Sekolah, Guru, atau Tenaga Kependidikan).
 
 ## Pengembangan
 

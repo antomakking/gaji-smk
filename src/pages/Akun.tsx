@@ -3,7 +3,7 @@ import { UserCog, UserPlus, KeyRound, Printer, Link2 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useApp } from '../lib/app';
 import { Badge, Button, Card, Empty, Modal, PageHeader, Select, Spinner, run, toast } from '../components/ui';
-import { ALL_SDM_ROLES, SDM_ROLE_DESCRIPTION } from '../shared/roles';
+import { PILIHAN_PERAN, SDM_ROLE_DESCRIPTION } from '../shared/roles';
 
 interface U { id: string; email: string; name: string; sarprasRole: string; status: string; defaultPassword: boolean; sdmRole: string; sdmRoleSet: boolean; pegawaiId: string | null }
 
@@ -46,14 +46,14 @@ export default function AkunPage() {
         desc="Akun login dipakai bersama dengan SIM Sarpras (email & kata sandi sama). Peran di bawah ini hanya berlaku di SIM Pegawai — peran SIM Sarpras tidak berubah." />
 
       <div className="grid lg:grid-cols-2 gap-3 mb-5">
-        {ALL_SDM_ROLES.map((r) => <div key={r} className="text-xs bg-white border border-slate-200 rounded-lg p-2.5"><b>{r}</b> — {SDM_ROLE_DESCRIPTION[r]}</div>)}
+        {PILIHAN_PERAN.map((r) => <div key={r} className="text-xs bg-white border border-slate-200 rounded-lg p-2.5"><b>{r}</b> — {SDM_ROLE_DESCRIPTION[r]}</div>)}
       </div>
 
       {tanpaAkun.length > 0 && (
         <Card className="mb-5" title={`Pegawai belum punya akun (${tanpaAkun.length})`}
           action={<Button size="sm" onClick={buat} loading={busy} disabled={!sel.size}><UserPlus className="w-4 h-4" /> Buat akun ({sel.size})</Button>}>
           <div className="px-4 pb-4">
-            <p className="text-xs text-slate-500 mb-2">Akun dibuat dengan email pegawai dan kata sandi sementara acak yang wajib diganti saat login pertama. Akun langsung bisa dipakai juga di SIM Sarpras sebagai "Guru & Staf". Bila email sudah terdaftar di SIM Sarpras, akun tersebut langsung ditautkan.</p>
+            <p className="text-xs text-slate-500 mb-2">Akun dibuat dengan email pegawai dan kata sandi sementara acak yang wajib diganti saat login pertama. Akun langsung bisa dipakai juga di SIM Sarpras sebagai "Guru & Staf" (peran SIM Sarpras); peran SIM Pegawai mengikuti jenis pegawai: Guru atau Tenaga Kependidikan. Bila email sudah terdaftar di SIM Sarpras, akun tersebut langsung ditautkan.</p>
             <label className="flex items-center gap-2 text-sm py-1 font-medium"><input type="checkbox" checked={sel.size === tanpaAkun.length} onChange={(e) => setSel(e.target.checked ? new Set(tanpaAkun.map((p) => p.id)) : new Set())} /> Pilih semua</label>
             <div className="grid md:grid-cols-2 gap-x-6">
               {tanpaAkun.map((p) => (
@@ -85,7 +85,8 @@ export default function AkunPage() {
                     <td className="px-4 py-2 text-xs text-slate-600">{u.sarprasRole}</td>
                     <td className="px-4 py-2">
                       <Select className="w-48 h-8 text-xs" value={u.sdmRole} onChange={(e) => ubahPeran(u, e.target.value)} disabled={u.id === user.id}>
-                        {ALL_SDM_ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+                        {!(PILIHAN_PERAN as string[]).includes(u.sdmRole) && <option value={u.sdmRole}>{u.sdmRole}</option>}
+                        {PILIHAN_PERAN.map((r) => <option key={r} value={r}>{r}</option>)}
                       </Select>
                       {!u.sdmRoleSet && <div className="text-[10px] text-slate-400 mt-0.5">otomatis dari peran Sarpras</div>}
                     </td>

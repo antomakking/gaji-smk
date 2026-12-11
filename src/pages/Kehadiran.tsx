@@ -5,7 +5,7 @@ import { useApp } from '../lib/app';
 import { Badge, Button, Card, Empty, Input, PageHeader, Select, Spinner, cn, fmtTanggal, run } from '../components/ui';
 import { HARI, STATUS_HADIR, STATUS_HADIR_KEYS, UDZUR_LABEL, formatRp, hitungTerlambat, jamKerjaHari, periodeDariTanggal, periodeInfo, type Kehadiran, type RekapHadir, type StatusHadir, type UdzurStatus } from '../shared/model';
 import { useSearchParams } from 'react-router-dom';
-import { Field, Modal, Textarea } from '../components/ui';
+import { Field, Modal, Progres, Textarea } from '../components/ui';
 
 const shiftDate = (t: string, n: number) => {
   const d = new Date(`${t}T00:00:00Z`);
@@ -21,15 +21,15 @@ const shiftPeriode = (p: string, n: number) => {
 export default function KehadiranPage() {
   const { can } = useApp();
   const [sp] = useSearchParams();
-  const [tab, setTab] = useState<'harian' | 'rekap' | 'udzur' | 'saya'>(sp.get('tab') === 'udzur' && can('hadir.manage') ? 'udzur' : can('hadir.view') ? 'harian' : 'saya');
+  const [tab, setTab] = useState<'harian' | 'rekap' | 'udzur' | 'saya'>(sp.get('tab') === 'udzur' && can('izin.approve') ? 'udzur' : can('hadir.view') ? 'harian' : 'saya');
   return (
     <div>
-      <PageHeader icon={CalendarCheck} kicker="Guru & Staf" title="Kehadiran"
+      <PageHeader icon={CalendarCheck} kicker="Guru & Tendik" title="Kehadiran"
         desc="Catatan kehadiran harian menjadi dasar tunjangan transport, honor JP mengajar, potongan keterlambatan tanpa udzur syar'i, dan skor kedisiplinan pada penilaian kinerja." />
       <div className="flex gap-1 mb-4 border-b border-slate-200">
         {can('hadir.view') && <Tab on={tab === 'harian'} onClick={() => setTab('harian')}>Lembar harian</Tab>}
         {can('hadir.view') && <Tab on={tab === 'rekap'} onClick={() => setTab('rekap')}>Rekap periode</Tab>}
-        {can('hadir.manage') && <Tab on={tab === 'udzur'} onClick={() => setTab('udzur')}>Udzur terlambat</Tab>}
+        {can('izin.approve') && <Tab on={tab === 'udzur'} onClick={() => setTab('udzur')}>Udzur terlambat</Tab>}
         <Tab on={tab === 'saya'} onClick={() => setTab('saya')}>Kehadiran saya</Tab>
       </div>
       {tab === 'harian' && <LembarHarian />}
@@ -255,7 +255,7 @@ function Saya() {
   const [rev, setRev] = useState(0);
   const kirim = async () => {
     if (!aju) return;
-    if (await run(() => api(`/kehadiran/${aju.id}/udzur`, { body: { alasan } }), 'Udzur terkirim untuk diverifikasi.')) { setAju(null); setAlasan(''); setRev((x) => x + 1); }
+    if (await run(() => api(`/kehadiran/${aju.id}/udzur`, { body: { alasan } }), 'Udzur terkirim ke Kepala Sekolah.')) { setAju(null); setAlasan(''); setRev((x) => x + 1); }
   };
   useEffect(() => {
     if (!user.pegawaiId) return setList([]);
@@ -289,6 +289,12 @@ function Saya() {
                 : <button className="text-xs text-brand-600 underline" onClick={() => setAju(k)}>Ajukan udzur</button>)}
               {k.jpMengajar > 0 && <span className="text-xs text-slate-500">{k.jpMengajar} JP</span>}
               {k.keterangan && <span className="text-xs text-slate-500">{k.keterangan}</span>}
+              {k.status === 'T' && k.udzur && (
+                <div className="basis-full pl-0 sm:pl-[9.75rem]">
+                  <Progres status={k.udzur === 'DIAJUKAN' ? 'MENUNGGU' : k.udzur === 'DITERIMA' ? 'SETUJU' : 'TOLAK'} diajukan={k.alasanUdzur}
+                    oleh={k.udzur !== 'DIAJUKAN' ? k.udzurOleh : undefined} labelSetuju="Diterima, tidak dipotong" />
+                </div>
+              )}
             </li>
           ))}
         </ul>
@@ -298,7 +304,7 @@ function Saya() {
 }
 
 function Udzur() {
-  const { namaPegawai, settings, user, can } = useApp();
+  const { namaPegawai, settings } = useApp();
   const [status, setStatus] = useState<'DIAJUKAN' | 'DITERIMA' | 'DITOLAK'>('DIAJUKAN');
   const [list, setList] = useState<Kehadiran[] | null>(null);
   const load = useCallback(() => {
@@ -328,12 +334,10 @@ function Udzur() {
                 <div className="text-sm text-slate-600">{fmtTanggal(k.tanggal, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })} · masuk {k.jamMasuk} · terlambat <b>{k.menitTerlambat} menit</b> ({formatRp(k.menitTerlambat * settings.tarif.potonganTerlambatPerMenit)})</div>
                 <div className="text-sm mt-1">Alasan: <span className="text-slate-700">{k.alasanUdzur || '-'}</span></div>
               </div>
-              {(k.pegawaiId !== user.pegawaiId || can('izin.approve')) && (
-                <div className="flex gap-2">
-                  {k.udzur !== 'DITERIMA' && <Button size="sm" variant="success" onClick={() => putuskan(k, 'DITERIMA')}>Terima udzur</Button>}
-                  {k.udzur !== 'DITOLAK' && <Button size="sm" variant="secondary" onClick={() => putuskan(k, 'DITOLAK')}>Tolak</Button>}
-                </div>
-              )}
+              <div className="flex gap-2">
+                {k.udzur !== 'DITERIMA' && <Button size="sm" variant="success" onClick={() => putuskan(k, 'DITERIMA')}>Terima udzur</Button>}
+                {k.udzur !== 'DITOLAK' && <Button size="sm" variant="secondary" onClick={() => putuskan(k, 'DITOLAK')}>Tolak</Button>}
+              </div>
             </li>
           ))}
         </ul>

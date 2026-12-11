@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
-import { X, Loader2, CheckCircle2, AlertTriangle, Info } from 'lucide-react';
+import { X, Loader2, CheckCircle2, AlertTriangle, Info, XCircle, Clock } from 'lucide-react';
 
 export const cn = (...a: ClassValue[]) => twMerge(clsx(a));
 
@@ -56,6 +56,34 @@ const BADGE: Record<string, string> = {
 };
 export function Badge({ color = 'slate', children, className }: { color?: string; children: React.ReactNode; className?: string }) {
   return <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset', BADGE[color] || BADGE.slate, className)}>{children}</span>;
+}
+
+/** Progres persetujuan pengajuan (izin, cuti, udzur terlambat): Diajukan → Kepala Sekolah → Keputusan. */
+export function Progres({ status, diajukan, oleh, catatan, labelSetuju = 'Disetujui' }: {
+  status: 'MENUNGGU' | 'SETUJU' | 'TOLAK'; diajukan?: string; oleh?: string; catatan?: string; labelSetuju?: string;
+}) {
+  const selesai = status !== 'MENUNGGU';
+  const langkah = [
+    { label: 'Diajukan', sub: diajukan, done: true, tone: 'green' },
+    { label: 'Diperiksa Kepala Sekolah', sub: selesai ? 'selesai' : 'sedang menunggu', done: selesai, tone: selesai ? 'green' : 'amber' },
+    { label: status === 'TOLAK' ? 'Ditolak' : status === 'SETUJU' ? labelSetuju : 'Keputusan', sub: selesai ? [oleh, catatan && `"${catatan}"`].filter(Boolean).join(' · ') : 'belum ada', done: selesai, tone: status === 'TOLAK' ? 'rose' : status === 'SETUJU' ? 'green' : 'slate' },
+  ];
+  const warna: Record<string, string> = { green: 'text-emerald-600', amber: 'text-amber-500', rose: 'text-rose-600', slate: 'text-slate-300' };
+  return (
+    <ol className="mt-2 flex flex-col sm:flex-row sm:items-start gap-1.5 sm:gap-0 text-[11px]" aria-label="Progres persetujuan">
+      {langkah.map((l, i) => {
+        const Icon = l.tone === 'rose' ? XCircle : l.tone === 'amber' ? Clock : l.done ? CheckCircle2 : Clock;
+        return (
+          <li key={l.label} className="flex sm:flex-1 items-start gap-1.5 min-w-0">
+            <Icon className={cn('w-4 h-4 shrink-0', warna[l.tone])} />
+            <span className="min-w-0"><span className={cn('block font-semibold', l.done || l.tone === 'amber' ? 'text-slate-700' : 'text-slate-400')}>{l.label}</span>
+              {l.sub && <span className="block text-slate-500 break-words">{l.sub}</span>}</span>
+            {i < langkah.length - 1 && <span className="hidden sm:block flex-1 h-px bg-slate-200 mt-2 mx-2" />}
+          </li>
+        );
+      })}
+    </ol>
+  );
 }
 
 export const inputCls =

@@ -51,7 +51,7 @@ export default function KinerjaPage() {
 
   return (
     <div>
-      <PageHeader icon={Award} kicker="Guru & Staf" title="Kinerja"
+      <PageHeader icon={Award} kicker="Guru & Tendik" title="Kinerja"
         desc={`Penilaian per semester: penilaian diri oleh guru/staf dan penilaian atasan. Nilai akhir = ${settings.kinerja.bobotAtasan}% atasan + ${100 - settings.kinerja.bobotAtasan}% penilaian diri. Skor kedisiplinan diisi otomatis dari data kehadiran.`}
         actions={lihatSemua && <Button variant="secondary" onClick={unduh} disabled={!list}><Download className="w-4 h-4" /> Unduh rekap</Button>} />
       <div className="flex items-center gap-2 mb-4">
