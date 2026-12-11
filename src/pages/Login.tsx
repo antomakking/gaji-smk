@@ -83,7 +83,7 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
             <div>
               <img src="/logo.png" alt="Logo SMK IT Ibnul Qayyim" className="hidden lg:block h-20 w-auto object-contain mb-5" onError={(e) => (e.currentTarget.style.display = 'none')} />
               <h2 className="text-2xl font-bold text-slate-900">Assalamu&rsquo;alaikum</h2>
-              <p className="text-sm text-slate-500 mt-1">Gunakan akun IQIS Anda untuk masuk</p>
+              <p className="text-sm text-slate-500 mt-1">Gunakan akun IQIS Ustadz/Ustadzah untuk masuk</p>
             </div>
 
             {error && (

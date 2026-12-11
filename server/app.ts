@@ -205,7 +205,7 @@ export function createApp(db: Db) {
     req.me = me;
     next();
   });
-  const need = (p: Permission, msg = 'Anda tidak memiliki akses untuk tindakan ini.') =>
+  const need = (p: Permission, msg = 'Ustadz/Ustadzah tidak memiliki akses untuk tindakan ini.') =>
     h(async (req, res, next) => {
       if (!can(req.me!.role, p)) return res.status(403).json({ error: msg });
       next();
@@ -215,7 +215,7 @@ export function createApp(db: Db) {
   function ownOr(me: Me, pegawaiId: string, perm: Permission) {
     if (can(me.role, perm)) return;
     if (me.pegawaiId && me.pegawaiId === pegawaiId) return;
-    fail(403, 'Anda hanya dapat mengakses data milik Anda sendiri.');
+    fail(403, 'Ustadz/Ustadzah hanya dapat mengakses data milik sendiri.');
   }
 
   /* ---------------------------------- Auth ---------------------------------- */
@@ -240,7 +240,7 @@ export function createApp(db: Db) {
       else a.count++;
       return res.status(401).json({ error: 'Email atau kata sandi salah.' });
     }
-    if (u.status !== 'Aktif') return res.status(403).json({ error: 'Akun Anda nonaktif. Hubungi Admin.' });
+    if (u.status !== 'Aktif') return res.status(403).json({ error: 'Akun Ustadz/Ustadzah nonaktif. Hubungi Admin.' });
     if (isExpired(u.data || {})) return res.status(403).json({ error: 'Masa berlaku akun ini telah berakhir. Hubungi Admin.' });
     attempts.delete(key);
     const token = crypto.randomBytes(32).toString('hex');
@@ -381,7 +381,7 @@ export function createApp(db: Db) {
   app.put('/api/users/:id/role', auth, need('users.manage'), h(async (req, res) => {
     const role = String(req.body?.sdmRole || '');
     if (!(PILIHAN_PERAN as string[]).includes(role)) fail(400, 'Peran tidak dikenal.');
-    if (req.params.id === req.me!.id && !can(role, 'users.manage')) fail(400, 'Anda tidak dapat menurunkan peran akun Anda sendiri.');
+    if (req.params.id === req.me!.id && !can(role, 'users.manage')) fail(400, 'Ustadz/Ustadzah tidak dapat menurunkan peran akun sendiri.');
     const { rows } = await db.query(
       `update sarpras_users set data = coalesce(data, '{}'::jsonb) || jsonb_build_object('sdmRole', $1::text) where id = $2 returning name`,
       [role, req.params.id],
@@ -517,7 +517,7 @@ export function createApp(db: Db) {
     const me = req.me!;
     const s = await getSettings();
     if (!s.absenMandiri) fail(403, 'Absen mandiri sedang dinonaktifkan. Hubungi Kepala Sekolah.');
-    if (!me.pegawaiId) fail(400, 'Akun Anda belum ditautkan ke data pegawai. Hubungi Kepala Sekolah.');
+    if (!me.pegawaiId) fail(400, 'Akun Ustadz/Ustadzah belum ditautkan ke data pegawai. Hubungi Kepala Sekolah.');
     // Lokasi HP harus berada dalam radius sekolah.
     let lokasi = '';
     if (s.lokasiAbsen.aktif) {
@@ -529,20 +529,20 @@ export function createApp(db: Db) {
       const jarak = jarakMeter(lat, lng, s.lokasiAbsen.lat, s.lokasiAbsen.lng);
       // Ketidakpastian GPS diberi kelonggaran paling banyak sebesar radius itu sendiri.
       if (jarak - Math.min(akurasi, r) > r) {
-        fail(400, `Anda berada sekitar ${Math.round(jarak)} m dari sekolah. Absen hanya bisa dalam radius ${r} m dari sekolah.`);
+        fail(400, `Ustadz/Ustadzah berada sekitar ${Math.round(jarak)} m dari sekolah. Absen hanya bisa dalam radius ${r} m dari sekolah.`);
       }
       lokasi = `, ${Math.round(jarak)} m dari sekolah`;
     }
     const { tanggal, jam } = nowWita();
     const cur = (await db.query('select * from sdm_kehadiran where pegawai_id = $1 and tanggal = $2', [me.pegawaiId, tanggal])).rows[0];
     if (req.body?.aksi === 'pulang') {
-      if (!cur || !cur.jam_masuk) fail(400, 'Anda belum absen masuk hari ini.');
+      if (!cur || !cur.jam_masuk) fail(400, 'Ustadz/Ustadzah belum absen masuk hari ini.');
       // JP mengajar mengikuti jadwal pelajaran hari itu (bukan isian pegawai); jam infal dihitung terpisah.
       const slot = (await db.query(`select distinct jam_mulai from sdm_jadwal where pegawai_id = $1 and hari = $2 and jam_ke <> ''`, [me.pegawaiId, dayOfWeek(tanggal)])).rows;
       const jp = Math.min(16, slot.length);
       const yt = (v: any) => (v === 'YA' ? 'YA' : v === 'TIDAK' ? 'TIDAK' : '');
       const tadarus = yt(req.body?.tadarus);
-      if (!tadarus) fail(400, 'Jawab dulu: apakah hari ini Anda sudah tadarus?');
+      if (!tadarus) fail(400, 'Jawab dulu: apakah hari ini Ustadz/Ustadzah sudah tadarus?');
       const tJumlah = tadarus === 'YA' ? Math.min(604, Math.max(0, num(req.body?.tadarusJumlah))) : 0;
       const tSatuan = tadarus === 'YA' ? (req.body?.tadarusSatuan === 'LEMBAR' ? 'LEMBAR' : 'HALAMAN') : '';
       if (tadarus === 'YA' && !(tJumlah > 0)) fail(400, 'Isi berapa halaman/lembar tadarus hari ini.');
@@ -561,9 +561,9 @@ export function createApp(db: Db) {
       await log(me, 'Absen Mandiri', 'Pulang', me.name, `${tanggal} ${jam}, ${jp} JP${lokasi}, ${ket}`);
       return res.json({ ok: true, jam });
     }
-    if (cur?.jam_masuk) fail(400, `Anda sudah absen masuk pukul ${cur.jam_masuk}.`);
+    if (cur?.jam_masuk) fail(400, `Ustadz/Ustadzah sudah absen masuk pukul ${cur.jam_masuk}.`);
     const rapi = req.body?.pakaianRapi === 'YA' ? 'YA' : req.body?.pakaianRapi === 'TIDAK' ? 'TIDAK' : '';
-    if (!rapi) fail(400, 'Jawab dulu: apakah hari ini Anda menggunakan seragam rapi dan sepatu sesuai aturan?');
+    if (!rapi) fail(400, 'Jawab dulu: apakah hari ini Ustadz/Ustadzah menggunakan seragam rapi dan sepatu sesuai aturan?');
     const alasanPakaian = rapi === 'TIDAK' ? str(req.body?.alasanPakaian, 300) : '';
     if (rapi === 'TIDAK' && !alasanPakaian) fail(400, 'Tuliskan alasan belum menggunakan seragam rapi/sepatu sesuai aturan.');
     if (cur && !STATUS_HADIR[cur.status as StatusHadir]?.hadir) fail(400, `Hari ini tercatat ${STATUS_HADIR[cur.status as StatusHadir]?.label}. Hubungi Kepala Sekolah bila keliru.`);
@@ -663,7 +663,7 @@ export function createApp(db: Db) {
     const me = req.me!;
     const b = req.body || {};
     const pegawaiId = String(b.pegawaiId || me.pegawaiId || '');
-    if (!pegawaiId) fail(400, 'Akun Anda belum ditautkan ke data pegawai.');
+    if (!pegawaiId) fail(400, 'Akun Ustadz/Ustadzah belum ditautkan ke data pegawai.');
     ownOr(me, pegawaiId, 'hadir.manage');
     if (!['S', 'I', 'C', 'DL'].includes(b.jenis)) fail(400, 'Jenis izin tidak valid.');
     if (!isDate(b.tanggalMulai) || !isDate(b.tanggalSelesai) || b.tanggalSelesai < b.tanggalMulai) fail(400, 'Tanggal tidak valid.');
@@ -785,7 +785,7 @@ export function createApp(db: Db) {
   }));
 
   /** Ganti seluruh jadwal (hasil impor dari Google Sheets / Excel). */
-  app.put('/api/jadwal', auth, need('jadwal.manage', 'Anda tidak memiliki akses mengelola jadwal.'), h(async (req, res) => {
+  app.put('/api/jadwal', auth, need('jadwal.manage', 'Ustadz/Ustadzah tidak memiliki akses mengelola jadwal.'), h(async (req, res) => {
     const b = req.body || {};
     const list: any[] = Array.isArray(b.slot) ? b.slot.slice(0, 5000) : [];
     if (!list.length) fail(400, 'Jadwal kosong.');
@@ -956,8 +956,8 @@ export function createApp(db: Db) {
     if (!peg) fail(404, 'Pegawai tidak ditemukan.');
     if (jenis === 'mandiri' && me.pegawaiId !== pegawaiId) fail(403, 'Penilaian diri hanya dapat diisi oleh pegawai yang bersangkutan.');
     if (jenis === 'atasan') {
-      if (!can(me.role, 'kinerja.nilai')) fail(403, 'Anda tidak memiliki akses menilai kinerja.');
-      if (me.pegawaiId === pegawaiId) fail(403, 'Anda tidak dapat menilai kinerja diri sendiri sebagai atasan.');
+      if (!can(me.role, 'kinerja.nilai')) fail(403, 'Ustadz/Ustadzah tidak memiliki akses menilai kinerja.');
+      if (me.pegawaiId === pegawaiId) fail(403, 'Ustadz/Ustadzah tidak dapat menilai kinerja diri sendiri sebagai atasan.');
     }
     const cur = (await db.query('select * from sdm_penilaian where pegawai_id=$1 and periode=$2 and jenis=$3', [pegawaiId, periode, jenis])).rows[0];
     if (cur?.status === 'FINAL' && !can(me.role, 'kinerja.final')) fail(403, 'Penilaian sudah final. Hanya Kepala Sekolah yang dapat mengubahnya.');
@@ -1133,7 +1133,7 @@ export function createApp(db: Db) {
     const me = req.me!;
     const alur = ALUR[String(req.body?.aksi)];
     if (!alur) fail(400, 'Aksi tidak dikenal.');
-    if (!alur.perm.some((p) => can(me.role, p))) fail(403, 'Anda tidak memiliki wewenang untuk tindakan ini.');
+    if (!alur.perm.some((p) => can(me.role, p))) fail(403, 'Ustadz/Ustadzah tidak memiliki wewenang untuk tindakan ini.');
     const ids: string[] = Array.isArray(req.body?.ids) ? req.body.ids.map(String) : [];
     const catatan = str(req.body?.catatan, 300);
     if (alur.ke === 'DITOLAK' && !catatan) fail(400, 'Tuliskan alasan pengembalian.');

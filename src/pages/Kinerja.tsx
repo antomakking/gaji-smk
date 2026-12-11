@@ -122,7 +122,7 @@ export default function KinerjaPage() {
               </div>
             </Card>
           )}
-          {!saya && !lihatSemua && <Card className="p-5 text-sm text-slate-600">Akun Anda belum ditautkan ke data pegawai.</Card>}
+          {!saya && !lihatSemua && <Card className="p-5 text-sm text-slate-600">Akun Ustadz/Ustadzah belum ditautkan ke data pegawai.</Card>}
         </div>
       )}
 

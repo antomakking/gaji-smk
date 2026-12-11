@@ -137,7 +137,7 @@ function Kebutuhan({ onChange }: { onChange: () => void }) {
     if (!data) return;
     const kosong = data.absen.flatMap((a) => a.slot.filter((s) => !s.infal && s.kandidat.length).map((s) => ({ a, s })));
     if (!kosong.length) return toast.info('Tidak ada jam yang perlu diisi.');
-    if (!confirm(`Tetapkan otomatis ${kosong.length} jam dengan calon teratas (sama mapel, lalu beban infal paling sedikit)? Anda tetap bisa menghapus/mengganti setelahnya.`)) return;
+    if (!confirm(`Tetapkan otomatis ${kosong.length} jam dengan calon teratas (sama mapel, lalu beban infal paling sedikit)? Ustadz/Ustadzah tetap bisa menghapus/mengganti setelahnya.`)) return;
     const dipakai = new Set<string>();
     let n = 0;
     for (const { a, s } of kosong) {

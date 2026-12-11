@@ -33,7 +33,7 @@ export default function Dashboard() {
         desc={doaHariIni(d.tanggal)} />
 
       {d.saya ? <Pribadi d={d} reload={load} sarpras={sarpras} /> : (
-        !can('hadir.view') && <Card className="p-5 text-sm text-slate-600">Akun Anda belum ditautkan ke data pegawai. Hubungi Admin SDM agar dapat absen dan melihat kinerja/slip gaji.</Card>
+        !can('hadir.view') && <Card className="p-5 text-sm text-slate-600">Akun Ustadz/Ustadzah belum ditautkan ke data pegawai. Hubungi Admin SDM agar dapat absen dan melihat kinerja/slip gaji.</Card>
       )}
 
       {d.tim && <Tim d={d} />}
@@ -114,7 +114,7 @@ function Pribadi({ d, reload, sarpras }: { d: any; reload: () => void; sarpras: 
         <div className="flex items-center gap-2 text-sm font-semibold text-slate-800"><Fingerprint className="w-4 h-4 text-brand-500" /> Absen hari ini</div>
         <div className="mt-4">
           {!h ? (
-            <p className="text-sm text-slate-500">{d.hariKerjaHariIni ? 'Anda belum absen.' : 'Hari ini bukan hari kerja.'}</p>
+            <p className="text-sm text-slate-500">{d.hariKerjaHariIni ? 'Ustadz/Ustadzah belum absen.' : 'Hari ini bukan hari kerja.'}</p>
           ) : (
             <div className="space-y-1">
               <Badge color={st?.color}>{st?.label}</Badge>
@@ -202,7 +202,7 @@ function Pribadi({ d, reload, sarpras }: { d: any; reload: () => void; sarpras: 
         )}
         {s.tugasInfal?.some((t: any) => t.guruAbsenId === user.pegawaiId) && (
           <div className="mt-3 rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
-            Kelas Anda hari ini digantikan oleh: {s.tugasInfal.filter((t: any) => t.guruAbsenId === user.pegawaiId).map((t: any) => `${t.kelas} (${t.jam ? t.jam.replace('-', '–') : ''}) → ${namaPegawai(t.guruPenggantiId).split(',')[0]}`).join('; ')}
+            Kelas Ustadz/Ustadzah hari ini digantikan oleh: {s.tugasInfal.filter((t: any) => t.guruAbsenId === user.pegawaiId).map((t: any) => `${t.kelas} (${t.jam ? t.jam.replace('-', '–') : ''}) → ${namaPegawai(t.guruPenggantiId).split(',')[0]}`).join('; ')}
           </div>
         )}
         {s.jadwal?.length ? (
@@ -252,7 +252,7 @@ function Pribadi({ d, reload, sarpras }: { d: any; reload: () => void; sarpras: 
         <div className="flex items-center gap-2 text-sm font-semibold text-slate-800"><Boxes className="w-4 h-4 text-brand-500" /> Dari SIM Sarpras</div>
         {!sarpras ? <p className="mt-3 text-sm text-slate-500">Tidak dapat memuat data sarpras.</p> : (
           <div className="mt-3 space-y-2 text-sm">
-            {sarpras.peminjaman.length + sarpras.pemeliharaan.length + sarpras.buku.length === 0 && <p className="text-slate-500">Tidak ada peminjaman aktif atau laporan kerusakan atas nama Anda.</p>}
+            {sarpras.peminjaman.length + sarpras.pemeliharaan.length + sarpras.buku.length === 0 && <p className="text-slate-500">Tidak ada peminjaman aktif atau laporan kerusakan atas nama Ustadz/Ustadzah.</p>}
             {sarpras.peminjaman.map((x: any) => <p key={x.id} className="flex gap-2"><Boxes className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" /><span>{x.item} <span className="text-xs text-slate-500">({fmtTanggal(x.mulai)}–{fmtTanggal(x.selesai)}, {x.status})</span></span></p>)}
             {sarpras.buku.map((x: any) => <p key={x.id} className="flex gap-2"><BookOpen className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" /><span>{x.judul} <span className="text-xs text-slate-500">(jatuh tempo {fmtTanggal(x.jatuhTempo)})</span></span></p>)}
             {sarpras.pemeliharaan.map((x: any) => <p key={x.id} className="flex gap-2"><Wrench className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" /><span>{x.judul || x.aset} <span className="text-xs text-slate-500">({x.status})</span></span></p>)}
