@@ -20,6 +20,7 @@ import { daftarKajian } from './kajian';
 import { daftarVideoResmi } from './videoResmi';
 import { AMBANG_LOMPAT, gabungSegmen, jumlahPotongan, statusTonton } from '../src/shared/kajian';
 import { KATEGORI_INFO, infoOut, segarkanInfo, simpanInfo, statusInfo, type KategoriInfo } from './info';
+import { BAGIAN_SOP, BIDANG_SOP, STATUS_SOP, type LangkahSop } from '../src/shared/sop';
 
 const SESSION_DAYS = 7;
 const COOKIE = 'sdm_sid';
@@ -123,6 +124,11 @@ const izinOut = (r: any) => ({
 const saranOut = (r: any) => ({
   id: r.id, userId: r.user_id, nama: r.nama, peran: r.peran, kategori: r.kategori, isi: r.isi, status: r.status,
   tanggapan: r.tanggapan, ditanggapiOleh: r.ditanggapi_oleh, ditanggapiAt: r.ditanggapi_at, createdAt: r.created_at,
+});
+const sopOut = (r: any) => ({
+  id: r.id, nomor: r.nomor, judul: r.judul, bidang: r.bidang, status: r.status, tanggalTerbit: r.tanggal_terbit || '',
+  revisi: r.revisi, isi: r.isi || {}, langkah: Array.isArray(r.langkah) ? r.langkah : [], dokumenTerkait: r.dokumen_terkait,
+  url: r.url, urutan: r.urutan, diubahOleh: r.diubah_oleh || r.dibuat_oleh, updatedAt: r.updated_at,
 });
 const infalOut = (r: any) => ({
   id: r.id, tanggal: r.tanggal, guruAbsenId: r.guru_absen_id, guruPenggantiId: r.guru_pengganti_id, kelas: r.kelas,
@@ -1027,6 +1033,71 @@ export function createApp(db: Db) {
     const { rows } = await db.query('update sdm_info set tampil = false where id = $1 returning judul', [req.params.id]);
     if (!rows.length) fail(404, 'Info tidak ditemukan.');
     await log(me, 'Info Kemendikdasmen', 'Sembunyikan info', rows[0].judul);
+    res.json({ ok: true });
+  }));
+
+  /* -------------------------------- SOP Sekolah ------------------------------- */
+
+  /** Daftar SOP. Pegawai hanya melihat yang BERLAKU; Kepala Sekolah juga melihat DRAF. */
+  app.get('/api/sop', auth, h(async (req, res) => {
+    const kelola = can(req.me!.role, 'sop.manage');
+    const { rows } = await db.query(
+      `select * from sdm_sop ${kelola ? '' : `where status = 'BERLAKU'`} order by bidang, urutan, nomor, judul`,
+    );
+    res.json({ sop: rows.map(sopOut) });
+  }));
+
+  /** Tambah (id = baru) atau ubah SOP. */
+  app.post('/api/sop/:id', auth, need('sop.manage'), h(async (req, res) => {
+    const me = req.me!;
+    const b = req.body || {};
+    const judul = str(b.judul, 200);
+    if (judul.length < 5) fail(400, 'Isi judul SOP minimal 5 huruf.');
+    const bidang = BIDANG_SOP.some((x) => x.v === b.bidang) ? b.bidang : 'umum';
+    const status = (STATUS_SOP as readonly string[]).includes(b.status) ? b.status : 'DRAF';
+    let url = str(b.url, 500);
+    if (url) {
+      let u: URL | undefined;
+      try { u = new URL(url); } catch { fail(400, 'Tautan dokumen tidak valid. Tempel tautan lengkap yang diawali https://'); }
+      if (u!.protocol !== 'https:') fail(400, 'Tautan dokumen harus diawali https://');
+      url = u!.toString();
+    }
+    const isi: Record<string, string> = {};
+    for (const bg of BAGIAN_SOP) {
+      const t = str(b.isi?.[bg.k], 5000);
+      if (t) isi[bg.k] = t;
+    }
+    const langkah: LangkahSop[] = (Array.isArray(b.langkah) ? b.langkah : [])
+      .slice(0, 50)
+      .map((l: any) => ({ kegiatan: str(l?.kegiatan, 500), pelaksana: str(l?.pelaksana, 200), waktu: str(l?.waktu, 100), output: str(l?.output, 200) }))
+      .filter((l: LangkahSop) => l.kegiatan);
+    const vals = [
+      str(b.nomor, 80), judul, bidang, status, dateOrNull(b.tanggalTerbit), str(b.revisi, 10) || '00',
+      JSON.stringify(isi), JSON.stringify(langkah), str(b.dokumenTerkait, 3000), url, Math.round(num(b.urutan)), me.name,
+    ];
+    if (req.params.id === 'baru') {
+      await db.query(
+        `insert into sdm_sop (nomor, judul, bidang, status, tanggal_terbit, revisi, isi, langkah, dokumen_terkait, url, urutan, dibuat_oleh, id)
+         values ($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9,$10,$11,$12,$13)`,
+        [...vals, uid()],
+      );
+      await log(me, 'SOP Sekolah', 'Tambah SOP', judul, status);
+    } else {
+      const { rowCount } = await db.query(
+        `update sdm_sop set nomor = $1, judul = $2, bidang = $3, status = $4, tanggal_terbit = $5, revisi = $6, isi = $7::jsonb,
+           langkah = $8::jsonb, dokumen_terkait = $9, url = $10, urutan = $11, diubah_oleh = $12, updated_at = now() where id = $13`,
+        [...vals, req.params.id],
+      );
+      if (!rowCount) fail(404, 'SOP tidak ditemukan.');
+      await log(me, 'SOP Sekolah', 'Ubah SOP', judul, status);
+    }
+    res.json({ ok: true });
+  }));
+
+  app.post('/api/sop/:id/hapus', auth, need('sop.manage'), h(async (req, res) => {
+    const { rows } = await db.query('delete from sdm_sop where id = $1 returning judul', [req.params.id]);
+    if (!rows.length) fail(404, 'SOP tidak ditemukan.');
+    await log(req.me!, 'SOP Sekolah', 'Hapus SOP', rows[0].judul);
     res.json({ ok: true });
   }));
 
