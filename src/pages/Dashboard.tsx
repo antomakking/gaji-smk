@@ -57,7 +57,8 @@ export default function Dashboard() {
         </Card>
       )}
       <p className="text-xs text-slate-400">
-        {d.hariKerjaHariIni ? `Jam kerja hari ini ${d.jamKerja?.masuk}–${d.jamKerja?.pulang} WITA.` : 'Hari ini bukan hari kerja.'} Terlambat tanpa udzur syar'i dipotong {formatRp(settings.tarif.potonganTerlambatPerMenit)}/menit.
+        {d.hariKerjaHariIni ? `Jam kerja hari ini ${d.jamKerja?.masuk}–${d.jamKerja?.pulang} WITA.` : d.liburHariIni ? `Hari ini libur: ${d.liburHariIni}.` : 'Hari ini bukan hari kerja.'}
+        {d.hariKerjaHariIni && d.kaldikHariIni?.keterangan?.length ? ` Kalender pendidikan: ${d.kaldikHariIni.keterangan.join(' · ')}.` : ''} Terlambat tanpa udzur syar'i dipotong {formatRp(settings.tarif.potonganTerlambatPerMenit)}/menit.
       </p>
     </div>
   );
@@ -115,7 +116,7 @@ function Pribadi({ d, reload, sarpras }: { d: any; reload: () => void; sarpras: 
         <div className="flex items-center gap-2 text-sm font-semibold text-slate-800"><Fingerprint className="w-4 h-4 text-brand-500" /> Absen hari ini</div>
         <div className="mt-4">
           {!h ? (
-            <p className="text-sm text-slate-500">{d.hariKerjaHariIni ? `${sapaan(user.jenisKelamin)} belum absen.` : 'Hari ini bukan hari kerja.'}</p>
+            <p className="text-sm text-slate-500">{d.hariKerjaHariIni ? `${sapaan(user.jenisKelamin)} belum absen.` : d.liburHariIni ? `Hari ini libur: ${d.liburHariIni}.` : 'Hari ini bukan hari kerja.'}</p>
           ) : (
             <div className="space-y-1">
               <Badge color={st?.color}>{st?.label}</Badge>
@@ -140,8 +141,8 @@ function Pribadi({ d, reload, sarpras }: { d: any; reload: () => void; sarpras: 
         </div>
         {settings.absenMandiri ? (
           <div className="mt-4 flex gap-2">
-            <Button className="flex-1" onClick={() => { setRapi(''); setAlasanPakaian(''); setMasuk(true); }} loading={busy && !masuk && !pulang} disabled={!!h?.jamMasuk || (h && !st?.hadir)}><LogIn className="w-4 h-4" /> Masuk</Button>
-            <Button className="flex-1" variant="secondary" onClick={() => { setTadarus(''); setTJumlah(''); setAlasanTadarus(''); setArea(''); setAlasanArea(''); setPulang(true); }} disabled={!h?.jamMasuk || !!h?.jamPulang}><LogOut className="w-4 h-4" /> Pulang</Button>
+            <Button className="flex-1" onClick={() => { setRapi(''); setAlasanPakaian(''); setMasuk(true); }} loading={busy && !masuk && !pulang} disabled={!!d.liburHariIni || !!h?.jamMasuk || (h && !st?.hadir)}><LogIn className="w-4 h-4" /> Masuk</Button>
+            <Button className="flex-1" variant="secondary" onClick={() => { setTadarus(''); setTJumlah(''); setAlasanTadarus(''); setArea(''); setAlasanArea(''); setPulang(true); }} disabled={!!d.liburHariIni || !h?.jamMasuk || !!h?.jamPulang}><LogOut className="w-4 h-4" /> Pulang</Button>
           </div>
         ) : <p className="mt-4 text-xs text-slate-500">Absen dicatat oleh Kepala Sekolah.</p>}
         <p className="mt-3 text-[11px] text-slate-400 flex items-center gap-1"><Clock className="w-3 h-3" /> Waktu dicatat dari jam server (WITA), bukan jam HP.</p>

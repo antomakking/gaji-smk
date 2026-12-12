@@ -1,12 +1,13 @@
-import { useState } from 'react';
-import { Settings as Gear, Save, Plus, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { Settings as Gear, Save, Plus, Trash2, CalendarDays, RefreshCw } from 'lucide-react';
 import { api } from '../lib/api';
 import { useApp } from '../lib/app';
-import { Button, Card, Field, Input, PageHeader, Select, cn, run } from '../components/ui';
+import { Badge, Button, Card, Field, Input, PageHeader, Select, cn, fmtTanggal, run } from '../components/ui';
+import type { HariKaldik } from '../shared/kaldik';
 import { HARI, type Settings, type Predikat } from '../shared/model';
 
 export default function PengaturanPage() {
-  const { settings, setSettings } = useApp();
+  const { settings, setSettings, reload } = useApp();
   const [s, setS] = useState<Settings>(structuredClone(settings));
   const [busy, setBusy] = useState(false);
   const sek = (k: keyof Settings['sekolah'], v: string) => setS({ ...s, sekolah: { ...s.sekolah, [k]: v } });
@@ -16,7 +17,10 @@ export default function PengaturanPage() {
     setBusy(true);
     const r = await run(() => api<{ settings: Settings }>('/settings', { method: 'PUT', body: s }), 'Pengaturan tersimpan.');
     setBusy(false);
-    if (r) setSettings(r.settings);
+    if (r) {
+      setSettings(r.settings);
+      reload();
+    }
   };
 
   return (
@@ -97,6 +101,8 @@ export default function PengaturanPage() {
           </div>
         </Card>
 
+        <KaldikCard s={s} setS={setS} />
+
         <Card title="Tarif & potongan" className="pb-4">
           <div className="px-4 grid sm:grid-cols-2 gap-3">
             <Field label="Potongan terlambat tanpa udzur syar'i (per menit)"><Input type="number" value={s.tarif.potonganTerlambatPerMenit} onChange={(e) => tarif('potonganTerlambatPerMenit', e.target.value)} /></Field>
@@ -131,5 +137,77 @@ export default function PengaturanPage() {
         </Card>
       </div>
     </div>
+  );
+}
+
+interface StatusKaldik {
+  aktif: boolean;
+  url: string;
+  galat: string;
+  dariSalinan: boolean;
+  diperiksa: string;
+  berubah: string | null;
+  jumlahKegiatan: number;
+  tahunAjaran: string[];
+  hari: (HariKaldik & { tanggal: string })[];
+}
+
+/** Kalender pendidikan: sumber kaldik, aturan JP saat ujian, dan hari yang terpengaruh. */
+function KaldikCard({ s, setS }: { s: Settings; setS: (s: Settings) => void }) {
+  const { now } = useApp();
+  const [st, setSt] = useState<StatusKaldik | null>(null);
+  const [busy, setBusy] = useState(false);
+  const k = s.kaldik;
+  const setK = (patch: Partial<Settings['kaldik']>) => setS({ ...s, kaldik: { ...k, ...patch } });
+  const muat = useCallback(async (ulang = false) => {
+    setBusy(true);
+    const r = await run(() => api<StatusKaldik>(ulang ? '/kaldik/muat-ulang' : '/kaldik', ulang ? { method: 'POST' } : undefined), ulang ? 'Kalender pendidikan dibaca ulang.' : undefined);
+    setBusy(false);
+    if (r) setSt(r);
+  }, []);
+  useEffect(() => { muat(); }, [muat]);
+  const mendatang = (st?.hari || []).filter((h) => h.tanggal >= now.tanggal).slice(0, 12);
+
+  return (
+    <Card title={<span className="flex items-center gap-2"><CalendarDays className="w-4 h-4" /> Kalender pendidikan (kaldik)</span>} className="pb-4 lg:col-span-2"
+      action={<Button size="sm" variant="ghost" onClick={() => muat(true)} loading={busy} disabled={!st?.aktif}><RefreshCw className="w-3.5 h-3.5" /> Baca ulang</Button>}>
+      <div className="px-4 grid sm:grid-cols-3 gap-3">
+        <Field label="Ikuti kalender pendidikan"><Select value={k.aktif ? '1' : '0'} onChange={(e) => setK({ aktif: e.target.value === '1' })}><option value="1">Aktif — libur & ujian dibaca otomatis</option><option value="0">Nonaktif — hanya hari libur manual</option></Select></Field>
+        <Field label="Alamat data kaldik" className="sm:col-span-2" hint="Berkas kaldik-sinkron.json dari situs Kalender Pendidikan (yang juga dibaca SIMPEL)."><Input value={k.url} onChange={(e) => setK({ url: e.target.value })} /></Field>
+        <Field label="JP mengajar saat kelas ujian/PKL/MPLS" className="sm:col-span-3"
+          hint="Saat kelas sedang ujian atau tidak ada KBM reguler, guru tetap wajib hadir. Pilihan ini menentukan apakah jam pelajaran kelas itu tetap masuk honor JP.">
+          <Select value={k.hitungJpSaatUjian ? '1' : '0'} onChange={(e) => setK({ hitungJpSaatUjian: e.target.value === '1' })}>
+            <option value="1">Tetap dihitung — JP sesuai jadwal walau kelas sedang ujian (bawaan)</option>
+            <option value="0">Tidak dihitung — hanya JP kelas yang benar-benar belajar</option>
+          </Select>
+        </Field>
+        <div className="sm:col-span-3 text-[11px] text-slate-500 space-y-1">
+          <p>Aturan: libur untuk semua kelas (atau libur nasional) = bukan hari kerja, tidak dihitung alpa/terlambat, absen mandiri ditutup, dan uang kehadiran mengikuti jumlah hari kerja.
+            Libur sebagian kelas atau ujian = guru tetap masuk, JP kelas itu mengikuti pilihan di atas, dan tidak perlu guru pengganti. Guru Non Induk hanya wajib hadir pada hari yang ada JP mengajarnya.</p>
+          {st && st.aktif && (
+            <p>
+              {st.jumlahKegiatan} kegiatan terbaca{st.tahunAjaran.length ? ` (TA ${st.tahunAjaran.join(', ')})` : ''}{st.berubah ? `, data terakhir berubah ${fmtTanggal(st.berubah.slice(0, 10))}` : ''}.
+              {st.galat && <span className="text-rose-600"> Situs kaldik tidak terbaca ({st.galat}){st.dariSalinan ? ', memakai salinan terakhir.' : ', belum ada salinan — kaldik belum dipakai.'}</span>}
+            </p>
+          )}
+        </div>
+        {st?.aktif && (
+          <div className="sm:col-span-3">
+            <div className="text-xs font-medium text-slate-600 mb-1">Hari mendatang yang terpengaruh</div>
+            {mendatang.length ? (
+              <div className="rounded-lg border border-slate-200 divide-y divide-slate-100 text-sm">
+                {mendatang.map((h) => (
+                  <div key={h.tanggal} className="flex flex-wrap items-center gap-2 px-3 py-1.5">
+                    <span className="w-32 text-slate-600">{fmtTanggal(h.tanggal)}</span>
+                    {h.liburGuru ? <Badge color="amber">Libur guru</Badge> : <Badge color="sky">Guru masuk</Badge>}
+                    <span className="flex-1 text-xs text-slate-600">{h.keterangan.join(' · ')}</span>
+                  </div>
+                ))}
+              </div>
+            ) : <p className="text-xs text-slate-400">Tidak ada.</p>}
+          </div>
+        )}
+      </div>
+    </Card>
   );
 }

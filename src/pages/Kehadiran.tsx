@@ -3,7 +3,7 @@ import { CalendarCheck, ChevronLeft, ChevronRight, Save, Download, CheckCircle2 
 import { api } from '../lib/api';
 import { useApp } from '../lib/app';
 import { Badge, Button, Card, Empty, Input, PageHeader, Select, Spinner, cn, fmtTanggal, run } from '../components/ui';
-import { HARI, STATUS_HADIR, STATUS_HADIR_KEYS, UDZUR_LABEL, formatRp, hitungTerlambat, jamKerjaHari, periodeDariTanggal, periodeInfo, type Kehadiran, type RekapHadir, type StatusHadir, type UdzurStatus } from '../shared/model';
+import { HARI, STATUS_HADIR, STATUS_HADIR_KEYS, UDZUR_LABEL, formatRp, hitungTerlambat, jamKerjaHari, keteranganLibur, periodeDariTanggal, periodeInfo, type Kehadiran, type RekapHadir, type StatusHadir, type UdzurStatus } from '../shared/model';
 import { useSearchParams } from 'react-router-dom';
 import { Field, Modal, Progres, Textarea } from '../components/ui';
 
@@ -51,14 +51,15 @@ export function Tab({ on, children, onClick }: { on: boolean; children: React.Re
 type Row = { status: StatusHadir | ''; jamMasuk: string; jamPulang: string; jpMengajar: string; jamLembur: string; keterangan: string; udzur?: UdzurStatus; alasanUdzur?: string; metode?: string; pakaianRapi?: string; alasanPakaian?: string; tadarus?: string; tadarusJumlah?: number; tadarusSatuan?: string; alasanTadarus?: string; areaRapi?: string; alasanArea?: string; dirty?: boolean };
 
 function LembarHarian() {
-  const { pegawai, now, settings, can } = useApp();
+  const { pegawai, now, settings, can, kaldik } = useApp();
   const aktif = pegawai.filter((p) => p.aktif);
   const [tanggal, setTanggal] = useState(now.tanggal);
   const [rows, setRows] = useState<Record<string, Row>>({});
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const editable = can('hadir.manage');
-  const libur = settings.hariLibur.find((h) => h.tanggal === tanggal);
+  const libur = keteranganLibur(settings, tanggal, kaldik);
+  const infoKaldik = !libur ? kaldik[tanggal]?.keterangan || [] : [];
   const jk = jamKerjaHari(settings, tanggal);
   const bukanHariKerja = !jk.hariKerja;
 
@@ -108,7 +109,8 @@ function LembarHarian() {
         <Input type="date" value={tanggal} onChange={(e) => e.target.value && setTanggal(e.target.value)} className="w-40" />
         <Button variant="secondary" size="sm" onClick={() => setTanggal(shiftDate(tanggal, 1))} aria-label="Berikutnya"><ChevronRight className="w-4 h-4" /></Button>
         <span className="text-sm text-slate-600">{HARI[new Date(`${tanggal}T00:00:00Z`).getUTCDay()]}{jk.hariKerja && ` · jam kerja ${jk.masuk}–${jk.pulang}`}</span>
-        {(libur || bukanHariKerja) && <Badge color="amber">{libur ? `Libur: ${libur.keterangan}` : 'Bukan hari kerja'}</Badge>}
+        {(libur || bukanHariKerja) && <Badge color="amber">{libur ? `Libur: ${libur}` : 'Bukan hari kerja'}</Badge>}
+        {infoKaldik.length > 0 && <Badge color="sky" className="max-w-full whitespace-normal">Kaldik: {infoKaldik.join(' · ')}</Badge>}
         <div className="flex-1" />
         <div className="hidden md:flex gap-1.5 text-xs">
           {STATUS_HADIR_KEYS.filter((k) => hit[k]).map((k) => <Badge key={k} color={STATUS_HADIR[k].color}>{k}: {hit[k]}</Badge>)}
