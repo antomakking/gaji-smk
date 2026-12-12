@@ -17,6 +17,7 @@ import { jpHari, sesiHari, sibukPada, type SlotJadwal } from '../src/shared/jadw
 import { bacaKaldik, bangunKalender, jpEfektif, kelasBelajar, type KalenderKaldik, type KegiatanKaldik } from '../src/shared/kaldik';
 import { sapaan } from '../src/shared/sapaan';
 import { daftarKajian } from './kajian';
+import { daftarVideoResmi } from './videoResmi';
 import { AMBANG_LOMPAT, gabungSegmen, jumlahPotongan, statusTonton } from '../src/shared/kajian';
 import { KATEGORI_INFO, infoOut, segarkanInfo, simpanInfo, statusInfo, type KategoriInfo } from './info';
 
@@ -927,14 +928,29 @@ export function createApp(db: Db) {
     res.json({ kategori: k.kategori, diperbarui: new Date(k.dibaca).toISOString(), sumber: kelola ? k.status : [], saya });
   }));
 
+  /* --------------------- Video Resmi (YouTube kanal pemerintah) --------------------- */
+
+  app.get('/api/video-resmi', auth, h(async (req, res) => {
+    const kelola = can(req.me!.role, 'info.manage');
+    const r = await daftarVideoResmi(kelola && req.query.segar === '1');
+    const ids = r.kategori.flatMap((x) => x.videos.map((v) => v.id));
+    const { rows } = ids.length
+      ? await db.query('select video_id, segmen, durasi, lompat, posisi_terjauh from sdm_kajian_tonton where user_id = $1 and video_id = any($2)', [req.me!.id, ids])
+      : { rows: [] as any[] };
+    const saya: Record<string, ReturnType<typeof statusTonton>> = {};
+    for (const x of rows) saya[x.video_id] = statusTonton({ segmen: x.segmen, durasi: x.durasi, lompat: x.lompat, posisiTerjauh: x.posisi_terjauh });
+    res.json({ kategori: r.kategori, diperbarui: new Date(r.dibaca).toISOString(), sumber: kelola ? r.status : [], saya });
+  }));
+
   /** Catatan menonton dari pemutar: dikirim saat video dibuka, berkala selama diputar, dan saat ditutup. */
   app.post('/api/kajian/tonton', auth, h(async (req, res) => {
     const me = req.me!;
     const videoId = String(req.body?.videoId || '');
     if (!/^[\w-]{11}$/.test(videoId)) fail(400, 'Video tidak dikenal.');
-    const k = await daftarKajian(false);
-    const kat = k.kategori.find((x) => x.videos.some((v) => v.id === videoId));
-    if (!kat) fail(400, 'Video tidak ada di daftar kajian.');
+    // Video boleh dari menu Kajian atau menu Video Resmi.
+    const [k, r] = await Promise.all([daftarKajian(false), daftarVideoResmi(false)]);
+    const kat = [...k.kategori, ...r.kategori].find((x) => x.videos.some((v) => v.id === videoId));
+    if (!kat) fail(400, 'Video tidak ada di daftar kajian atau video resmi.');
     const bawaan = kat!.videos.find((v) => v.id === videoId)?.detik || 0;
     const durasiKirim = Math.round(num(req.body?.durasi));
     const segmenKirim = String(req.body?.segmen || '').replace(/[^01]/g, '0');
@@ -964,8 +980,9 @@ export function createApp(db: Db) {
   }));
 
   /** Rekap progres menonton seluruh pegawai yang punya akun (khusus Kepala Sekolah). */
-  app.get('/api/kajian/progres', auth, need('kajian.pantau'), h(async (_req, res) => {
-    const k = await daftarKajian(false);
+  app.get('/api/kajian/progres', auth, need('kajian.pantau'), h(async (req, res) => {
+    // ?menu=resmi → progres menu Video Resmi; selain itu menu Kajian.
+    const k = req.query.menu === 'resmi' ? await daftarVideoResmi(false) : await daftarKajian(false);
     const { rows: pegawai } = await db.query(
       `select p.id, p.nama, p.jenis, p.user_id from sdm_pegawai p where p.aktif and p.user_id is not null order by p.urutan, p.nama`,
     );

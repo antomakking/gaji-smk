@@ -111,7 +111,7 @@ export function bacaFeed(xml: string): VideoKajian[] {
   return out;
 }
 
-async function ambilTeks(url: string, ms = 6000) {
+export async function ambilTeks(url: string, ms = 6000) {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), ms);
   try {
@@ -138,10 +138,10 @@ async function apiJson(url: string) {
   return j;
 }
 
-async function lewatApi(playlistId: string, key: string): Promise<VideoKajian[]> {
+export async function lewatApi(playlistId: string, key: string, halamanMaks = 6): Promise<VideoKajian[]> {
   const ids: string[] = [];
   let halaman = '';
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < halamanMaks; i++) {
     const q = new URLSearchParams({ part: 'contentDetails', maxResults: '50', playlistId, key });
     if (halaman) q.set('pageToken', halaman);
     const j = await apiJson(`https://www.googleapis.com/youtube/v3/playlistItems?${q}`);
