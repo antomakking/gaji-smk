@@ -33,7 +33,8 @@ function hitung(p: Pegawai, videoIds: string[]) {
 }
 
 /** Rekap progres menonton kajian per pegawai (khusus Kepala Sekolah). */
-export default function ProgresKajian() {
+export default function ProgresKajian({ menu = 'kajian' }: { menu?: 'kajian' | 'resmi' }) {
+  const nama = menu === 'resmi' ? 'video resmi' : 'kajian';
   const [data, setData] = useState<Resp | null>(null);
   const [gagal, setGagal] = useState(false);
   const [kat, setKat] = useState('semua');
@@ -41,7 +42,7 @@ export default function ProgresKajian() {
   const [urut, setUrut] = useState<'full' | 'nama' | 'terakhir'>('full');
   const [detail, setDetail] = useState<Pegawai | null>(null);
 
-  useEffect(() => { api<Resp>('/kajian/progres').then(setData).catch(() => setGagal(true)); }, []);
+  useEffect(() => { api<Resp>(`/kajian/progres${menu === 'resmi' ? '?menu=resmi' : ''}`).then(setData).catch(() => setGagal(true)); }, [menu]);
 
   const daftarKat = useMemo(() => (data?.kategori || []).filter((k) => kat === 'semua' || k.id === kat), [data, kat]);
   const videoIds = useMemo(() => daftarKat.flatMap((k) => k.videos.map((v) => v.id)), [daftarKat]);
@@ -65,7 +66,7 @@ export default function ProgresKajian() {
     <div>
       {/* Pilihan kategori */}
       <div className="mb-3 flex flex-wrap gap-1.5">
-        {[{ id: 'semua', judul: 'Semua kategori' }, ...data.kategori].map((k) => (
+        {[{ id: 'semua', judul: menu === 'resmi' ? 'Semua kanal' : 'Semua kategori' }, ...data.kategori].map((k) => (
           <button key={k.id} type="button" onClick={() => setKat(k.id)} aria-pressed={kat === k.id}
             className={cn('rounded-full border px-3 py-1.5 text-xs font-semibold', kat === k.id ? 'border-ink bg-ink text-white' : 'border-line bg-white text-slate-600 hover:bg-slate-50')}>
             {k.judul}
@@ -77,7 +78,7 @@ export default function ProgresKajian() {
       <div className="mb-4 rounded-[22px] bg-ink p-4 text-white">
         <div className="flex items-center gap-2">
           <Users className="h-4 w-4 text-gold" />
-          <p className="m-0 text-sm font-bold">{pernah} dari {data.pegawai.length} pegawai sudah membuka kajian</p>
+          <p className="m-0 text-sm font-bold">{pernah} dari {data.pegawai.length} pegawai sudah membuka {nama}</p>
         </div>
         <p className="m-0 mt-0.5 text-xs text-sub">{videoIds.length} video {kat === 'semua' ? 'di semua kategori' : `di ${daftarKat[0]?.judul}`}</p>
         <div className="mt-3 grid grid-cols-4 gap-2 text-center">
@@ -131,7 +132,7 @@ export default function ProgresKajian() {
         </ul>
       )}
 
-      <Modal open={!!detail} onClose={() => setDetail(null)} wide title={detail ? `Progres kajian · ${detail.nama}` : ''}>
+      <Modal open={!!detail} onClose={() => setDetail(null)} wide title={detail ? `Progres ${nama} · ${detail.nama}` : ''}>
         {detail && daftarKat.map((k) => (
           <div key={k.id} className="mb-4 last:mb-0">
             <p className="m-0 mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-500">{k.judul}</p>
