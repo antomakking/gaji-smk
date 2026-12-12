@@ -23,7 +23,7 @@ SIM Pegawai membaca `kaldik-sinkron.json` dari situs Kalender Pendidikan (https:
 |---|---|
 | Libur untuk semua kelas (X, XI, XII) atau libur nasional | Bukan hari kerja: tidak dihitung alpa/terlambat, absen mandiri ditutup, izin/cuti tidak mengisi hari itu, uang kehadiran mengikuti jumlah hari kerja |
 | Libur sebagian kelas | Guru tetap masuk; JP kelas yang libur tidak dihitung dan tidak perlu guru pengganti |
-| Asesmen/ujian/sumatif/UKK, PKL, MPLS, Class Meeting, Pesantren Ramadhan | Guru tetap masuk; JP kelas sasarannya tidak dihitung (bisa diubah: "tetap dihitung") dan tidak perlu guru pengganti |
+| Asesmen/ujian/sumatif/UKK, PKL, MPLS, Class Meeting, Pesantren Ramadhan | Guru tetap masuk; JP kelas sasarannya tetap dihitung sesuai jadwal (bisa diubah di Pengaturan menjadi "tidak dihitung") dan tidak perlu guru pengganti |
 | Guru Non Induk | Hanya wajib hadir pada hari yang ada JP mengajarnya setelah disesuaikan kaldik |
 
 Kelas 7–9 di jadwal tidak diatur kaldik SMK. Aturan ada di `src/shared/kaldik.ts`.

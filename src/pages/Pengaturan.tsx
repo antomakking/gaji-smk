@@ -177,8 +177,8 @@ function KaldikCard({ s, setS }: { s: Settings; setS: (s: Settings) => void }) {
         <Field label="JP mengajar saat kelas ujian/PKL/MPLS" className="sm:col-span-3"
           hint="Saat kelas sedang ujian atau tidak ada KBM reguler, guru tetap wajib hadir. Pilihan ini menentukan apakah jam pelajaran kelas itu tetap masuk honor JP.">
           <Select value={k.hitungJpSaatUjian ? '1' : '0'} onChange={(e) => setK({ hitungJpSaatUjian: e.target.value === '1' })}>
+            <option value="1">Tetap dihitung — JP sesuai jadwal walau kelas sedang ujian (bawaan)</option>
             <option value="0">Tidak dihitung — hanya JP kelas yang benar-benar belajar</option>
-            <option value="1">Tetap dihitung — JP sesuai jadwal walau kelas sedang ujian</option>
           </Select>
         </Field>
         <div className="sm:col-span-3 text-[11px] text-slate-500 space-y-1">

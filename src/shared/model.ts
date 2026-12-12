@@ -226,7 +226,7 @@ export const DEFAULT_SETTINGS: Settings = {
   jamPulang: '16:00',
   hariKerja: [1, 2, 3, 4, 5, 6],
   hariLibur: [],
-  kaldik: { aktif: true, url: 'https://kaldik.smk.iqis.sch.id/kaldik-sinkron.json', hitungJpSaatUjian: false },
+  kaldik: { aktif: true, url: 'https://kaldik.smk.iqis.sch.id/kaldik-sinkron.json', hitungJpSaatUjian: true },
   absenMandiri: true,
   batasCutiHari: 5,
   // SMK IT Ibnul Qayyim Makassar, Jl. Goa Ria Taman Bunga 2 (Google Maps)
