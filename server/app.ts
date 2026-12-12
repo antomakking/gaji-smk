@@ -17,6 +17,7 @@ import { jpHari, sesiHari, sibukPada, type SlotJadwal } from '../src/shared/jadw
 import { bacaKaldik, bangunKalender, jpEfektif, kelasBelajar, type KalenderKaldik, type KegiatanKaldik } from '../src/shared/kaldik';
 import { sapaan } from '../src/shared/sapaan';
 import { daftarKajian } from './kajian';
+import { AMBANG_LOMPAT, gabungSegmen, jumlahPotongan, statusTonton } from '../src/shared/kajian';
 import { KATEGORI_INFO, infoOut, segarkanInfo, simpanInfo, statusInfo, type KategoriInfo } from './info';
 
 const SESSION_DAYS = 7;
@@ -919,7 +920,70 @@ export function createApp(db: Db) {
     // Daftar video dibaca ulang paling sering sekali per jam; Kepala Sekolah dapat memaksa (?segar=1).
     const kelola = can(req.me!.role, 'info.manage');
     const k = await daftarKajian(kelola && req.query.segar === '1');
-    res.json({ kategori: k.kategori, diperbarui: new Date(k.dibaca).toISOString(), sumber: kelola ? k.status : [] });
+    // Progres menonton akun ini sendiri (untuk tanda di daftar video).
+    const { rows } = await db.query('select video_id, segmen, durasi, lompat, posisi_terjauh from sdm_kajian_tonton where user_id = $1', [req.me!.id]);
+    const saya: Record<string, ReturnType<typeof statusTonton>> = {};
+    for (const r of rows) saya[r.video_id] = statusTonton({ segmen: r.segmen, durasi: r.durasi, lompat: r.lompat, posisiTerjauh: r.posisi_terjauh });
+    res.json({ kategori: k.kategori, diperbarui: new Date(k.dibaca).toISOString(), sumber: kelola ? k.status : [], saya });
+  }));
+
+  /** Catatan menonton dari pemutar: dikirim saat video dibuka, berkala selama diputar, dan saat ditutup. */
+  app.post('/api/kajian/tonton', auth, h(async (req, res) => {
+    const me = req.me!;
+    const videoId = String(req.body?.videoId || '');
+    if (!/^[\w-]{11}$/.test(videoId)) fail(400, 'Video tidak dikenal.');
+    const k = await daftarKajian(false);
+    const kat = k.kategori.find((x) => x.videos.some((v) => v.id === videoId));
+    if (!kat) fail(400, 'Video tidak ada di daftar kajian.');
+    const bawaan = kat!.videos.find((v) => v.id === videoId)?.detik || 0;
+    const durasiKirim = Math.round(num(req.body?.durasi));
+    const segmenKirim = String(req.body?.segmen || '').replace(/[^01]/g, '0');
+    const posisi = Math.max(0, Math.round(num(req.body?.posisi)));
+    const lompatBaru = Math.min(50, Math.max(0, Math.round(num(req.body?.lompat))));
+    const buka = req.body?.buka === true ? 1 : 0;
+    await tx(db, async (c) => {
+      const { rows } = await c.query('select * from sdm_kajian_tonton where user_id = $1 and video_id = $2 for update', [me.id, videoId]);
+      const lama = rows[0];
+      const durasi = durasiKirim > 0 && durasiKirim <= 36000 ? durasiKirim : lama?.durasi || bawaan;
+      const segmen = durasi > 0 ? gabungSegmen(lama?.segmen || '', segmenKirim.slice(0, jumlahPotongan(durasi)), durasi) : '';
+      const terjauh = Math.min(durasi || posisi, Math.max(lama?.posisi_terjauh || 0, posisi));
+      if (lama) {
+        await c.query(
+          `update sdm_kajian_tonton set durasi = $3, segmen = $4, posisi_terjauh = $5, lompat = lompat + $6, dibuka = dibuka + $7, kategori = $8, terakhir_at = now()
+           where user_id = $1 and video_id = $2`,
+          [me.id, videoId, durasi, segmen, terjauh, lompatBaru, buka, kat!.id],
+        );
+      } else {
+        await c.query(
+          `insert into sdm_kajian_tonton (user_id, video_id, kategori, durasi, segmen, posisi_terjauh, lompat, dibuka) values ($1,$2,$3,$4,$5,$6,$7,$8)`,
+          [me.id, videoId, kat!.id, durasi, segmen, terjauh, lompatBaru, Math.max(1, buka)],
+        );
+      }
+    });
+    res.json({ ok: true });
+  }));
+
+  /** Rekap progres menonton seluruh pegawai yang punya akun (khusus Kepala Sekolah). */
+  app.get('/api/kajian/progres', auth, need('kajian.pantau'), h(async (_req, res) => {
+    const k = await daftarKajian(false);
+    const { rows: pegawai } = await db.query(
+      `select p.id, p.nama, p.jenis, p.user_id from sdm_pegawai p where p.aktif and p.user_id is not null order by p.urutan, p.nama`,
+    );
+    const { rows } = await db.query('select * from sdm_kajian_tonton');
+    const perAkun = new Map<string, Record<string, unknown>>();
+    for (const r of rows) {
+      const m = perAkun.get(r.user_id) || {};
+      m[r.video_id] = {
+        ...statusTonton({ segmen: r.segmen, durasi: r.durasi, lompat: r.lompat, posisiTerjauh: r.posisi_terjauh }),
+        dibuka: r.dibuka, lompat: r.lompat, terakhir: r.terakhir_at,
+      };
+      perAkun.set(r.user_id, m);
+    }
+    res.json({
+      kategori: k.kategori.map((x) => ({ id: x.id, judul: x.judul, videos: x.videos.map((v) => ({ id: v.id, judul: v.judul, detik: v.detik })) })),
+      pegawai: pegawai.map((p) => ({ id: p.id, nama: p.nama, jenis: p.jenis, tonton: perAkun.get(p.user_id) || {} })),
+      ambangLompat: AMBANG_LOMPAT,
+    });
   }));
 
   app.post('/api/info', auth, need('info.manage'), h(async (req, res) => {

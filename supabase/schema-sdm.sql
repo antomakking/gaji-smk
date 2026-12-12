@@ -234,6 +234,22 @@ create table if not exists sdm_info (
 );
 create index if not exists sdm_info_terbit_idx on sdm_info (tampil, terbit_at desc nulls last);
 
+-- Progres menonton menu Kajian IQIS TV (satu baris per akun per video); hanya dibaca Kepala Sekolah lewat server.
+-- segmen: potongan 5 detik ('1' = sudah diputar); lompat: jumlah lompatan maju > 15 detik.
+create table if not exists sdm_kajian_tonton (
+  user_id text not null,
+  video_id text not null,
+  kategori text not null default '',
+  durasi integer not null default 0,
+  segmen text not null default '',
+  posisi_terjauh integer not null default 0,
+  lompat integer not null default 0,
+  dibuka integer not null default 0,
+  pertama_at timestamptz not null default now(),
+  terakhir_at timestamptz not null default now(),
+  primary key (user_id, video_id)
+);
+
 -- Ringkasan pegawai untuk dibaca SIM Sarpras (tanpa data gaji & data pribadi sensitif).
 create or replace view sdm_v_pegawai_ringkas with (security_invoker = true) as
   select p.id, p.user_id, p.nama, p.jenis, p.status_pegawai, p.jabatan, p.tugas_tambahan, p.niy, p.email, p.no_hp, p.aktif
@@ -251,5 +267,6 @@ alter table sdm_logs enable row level security;
 alter table sdm_jadwal enable row level security;
 alter table sdm_saran enable row level security;
 alter table sdm_info enable row level security;
+alter table sdm_kajian_tonton enable row level security;
 alter table sarpras_users enable row level security;
 alter table sarpras_stores enable row level security;

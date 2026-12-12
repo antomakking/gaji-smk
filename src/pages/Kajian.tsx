@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  MonitorPlay, Play, ExternalLink, RefreshCw, CheckCircle2, AlertTriangle, BookOpenText, HeartHandshake, ChevronLeft, ChevronRight, ListVideo, Check,
+  MonitorPlay, Play, RefreshCw, CheckCircle2, AlertTriangle, BookOpenText, HeartHandshake, ChevronLeft, ChevronRight, ListVideo, Check, BarChart3,
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useApp } from '../lib/app';
-import { Button, Card, Empty, Modal, PageHeader, Spinner, cn, fmtWaktu } from '../components/ui';
+import { Badge, Button, Card, Empty, Modal, PageHeader, Spinner, cn, fmtWaktu } from '../components/ui';
+import PemutarKajian from '../components/PemutarKajian';
+import ProgresKajian, { WARNA_TONTON } from '../components/ProgresKajian';
+import { LABEL_TONTON, type StatusTonton } from '../shared/kajian';
 
 type Video = { id: string; judul: string; detik: number | null; terbit: string | null; ditonton: number | null };
 type Kategori = { id: string; judul: string; kitab: string; pemateri: string; deskripsi: string; playlistId: string; videos: Video[] };
 type Sumber = { kategori: string; ok: boolean; pesan: string };
-type Resp = { kategori: Kategori[]; diperbarui: string | null; sumber: Sumber[] };
+type Resp = { kategori: Kategori[]; diperbarui: string | null; sumber: Sumber[]; saya?: Record<string, { status: StatusTonton; persen: number }> };
 /** Video dengan nomor bagian: bagian 1 = video paling awal di playlist. */
 type Item = Video & { bagian: number };
 
@@ -20,7 +23,6 @@ const GAYA: Record<string, { icon: typeof BookOpenText; kotak: string; teks: str
 const gaya = (id: string) => GAYA[id] || GAYA['manhaj-salaf'];
 
 const thumb = (id: string) => `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
-const tontonUrl = (id: string, playlistId?: string) => `https://www.youtube.com/watch?v=${id}${playlistId ? `&list=${playlistId}` : ''}`;
 const tglWita = (t: string) => new Date(t).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Makassar' });
 
 /** 4124 → "1 j 8 mnt", 3000 → "50 mnt", 26 → "26 dtk". */
@@ -36,22 +38,18 @@ function totalJam(videos: Video[]) {
   return s >= 3600 ? `±${Math.round(s / 3600)} jam` : `±${Math.round(s / 60)} mnt`;
 }
 
-/* Tanda "sudah ditonton" disimpan di perangkat ini saja (tanpa tabel baru). */
-const kunciTonton = (userId: string) => `sdm_kajian_ditonton_${userId}`;
-function bacaTonton(userId: string): Set<string> {
-  try { return new Set(JSON.parse(localStorage.getItem(kunciTonton(userId)) || '[]')); } catch { return new Set(); }
-}
 
 /** Menu Kajian: video kajian IQIS TV per kategori (playlist), diputar langsung di aplikasi. */
 export default function KajianPage() {
-  const { user, can } = useApp();
+  const { can } = useApp();
   const kelola = can('info.manage');
+  const pantau = can('kajian.pantau');
+  const [tab, setTab] = useState<'video' | 'progres'>('video');
   const [data, setData] = useState<Resp | null>(null);
   const [gagal, setGagal] = useState(false);
   const [aktif, setAktif] = useState('');
   const [urut, setUrut] = useState<'awal' | 'terbaru'>('awal');
   const [putar, setPutar] = useState<{ kat: Kategori; item: Item } | null>(null);
-  const [tonton, setTonton] = useState(() => bacaTonton(user.id));
   const [segar, setSegar] = useState(false);
 
   const load = useCallback((paksa = false) => api<Resp>(`/kajian${paksa ? '?segar=1' : ''}`)
@@ -69,13 +67,8 @@ export default function KajianPage() {
   const terbaru = items.reduce<Item | undefined>((a, b) => (!a || b.bagian > a.bagian ? b : a), undefined);
   const pertama = items.find((i) => i.bagian === 1);
 
-  const buka = (item: Item) => {
-    if (!kat) return;
-    setPutar({ kat, item });
-    const s = new Set(tonton); s.add(item.id);
-    setTonton(s);
-    try { localStorage.setItem(kunciTonton(user.id), JSON.stringify([...s])); } catch { /* penyimpanan penuh/dimatikan */ }
-  };
+  const buka = (item: Item) => { if (kat) setPutar({ kat, item }); };
+  const tutup = useCallback(() => { setPutar(null); setTimeout(() => load(), 800); }, [load]);
   const geser = (arah: 1 | -1) => {
     if (!putar) return;
     const n = putar.item.bagian + arah;
@@ -89,9 +82,20 @@ export default function KajianPage() {
     <div>
       <PageHeader icon={MonitorPlay} kicker="Lainnya" title="Kajian IQIS TV"
         desc="Kajian ilmiah dari kanal YouTube resmi sekolah, IQIS TV. Pilih kategori, lalu ketuk video untuk menonton."
-        actions={kelola ? <Button variant="secondary" loading={segar} onClick={perbarui}><RefreshCw className="w-4 h-4" /> Perbarui</Button> : undefined} />
+        actions={kelola && tab === 'video' ? <Button variant="secondary" loading={segar} onClick={perbarui}><RefreshCw className="w-4 h-4" /> Perbarui</Button> : undefined} />
 
-      {!data ? (
+      {pantau && (
+        <div className="mb-4 flex rounded-2xl border border-line bg-white p-1 text-sm font-semibold">
+          {([['video', 'Video kajian', MonitorPlay], ['progres', 'Progres pegawai', BarChart3]] as const).map(([v, l, Ikon]) => (
+            <button key={v} type="button" onClick={() => setTab(v)} aria-pressed={tab === v}
+              className={cn('flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2', tab === v ? 'bg-ink text-white' : 'text-slate-600 hover:bg-slate-50')}>
+              <Ikon className="h-4 w-4" /> {l}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {pantau && tab === 'progres' ? <ProgresKajian /> : !data ? (
         <Card>{gagal ? <Empty>Daftar kajian belum bisa dimuat. Periksa koneksi lalu buka lagi menu ini.</Empty> : <Spinner label="Memuat daftar kajian…" />}</Card>
       ) : (
         <>
@@ -141,10 +145,6 @@ export default function KajianPage() {
                       Mulai dari bagian 1
                     </button>
                   )}
-                  <a href={`https://www.youtube.com/playlist?list=${kat.playlistId}`} target="_blank" rel="noopener noreferrer"
-                    className="ml-auto inline-flex items-center gap-1 self-center text-xs font-bold text-gold">
-                    Playlist di YouTube <ExternalLink className="h-3.5 w-3.5" />
-                  </a>
                 </div>
               </div>
 
@@ -175,10 +175,15 @@ export default function KajianPage() {
                           )}
                         </span>
                         <span className="min-w-0 flex-1 py-0.5">
-                          <span className="flex items-center gap-1.5">
+                          <span className="flex flex-wrap items-center gap-1.5">
                             <span className="text-[13px] font-extrabold text-ink">Bagian {v.bagian}</span>
                             {v.bagian === terbaru?.bagian && <span className="rounded-md bg-gold px-1.5 py-0.5 text-[10px] font-extrabold text-ink">Terbaru</span>}
-                            {tonton.has(v.id) && <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-emerald-700"><Check className="h-3 w-3" /> Ditonton</span>}
+                            {data.saya?.[v.id] && (
+                              <Badge color={WARNA_TONTON[data.saya[v.id].status].badge} className="text-[10px]">
+                                {data.saya[v.id].status === 'full' && <Check className="h-3 w-3" />}
+                                {LABEL_TONTON[data.saya[v.id].status]} · {data.saya[v.id].persen}%
+                              </Badge>
+                            )}
                           </span>
                           <span className="mt-0.5 block text-xs leading-snug text-slate-600 line-clamp-2 break-words">{v.judul}</span>
                           <span className="mt-1 block text-[11px] text-slate-500">
@@ -209,26 +214,17 @@ export default function KajianPage() {
         </>
       )}
 
-      <Modal open={!!putar} onClose={() => setPutar(null)} wide
+      <Modal open={!!putar} onClose={tutup} wide
         title={putar ? `${putar.kat.judul} · Bagian ${putar.item.bagian}` : ''}
         footer={putar && (
           <>
             <Button variant="secondary" disabled={putar.item.bagian <= 1} onClick={() => geser(-1)}><ChevronLeft className="w-4 h-4" /> Sebelumnya</Button>
             <Button variant="secondary" disabled={putar.item.bagian >= putar.kat.videos.length} onClick={() => geser(1)}>Berikutnya <ChevronRight className="w-4 h-4" /></Button>
-            <a href={tontonUrl(putar.item.id, putar.kat.playlistId)} target="_blank" rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-700 px-3.5 py-2 text-sm font-semibold text-white hover:bg-brand-800">
-              <ExternalLink className="w-4 h-4" /> Buka di YouTube
-            </a>
           </>
         )}>
         {putar && (
           <div>
-            <div className="relative -mx-5 -mt-5 mb-3 aspect-video bg-black sm:mx-0 sm:mt-0 sm:overflow-hidden sm:rounded-xl">
-              <iframe key={putar.item.id} className="absolute inset-0 h-full w-full"
-                src={`https://www.youtube-nocookie.com/embed/${putar.item.id}?rel=0&modestbranding=1&playsinline=1&autoplay=1`}
-                title={putar.item.judul} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
-            </div>
+            <PemutarKajian key={putar.item.id} videoId={putar.item.id} judul={putar.item.judul} />
             <p className="m-0 text-sm font-semibold text-slate-800 break-words">{putar.item.judul}</p>
             <p className="m-0 mt-1 text-xs text-slate-500">
               {[putar.kat.pemateri, putar.item.terbit && tglWita(putar.item.terbit), durasi(putar.item.detik)].filter(Boolean).join(' · ')}
