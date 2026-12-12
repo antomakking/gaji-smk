@@ -199,7 +199,7 @@ export const DEFAULT_SETTINGS: Settings = {
     '3': { masuk: '07:00', pulang: '16:00' },
     '4': { masuk: '07:00', pulang: '16:00' },
     '5': { masuk: '07:00', pulang: '16:00' },
-    '6': { masuk: '07:30', pulang: '11:30' },
+    '6': { masuk: '07:30', pulang: '11:00' },
   },
   jamMasuk: '07:00',
   toleransiMenit: 0,
