@@ -4,10 +4,10 @@ import {
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useApp } from '../lib/app';
-import { Button, Card, Empty, Modal, PageHeader, Spinner, cn, fmtWaktu } from '../components/ui';
+import { Badge, Button, Card, Empty, Modal, PageHeader, Spinner, cn, fmtWaktu } from '../components/ui';
 import PemutarKajian from '../components/PemutarKajian';
-import ProgresKajian from '../components/ProgresKajian';
-import type { StatusTonton } from '../shared/kajian';
+import ProgresKajian, { WARNA_TONTON } from '../components/ProgresKajian';
+import { LABEL_TONTON, type StatusTonton } from '../shared/kajian';
 
 type Video = { id: string; judul: string; detik: number | null; terbit: string | null; ditonton: number | null };
 type Kategori = { id: string; judul: string; kitab: string; pemateri: string; deskripsi: string; playlistId: string; videos: Video[] };
@@ -175,11 +175,15 @@ export default function KajianPage() {
                           )}
                         </span>
                         <span className="min-w-0 flex-1 py-0.5">
-                          <span className="flex items-center gap-1.5">
+                          <span className="flex flex-wrap items-center gap-1.5">
                             <span className="text-[13px] font-extrabold text-ink">Bagian {v.bagian}</span>
                             {v.bagian === terbaru?.bagian && <span className="rounded-md bg-gold px-1.5 py-0.5 text-[10px] font-extrabold text-ink">Terbaru</span>}
-                            {data.saya?.[v.id]?.status === 'full' && <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-emerald-700"><Check className="h-3 w-3" /> Selesai</span>}
-                            {data.saya?.[v.id] && data.saya[v.id].status !== 'full' && <span className="text-[10px] font-semibold text-slate-500">Ditonton {data.saya[v.id].persen}%</span>}
+                            {data.saya?.[v.id] && (
+                              <Badge color={WARNA_TONTON[data.saya[v.id].status].badge} className="text-[10px]">
+                                {data.saya[v.id].status === 'full' && <Check className="h-3 w-3" />}
+                                {LABEL_TONTON[data.saya[v.id].status]} · {data.saya[v.id].persen}%
+                              </Badge>
+                            )}
                           </span>
                           <span className="mt-0.5 block text-xs leading-snug text-slate-600 line-clamp-2 break-words">{v.judul}</span>
                           <span className="mt-1 block text-[11px] text-slate-500">

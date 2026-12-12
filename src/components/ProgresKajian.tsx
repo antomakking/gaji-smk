@@ -11,7 +11,7 @@ type Resp = { kategori: Kat[]; pegawai: Pegawai[] };
 type Kunci = StatusTonton | 'belum';
 
 const URUTAN: Kunci[] = ['full', 'skip', 'sebagian', 'buka', 'belum'];
-const WARNA: Record<Kunci, { bar: string; badge: string; titik: string }> = {
+export const WARNA_TONTON: Record<Kunci, { bar: string; badge: string; titik: string }> = {
   full: { bar: 'bg-emerald-500', badge: 'green', titik: 'bg-emerald-500' },
   skip: { bar: 'bg-amber-400', badge: 'amber', titik: 'bg-amber-400' },
   sebagian: { bar: 'bg-sky-400', badge: 'sky', titik: 'bg-sky-400' },
@@ -84,7 +84,7 @@ export default function ProgresKajian() {
           {(['full', 'skip', 'sebagian', 'buka'] as const).map((k) => (
             <div key={k} className="rounded-xl bg-white/5 px-1 py-2">
               <div className="text-lg font-extrabold num">{total[k]}</div>
-              <div className="flex items-center justify-center gap-1 text-[10px] text-sub"><span className={cn('h-1.5 w-1.5 rounded-full', WARNA[k].titik)} />{LABEL_TONTON[k]}</div>
+              <div className="flex items-center justify-center gap-1 text-[10px] text-sub"><span className={cn('h-1.5 w-1.5 rounded-full', WARNA_TONTON[k].titik)} />{LABEL_TONTON[k]}</div>
             </div>
           ))}
         </div>
@@ -118,11 +118,11 @@ export default function ProgresKajian() {
                   <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
                 </div>
                 <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-slate-100" aria-hidden>
-                  {URUTAN.map((k) => n[k] > 0 && <span key={k} className={WARNA[k].bar} style={{ width: `${(n[k] / Math.max(1, videoIds.length)) * 100}%` }} />)}
+                  {URUTAN.map((k) => n[k] > 0 && <span key={k} className={WARNA_TONTON[k].bar} style={{ width: `${(n[k] / Math.max(1, videoIds.length)) * 100}%` }} />)}
                 </div>
                 <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-600">
                   {URUTAN.map((k) => (k !== 'belum' || n.belum < videoIds.length) && (
-                    <span key={k} className="inline-flex items-center gap-1"><span className={cn('h-1.5 w-1.5 rounded-full', WARNA[k].titik)} />{LABEL_TONTON[k]} <b className="num">{n[k]}</b></span>
+                    <span key={k} className="inline-flex items-center gap-1"><span className={cn('h-1.5 w-1.5 rounded-full', WARNA_TONTON[k].titik)} />{LABEL_TONTON[k]} <b className="num">{n[k]}</b></span>
                   ))}
                 </div>
               </button>
@@ -146,14 +146,14 @@ export default function ProgresKajian() {
                       <p className="m-0 text-xs leading-snug text-slate-700 line-clamp-2 break-words">{v.judul}</p>
                       {t && (
                         <>
-                          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className={cn('h-full', WARNA[kunci].bar)} style={{ width: `${t.persen}%` }} /></div>
+                          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className={cn('h-full', WARNA_TONTON[kunci].bar)} style={{ width: `${t.persen}%` }} /></div>
                           <p className="m-0 mt-0.5 text-[11px] text-slate-500">
                             Diputar {t.persen}% · dibuka {t.dibuka}×{t.lompat ? ` · melompat ${t.lompat}×` : ''} · {tglWita(t.terakhir)}
                           </p>
                         </>
                       )}
                     </div>
-                    <Badge color={WARNA[kunci].badge} className="shrink-0">{LABEL_TONTON[kunci]}</Badge>
+                    <Badge color={WARNA_TONTON[kunci].badge} className="shrink-0">{LABEL_TONTON[kunci]}</Badge>
                   </li>
                 );
               })}
