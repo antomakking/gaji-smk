@@ -670,9 +670,9 @@ export function createApp(db: Db) {
     }
     if (cur?.jam_masuk) fail(400, `${sapaan(me.jenisKelamin)} sudah absen masuk pukul ${cur.jam_masuk}.`);
     const rapi = req.body?.pakaianRapi === 'YA' ? 'YA' : req.body?.pakaianRapi === 'TIDAK' ? 'TIDAK' : '';
-    if (!rapi) fail(400, `Jawab dulu: apakah hari ini ${sapaan(me.jenisKelamin)} menggunakan seragam rapi dan sepatu sesuai aturan?`);
+    if (!rapi) fail(400, `Jawab dulu: apakah hari ini ${sapaan(me.jenisKelamin)} menggunakan seragam dengan rapi, ID pegawai dan sepatu sesuai aturan?`);
     const alasanPakaian = rapi === 'TIDAK' ? str(req.body?.alasanPakaian, 300) : '';
-    if (rapi === 'TIDAK' && !alasanPakaian) fail(400, 'Tuliskan alasan belum menggunakan seragam rapi/sepatu sesuai aturan.');
+    if (rapi === 'TIDAK' && !alasanPakaian) fail(400, 'Tuliskan alasan seragam, ID pegawai atau sepatu belum sesuai aturan.');
     if (cur && !STATUS_HADIR[cur.status as StatusHadir]?.hadir) fail(400, `Hari ini tercatat ${STATUS_HADIR[cur.status as StatusHadir]?.label}. Hubungi Kepala Sekolah bila keliru.`);
     const jk = jamKerjaHari(s, tanggal);
     if (jam >= jk.pulang) fail(400, `Absen masuk ditutup setelah pukul ${jk.pulang}. Hubungi Kepala Sekolah.`);
@@ -684,7 +684,7 @@ export function createApp(db: Db) {
          pakaian_rapi=$9, alasan_pakaian=$10, updated_at=now()`,
       [uid(), me.pegawaiId, tanggal, menit > 0 ? 'T' : 'H', jam, menit, str(req.body?.keterangan, 200), me.name, rapi, alasanPakaian],
     );
-    await log(me, 'Absen Mandiri', 'Masuk', me.name, `${tanggal} ${jam}${menit ? `, terlambat ${menit} menit` : ''}${lokasi}${rapi === 'TIDAK' ? `, seragam/sepatu tidak sesuai: ${alasanPakaian}` : ''}`);
+    await log(me, 'Absen Mandiri', 'Masuk', me.name, `${tanggal} ${jam}${menit ? `, terlambat ${menit} menit` : ''}${lokasi}${rapi === 'TIDAK' ? `, seragam/ID pegawai/sepatu tidak sesuai: ${alasanPakaian}` : ''}`);
     res.json({ ok: true, jam, menitTerlambat: menit });
   }));
 

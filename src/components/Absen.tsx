@@ -68,11 +68,11 @@ export function AbsenKartu({ d, reload, variant = 'card', className }: { d: any;
       </Modal>
       <Modal open={masuk} onClose={() => setMasuk(false)} title="Absen masuk"
         footer={<><Button variant="secondary" onClick={() => setMasuk(false)}>Batal</Button><Button onClick={() => absen('masuk')} loading={busy} disabled={!rapi || (rapi === 'TIDAK' && alasanPakaian.trim().length < 3)}>Simpan absen masuk</Button></>}>
-        <p className="text-sm font-medium text-slate-800">Saya hari ini menggunakan seragam rapi dan menggunakan sepatu sesuai aturan?</p>
+        <p className="text-sm font-medium text-slate-800">Saya hari ini menggunakan seragam dengan rapi, ID pegawai dan menggunakan sepatu sesuai aturan?</p>
         <YaTidak value={rapi} onChange={setRapi} />
         {rapi === 'TIDAK' && (
           <div className="mt-3">
-            <Field label="Alasan (wajib)" hint="Contoh: sepatu basah kehujanan, seragam sedang dicuci."><Textarea value={alasanPakaian} onChange={(e) => setAlasanPakaian(e.target.value)} maxLength={300} autoFocus /></Field>
+            <Field label="Alasan (wajib)" hint="Contoh: sepatu basah kehujanan, seragam sedang dicuci, ID pegawai tertinggal."><Textarea value={alasanPakaian} onChange={(e) => setAlasanPakaian(e.target.value)} maxLength={300} autoFocus /></Field>
           </div>
         )}
       </Modal>
@@ -180,8 +180,8 @@ export function AbsenKartu({ d, reload, variant = 'card', className }: { d: any;
                   <p className="text-xs text-slate-500">Dipotong {formatRp(h.menitTerlambat * settings.tarif.potonganTerlambatPerMenit)} kecuali ada udzur syar'i. <button className="text-brand-600 underline" onClick={() => setUdzur(true)}>Ajukan udzur</button></p>
                 )
               )}
-              {h.pakaianRapi === 'YA' && <p className="text-xs text-emerald-700">Seragam rapi & sepatu sesuai aturan</p>}
-              {h.pakaianRapi === 'TIDAK' && <p className="text-xs text-rose-700">Seragam/sepatu belum sesuai aturan: <span className="text-slate-600">{h.alasanPakaian}</span></p>}
+              {h.pakaianRapi === 'YA' && <p className="text-xs text-emerald-700">Seragam rapi, ID pegawai & sepatu sesuai aturan</p>}
+              {h.pakaianRapi === 'TIDAK' && <p className="text-xs text-rose-700">Seragam/ID pegawai/sepatu belum sesuai aturan: <span className="text-slate-600">{h.alasanPakaian}</span></p>}
               {h.jamPulang && <p className="text-sm text-slate-600">Pulang <b className="num">{h.jamPulang}</b> · {h.jpMengajar} JP mengajar</p>}
               {h.tadarus === 'YA' && <p className="text-xs text-emerald-700">Tadarus {h.tadarusJumlah} {h.tadarusSatuan === 'LEMBAR' ? 'lembar' : 'halaman'}</p>}
               {h.tadarus === 'TIDAK' && <p className="text-xs text-rose-700">Belum tadarus: <span className="text-slate-600">{h.alasanTadarus}</span></p>}
