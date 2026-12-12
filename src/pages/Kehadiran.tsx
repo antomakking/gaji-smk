@@ -4,6 +4,7 @@ import { api } from '../lib/api';
 import { useApp } from '../lib/app';
 import { Badge, Button, Card, Empty, Input, PageHeader, Select, Spinner, cn, fmtTanggal, run } from '../components/ui';
 import { AturJamTanggal } from '../components/JamKhusus';
+import { RekapPernyataan } from '../components/RekapPernyataan';
 import { HARI, STATUS_HADIR, STATUS_HADIR_KEYS, UDZUR_LABEL, formatRp, hitungTerlambat, jamKerjaHari, keteranganLibur, periodeDariTanggal, periodeInfo, type Kehadiran, type RekapHadir, type StatusHadir, type UdzurStatus } from '../shared/model';
 import { useSearchParams } from 'react-router-dom';
 import { Field, Modal, Progres, Textarea } from '../components/ui';
@@ -22,7 +23,7 @@ const shiftPeriode = (p: string, n: number) => {
 export default function KehadiranPage() {
   const { can } = useApp();
   const [sp] = useSearchParams();
-  const [tab, setTab] = useState<'harian' | 'rekap' | 'udzur' | 'saya'>(sp.get('tab') === 'udzur' && can('izin.approve') ? 'udzur' : can('hadir.view') ? 'harian' : 'saya');
+  const [tab, setTab] = useState<'harian' | 'rekap' | 'tadarus' | 'udzur' | 'saya'>(sp.get('tab') === 'udzur' && can('izin.approve') ? 'udzur' : sp.get('tab') === 'tadarus' && can('hadir.view') ? 'tadarus' : can('hadir.view') ? 'harian' : 'saya');
   return (
     <div>
       <PageHeader icon={CalendarCheck} kicker="Guru & Tendik" title="Kehadiran"
@@ -30,11 +31,13 @@ export default function KehadiranPage() {
       <div className="flex gap-1 mb-4 overflow-x-auto scroll-row shadow-[inset_0_-1px_0_var(--color-slate-200)]">
         {can('hadir.view') && <Tab on={tab === 'harian'} onClick={() => setTab('harian')}>Lembar harian</Tab>}
         {can('hadir.view') && <Tab on={tab === 'rekap'} onClick={() => setTab('rekap')}>Rekap periode</Tab>}
+        {can('hadir.view') && <Tab on={tab === 'tadarus'} onClick={() => setTab('tadarus')}>Tadarus & jawaban absen</Tab>}
         {can('izin.approve') && <Tab on={tab === 'udzur'} onClick={() => setTab('udzur')}>Udzur terlambat</Tab>}
         <Tab on={tab === 'saya'} onClick={() => setTab('saya')}>Kehadiran saya</Tab>
       </div>
       {tab === 'harian' && <LembarHarian />}
       {tab === 'rekap' && <Rekap />}
+      {tab === 'tadarus' && <RekapPernyataan />}
       {tab === 'udzur' && <Udzur />}
       {tab === 'saya' && <Saya />}
     </div>
