@@ -6,6 +6,7 @@ import {
 import { useApp } from '../lib/app';
 import { inisial, menuUntuk } from '../lib/menu';
 import { JENIS_IZIN, PRED_COLOR, doaHariIni } from '../lib/beranda';
+import { jumlahInfoBaru } from '../lib/info';
 import { sapaan, sapaanNama } from '../shared/sapaan';
 import { HARI, STATUS_SLIP, formatRp } from '../shared/model';
 import { AbsenKartu } from '../components/Absen';
@@ -24,7 +25,10 @@ export default function BerandaApp({ d, sarpras, reload }: { d: any; sarpras: an
   const hariStr = `${HARI[tgl.getDay()]}, ${fmtTanggal(d.tanggal, { day: 'numeric', month: 'long', year: 'numeric' })}`;
   const menunggu = t ? t.izinMenunggu + (t.udzurMenunggu || 0) : 0;
   const menu = menuUntuk(user, can).flatMap((g) => g.items).filter((i) => i.to !== '/');
-  const lencana: Record<string, number> = { '/izin': t?.izinMenunggu || 0, '/kehadiran': t?.udzurMenunggu || 0, '/saran': t?.saranBaru || 0 };
+  const lencana: Record<string, number> = {
+    '/izin': t?.izinMenunggu || 0, '/kehadiran': t?.udzurMenunggu || 0, '/saran': t?.saranBaru || 0, '/info': jumlahInfoBaru(user.id, d.infoTerbaru),
+  };
+  const teksLencana: Record<string, string> = { '/info': 'baru' };
 
   return (
     <div className="-mx-4">
@@ -102,7 +106,7 @@ export default function BerandaApp({ d, sarpras, reload }: { d: any; sarpras: an
               </span>
               {lencana[to] > 0 && (
                 <span className="absolute -top-[9px] left-1/2 -translate-x-1/2 rounded-lg bg-gold px-[7px] py-0.5 text-[9px] font-extrabold whitespace-nowrap text-ink">
-                  {lencana[to]} menunggu
+                  {lencana[to]} {teksLencana[to] || 'menunggu'}
                 </span>
               )}
             </span>

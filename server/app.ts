@@ -16,6 +16,7 @@ import { dayOfWeek, jarakMeter, tambahHari } from '../src/shared/model';
 import { jpHari, sesiHari, sibukPada, type SlotJadwal } from '../src/shared/jadwal';
 import { bacaKaldik, bangunKalender, jpEfektif, kelasBelajar, type KalenderKaldik, type KegiatanKaldik } from '../src/shared/kaldik';
 import { sapaan } from '../src/shared/sapaan';
+import { KATEGORI_INFO, infoOut, segarkanInfo, simpanInfo, statusInfo, type KategoriInfo } from './info';
 
 const SESSION_DAYS = 7;
 const COOKIE = 'sdm_sid';
@@ -898,6 +899,46 @@ export function createApp(db: Db) {
     res.json({ ok: true });
   }));
 
+  /* ------------------------- Info Kemendikdasmen (resmi) ------------------------ */
+
+  app.get('/api/info', auth, h(async (req, res) => {
+    const me = req.me!;
+    const kelola = can(me.role, 'info.manage');
+    // Baca ulang sumber resmi paling sering sekali per jam; Kepala Sekolah dapat memaksa (?segar=1).
+    await segarkanInfo(db, kelola && req.query.segar === '1').catch(() => undefined);
+    const { rows } = await db.query(
+      `select * from sdm_info where tampil order by coalesce(terbit_at, created_at) desc limit 300`,
+    );
+    res.json({ info: rows.map(infoOut), ...statusInfo() });
+  }));
+
+  app.post('/api/info', auth, need('info.manage'), h(async (req, res) => {
+    const me = req.me!;
+    const url = str(req.body?.url, 500);
+    let u: URL;
+    try { u = new URL(url); } catch { fail(400, 'Tautan tidak valid. Tempel tautan lengkap yang diawali https://'); }
+    if (u!.protocol !== 'https:') fail(400, 'Tautan harus diawali https://');
+    const judul = str(req.body?.judul, 300);
+    if (judul.length < 5) fail(400, 'Isi judul info minimal 5 huruf.');
+    const kategori = (KATEGORI_INFO as string[]).includes(req.body?.kategori) ? (req.body.kategori as KategoriInfo) : 'lainnya';
+    const terbit = isDate(req.body?.tanggal) ? `${req.body.tanggal}T12:00:00+08:00` : new Date().toISOString();
+    const n = await simpanInfo(db, {
+      sumber: 'manual', akun: str(req.body?.sumberNama, 100), kategori, judul, ringkasan: str(req.body?.ringkasan, 1000),
+      url: u!.toString(), terbitAt: terbit, tampil: true,
+    }, me.name);
+    if (!n) fail(400, 'Info dengan tautan ini sudah ada.');
+    await log(me, 'Info Kemendikdasmen', 'Tambah info', judul);
+    res.json({ ok: true });
+  }));
+
+  app.post('/api/info/:id/sembunyikan', auth, need('info.manage'), h(async (req, res) => {
+    const me = req.me!;
+    const { rows } = await db.query('update sdm_info set tampil = false where id = $1 returning judul', [req.params.id]);
+    if (!rows.length) fail(404, 'Info tidak ditemukan.');
+    await log(me, 'Info Kemendikdasmen', 'Sembunyikan info', rows[0].judul);
+    res.json({ ok: true });
+  }));
+
   /* ---------------------------------- Infal --------------------------------- */
 
   app.get('/api/infal', auth, h(async (req, res) => {
@@ -1358,6 +1399,8 @@ export function createApp(db: Db) {
       tanggal, periode, periodeInfo: info, hariKerjaHariIni: hariKerjaDalam(tanggal, tanggal, s, kal).length > 0, jamKerja: jamKerjaHari(s, tanggal),
       liburHariIni: keteranganLibur(s, tanggal, kal), kaldikHariIni: kal[tanggal] || null,
     };
+    // Waktu masuk 20 info terbaru, untuk lencana "baru" di beranda (dibandingkan dengan kunjungan terakhir di perangkat).
+    out.infoTerbaru = (await db.query('select created_at from sdm_info where tampil order by created_at desc limit 20').catch(() => ({ rows: [] as any[] }))).rows.map((r) => r.created_at);
 
     if (me.pegawaiId) {
       const hariIni = (await db.query('select * from sdm_kehadiran where pegawai_id=$1 and tanggal=$2', [me.pegawaiId, tanggal])).rows[0];
