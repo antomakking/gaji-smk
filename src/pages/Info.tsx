@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Newspaper, ExternalLink, Plus, RefreshCw, EyeOff, CheckCircle2, AlertTriangle } from 'lucide-react';
+import {
+  Newspaper, ExternalLink, Plus, RefreshCw, EyeOff, CheckCircle2, AlertTriangle, Megaphone, GraduationCap, Presentation, Sparkles, ArrowRight, X,
+} from 'lucide-react';
 import { api } from '../lib/api';
 import { useApp } from '../lib/app';
 import { KATEGORI_INFO, infoTerakhirDilihat, labelSumber, tandaiInfoDilihat } from '../lib/info';
-import { Badge, Button, Card, Empty, Field, Input, Modal, PageHeader, Select, Spinner, Textarea, cn, fmtWaktu, run } from '../components/ui';
+import { Button, Card, Empty, Field, Input, Modal, PageHeader, Select, Spinner, Textarea, cn, fmtWaktu, run } from '../components/ui';
 
 type Info = {
   id: string; sumber: string; akun: string; kategori: string; judul: string; ringkasan: string; url: string;
@@ -12,8 +14,20 @@ type Info = {
 type Sumber = { sumber: string; nama: string; ok: boolean; pesan: string; baru: number };
 type Resp = { info: Info[]; diperbarui: string | null; sumber: Sumber[] };
 
+/** Tampilan per kategori: ikon dan warna. */
+const GAYA: Record<string, { icon: typeof Megaphone; kotak: string; teks: string }> = {
+  pengumuman: { icon: Megaphone, kotak: 'bg-cream', teks: 'text-gold-deep' },
+  berita: { icon: GraduationCap, kotak: 'bg-brand-100', teks: 'text-brand-800' },
+  pelatihan: { icon: Presentation, kotak: 'bg-emerald-50', teks: 'text-emerald-700' },
+  lainnya: { icon: Sparkles, kotak: 'bg-violet-50', teks: 'text-violet-700' },
+};
+const gaya = (k: string) => GAYA[k] || GAYA.lainnya;
+
+const WITA = 'Asia/Makassar';
+const waktuInfo = (i: Info) => i.terbitAt || i.createdAt;
 /** Tanggal terbit menurut WITA (data dari server dalam UTC). */
-const tglWita = (t: string) => new Date(t).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Makassar' });
+const tglWita = (t: string) => new Date(t).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: WITA });
+const bulanWita = (t: string) => new Date(t).toLocaleDateString('id-ID', { month: 'long', year: 'numeric', timeZone: WITA });
 
 const KOSONG = { url: '', judul: '', ringkasan: '', kategori: 'pelatihan', sumberNama: '', tanggal: '' };
 
@@ -50,14 +64,25 @@ export default function InfoPage() {
   };
 
   const list = data?.info || [];
-  const tampil = list.filter((i) => kategori === 'semua' || i.kategori === kategori);
-  const hitung = (k: string) => list.filter((i) => k === 'semua' || i.kategori === k).length;
+  const hitung = (k: string) => list.filter((i) => i.kategori === k).length;
+  const baru = (i: Info) => batasBaru > 0 && new Date(i.createdAt).getTime() > batasBaru;
+  // Saat menampilkan semua, pengumuman terbaru ditonjolkan di atas.
+  const sorotan = kategori === 'semua' ? list.find((i) => i.kategori === 'pengumuman') : undefined;
+  const tampil = list.filter((i) => (kategori === 'semua' || i.kategori === kategori) && i.id !== sorotan?.id);
+  const kelompok: { bulan: string; items: Info[] }[] = [];
+  for (const i of tampil) {
+    const b = bulanWita(waktuInfo(i));
+    const g = kelompok[kelompok.length - 1];
+    if (g && g.bulan === b) g.items.push(i);
+    else kelompok.push({ bulan: b, items: [i] });
+  }
+  const katAktif = KATEGORI_INFO.find((k) => k.v === kategori);
   const set = (k: keyof typeof KOSONG) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   return (
     <div>
       <PageHeader icon={Newspaper} kicker="Lainnya" title="Info Kemendikdasmen"
-        desc="Pengumuman, berita guru & SMK, serta webinar dan pelatihan dari sumber resmi Kemendikdasmen, Direktorat SMK, dan BPPMPV KPTK. Buka tautan untuk membaca di sumber aslinya."
+        desc="Pengumuman, berita guru & SMK, serta webinar dan pelatihan dari sumber resmi. Ketuk info untuk membaca di sumber aslinya."
         actions={kelola ? (
           <>
             <Button variant="secondary" loading={segar} onClick={perbarui}><RefreshCw className="w-4 h-4" /> Perbarui</Button>
@@ -65,8 +90,69 @@ export default function InfoPage() {
           </>
         ) : undefined} />
 
+      {/* Kategori: kotak 2 kolom di HP, 4 kolom di layar lebar. Ketuk lagi untuk kembali ke semua. */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 mb-4">
+        {KATEGORI_INFO.map((k) => {
+          const g = gaya(k.v);
+          const aktif = kategori === k.v;
+          return (
+            <button key={k.v} type="button" onClick={() => setKategori(aktif ? 'semua' : k.v)} aria-pressed={aktif}
+              className={cn('flex min-w-0 items-center gap-2.5 rounded-[18px] border p-3 text-left transition-colors active:scale-[0.98]',
+                aktif ? 'border-ink bg-ink text-white' : 'border-line bg-white text-ink hover:bg-slate-50')}>
+              <span className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px]', aktif ? 'bg-white/10' : g.kotak)}>
+                <g.icon className={cn('h-5 w-5', aktif ? 'text-gold' : g.teks)} />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-[13px] font-bold leading-tight">{k.label}</span>
+                <span className={cn('block text-xs', aktif ? 'text-sub' : 'text-slate-500')}>{data ? `${hitung(k.v)} info` : '…'}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {katAktif && (
+        <div className="mb-3 flex items-center justify-between gap-2 px-1">
+          <p className="m-0 text-sm font-semibold text-ink">{katAktif.label}</p>
+          <button type="button" onClick={() => setKategori('semua')} className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700">
+            <X className="h-3.5 w-3.5" /> Tampilkan semua
+          </button>
+        </div>
+      )}
+
+      {!data ? <Card><Spinner label="Membaca info terbaru…" /></Card> : (
+        <>
+          {sorotan && (
+            <a href={sorotan.url} target="_blank" rel="noopener noreferrer"
+              className="relative mb-5 block overflow-hidden rounded-[22px] bg-ink p-5 text-white active:scale-[0.99] transition-transform">
+              <Megaphone aria-hidden className="pointer-events-none absolute -right-4 -top-4 h-28 w-28 text-white opacity-[0.06]" />
+              <p className="relative m-0 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.08em] text-gold">
+                Pengumuman terbaru {baru(sorotan) && <span className="rounded-md bg-gold px-1.5 py-0.5 text-[10px] text-ink">Baru</span>}
+              </p>
+              <p className="relative m-0 mt-2 text-[17px] font-bold leading-snug line-clamp-3">{sorotan.judul}</p>
+              {sorotan.ringkasan && <p className="relative m-0 mt-1.5 text-sm text-sub line-clamp-2">{sorotan.ringkasan}</p>}
+              <div className="relative mt-4 flex items-center justify-between gap-3 border-t border-ink-line pt-3">
+                <span className="text-xs text-sub">{labelSumber(sorotan.sumber, sorotan.akun)} · {tglWita(waktuInfo(sorotan))}</span>
+                <span className="inline-flex items-center gap-1 text-xs font-bold text-gold">Baca <ArrowRight className="h-3.5 w-3.5" /></span>
+              </div>
+            </a>
+          )}
+
+          {tampil.length === 0 && !sorotan ? (
+            <Card><Empty>{list.length ? 'Belum ada info di kategori ini.' : 'Belum ada info. Coba buka lagi beberapa saat lagi.'}</Empty></Card>
+          ) : kelompok.map((g) => (
+            <section key={g.bulan} className="mb-5">
+              <p className="m-0 mb-2 px-1 text-[11px] font-bold uppercase tracking-[0.08em] text-slate-500">{g.bulan}</p>
+              <ul className="grid gap-2.5 md:grid-cols-2">
+                {g.items.map((i) => <KartuInfo key={i.id} i={i} baru={baru(i)} kelola={kelola} onSembunyikan={() => sembunyikan(i)} />)}
+              </ul>
+            </section>
+          ))}
+        </>
+      )}
+
       {kelola && data && data.sumber.length > 0 && (
-        <Card className="mb-4" title="Sumber otomatis">
+        <Card className="mt-2" title="Sumber otomatis (hanya terlihat Kepala Sekolah)">
           <ul className="divide-y divide-slate-100 text-sm">
             {data.sumber.map((s) => (
               <li key={s.sumber} className="flex items-start gap-2 px-4 py-2.5">
@@ -81,52 +167,6 @@ export default function InfoPage() {
           {data.diperbarui && <p className="px-4 pb-3 text-xs text-slate-500">Terakhir dibaca {fmtWaktu(data.diperbarui)}. Sumber dibaca ulang paling sering sekali per jam.</p>}
         </Card>
       )}
-
-      <div className="-mx-1 mb-3 flex gap-2 overflow-x-auto px-1 pb-1 min-w-0">
-        {[{ v: 'semua', label: 'Semua', color: 'slate' }, ...KATEGORI_INFO].map((k) => (
-          <button key={k.v} type="button" onClick={() => setKategori(k.v)}
-            className={cn('shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors',
-              kategori === k.v ? 'border-brand-700 bg-brand-700 text-white' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50')}>
-            {k.label}{data ? ` (${hitung(k.v)})` : ''}
-          </button>
-        ))}
-      </div>
-
-      <Card>
-        {!data ? <Spinner label="Membaca info terbaru…" /> : tampil.length === 0 ? (
-          <Empty>{list.length ? 'Belum ada info di kategori ini.' : 'Belum ada info. Coba buka lagi beberapa saat lagi.'}</Empty>
-        ) : (
-          <ul className="divide-y divide-slate-100">
-            {tampil.map((i) => {
-              const kat = KATEGORI_INFO.find((k) => k.v === i.kategori);
-              const baru = batasBaru > 0 && new Date(i.createdAt).getTime() > batasBaru;
-              return (
-                <li key={i.id} className="p-4">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {baru && <Badge color="rose">Baru</Badge>}
-                    <Badge color={kat?.color}>{kat?.label || i.kategori}</Badge>
-                    <Badge color="zinc">{labelSumber(i.sumber, i.akun)}</Badge>
-                    {i.terbitAt && <span className="text-xs text-slate-500">{tglWita(i.terbitAt)}</span>}
-                  </div>
-                  <a href={i.url} target="_blank" rel="noopener noreferrer" className="mt-1.5 block font-semibold text-slate-900 hover:text-brand-700 break-words">
-                    {i.judul}
-                  </a>
-                  {i.ringkasan && <p className="mt-1 text-sm text-slate-600 whitespace-pre-line break-words line-clamp-4">{i.ringkasan}</p>}
-                  <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <a href={i.url} target="_blank" rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:underline">
-                      <ExternalLink className="w-3.5 h-3.5" /> Buka di sumber resmi
-                    </a>
-                    {kelola && (
-                      <Button size="sm" variant="ghost" className="ml-auto" onClick={() => sembunyikan(i)}><EyeOff className="w-4 h-4" /> Sembunyikan</Button>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Card>
 
       <Modal open={tambah} onClose={() => setTambah(false)} title="Tambah info"
         footer={<><Button variant="secondary" onClick={() => setTambah(false)}>Batal</Button><Button type="submit" form="form-info" loading={busy}>Simpan</Button></>}>
@@ -148,5 +188,40 @@ export default function InfoPage() {
         </form>
       </Modal>
     </div>
+  );
+}
+
+/** Satu info: ikon kategori, sumber & tanggal, judul, ringkasan pendek, dan tautan ke sumber asli. */
+function KartuInfo({ i, baru, kelola, onSembunyikan }: { i: Info; baru: boolean; kelola: boolean; onSembunyikan: () => void }) {
+  const g = gaya(i.kategori);
+  return (
+    <li className="flex min-w-0 gap-3 rounded-[18px] border border-line bg-white p-3.5">
+      <span className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px]', g.kotak)}>
+        <g.icon className={cn('h-5 w-5', g.teks)} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="m-0 flex flex-wrap items-center gap-x-1.5 text-[11px] font-semibold text-slate-500">
+          {baru && <span className="rounded-md bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">Baru</span>}
+          <span className="truncate">{labelSumber(i.sumber, i.akun)}</span>
+          <span aria-hidden>·</span>
+          <span>{tglWita(waktuInfo(i))}</span>
+        </p>
+        <a href={i.url} target="_blank" rel="noopener noreferrer"
+          className="mt-1 block text-[14px] font-bold leading-snug text-ink hover:text-brand-700 break-words line-clamp-3">
+          {i.judul}
+        </a>
+        {i.ringkasan && <p className="m-0 mt-1 text-[13px] leading-snug text-slate-600 break-words line-clamp-2">{i.ringkasan}</p>}
+        <div className="mt-2 flex items-center gap-3">
+          <a href={i.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-bold text-brand-700">
+            Buka sumber <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+          {kelola && (
+            <button type="button" onClick={onSembunyikan} className="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-slate-400 hover:text-rose-600">
+              <EyeOff className="h-3.5 w-3.5" /> Sembunyikan
+            </button>
+          )}
+        </div>
+      </div>
+    </li>
   );
 }
