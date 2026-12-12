@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  MonitorPlay, Play, ExternalLink, RefreshCw, CheckCircle2, AlertTriangle, BookOpenText, HeartHandshake, ChevronLeft, ChevronRight, ListVideo, Check, BarChart3,
+  MonitorPlay, Play, RefreshCw, CheckCircle2, AlertTriangle, BookOpenText, HeartHandshake, ChevronLeft, ChevronRight, ListVideo, Check, BarChart3,
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useApp } from '../lib/app';
@@ -23,7 +23,6 @@ const GAYA: Record<string, { icon: typeof BookOpenText; kotak: string; teks: str
 const gaya = (id: string) => GAYA[id] || GAYA['manhaj-salaf'];
 
 const thumb = (id: string) => `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
-const tontonUrl = (id: string, playlistId?: string) => `https://www.youtube.com/watch?v=${id}${playlistId ? `&list=${playlistId}` : ''}`;
 const tglWita = (t: string) => new Date(t).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Makassar' });
 
 /** 4124 → "1 j 8 mnt", 3000 → "50 mnt", 26 → "26 dtk". */
@@ -82,7 +81,7 @@ export default function KajianPage() {
   return (
     <div>
       <PageHeader icon={MonitorPlay} kicker="Lainnya" title="Kajian IQIS TV"
-        desc="Kajian ilmiah dari kanal YouTube resmi sekolah, IQIS TV. Pilih kategori, lalu ketuk video untuk menonton. Progres menonton tercatat dan dapat dilihat Kepala Sekolah."
+        desc="Kajian ilmiah dari kanal YouTube resmi sekolah, IQIS TV. Pilih kategori, lalu ketuk video untuk menonton."
         actions={kelola && tab === 'video' ? <Button variant="secondary" loading={segar} onClick={perbarui}><RefreshCw className="w-4 h-4" /> Perbarui</Button> : undefined} />
 
       {pantau && (
@@ -146,10 +145,6 @@ export default function KajianPage() {
                       Mulai dari bagian 1
                     </button>
                   )}
-                  <a href={`https://www.youtube.com/playlist?list=${kat.playlistId}`} target="_blank" rel="noopener noreferrer"
-                    className="ml-auto inline-flex items-center gap-1 self-center text-xs font-bold text-gold">
-                    Playlist di YouTube <ExternalLink className="h-3.5 w-3.5" />
-                  </a>
                 </div>
               </div>
 
@@ -221,10 +216,6 @@ export default function KajianPage() {
           <>
             <Button variant="secondary" disabled={putar.item.bagian <= 1} onClick={() => geser(-1)}><ChevronLeft className="w-4 h-4" /> Sebelumnya</Button>
             <Button variant="secondary" disabled={putar.item.bagian >= putar.kat.videos.length} onClick={() => geser(1)}>Berikutnya <ChevronRight className="w-4 h-4" /></Button>
-            <a href={tontonUrl(putar.item.id, putar.kat.playlistId)} target="_blank" rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-700 px-3.5 py-2 text-sm font-semibold text-white hover:bg-brand-800">
-              <ExternalLink className="w-4 h-4" /> Buka di YouTube
-            </a>
           </>
         )}>
         {putar && (
