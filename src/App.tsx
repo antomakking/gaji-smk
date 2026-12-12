@@ -24,6 +24,7 @@ import JadwalPage from './pages/Jadwal';
 import AbsenPage from './pages/Absen';
 import MenuPage from './pages/Menu';
 import SaranPage from './pages/Saran';
+import InfoPage from './pages/Info';
 
 export default function App() {
   return (
@@ -90,6 +91,7 @@ function Halaman() {
       <Route path="/kinerja" element={<KinerjaPage />} />
       <Route path="/gaji" element={<GajiPage />} />
       <Route path="/saran" element={<SaranPage />} />
+      <Route path="/info" element={<InfoPage />} />
       {can('pegawai.view') && <Route path="/pegawai" element={<PegawaiPage />} />}
       {can('users.manage') && <Route path="/akun" element={<AkunPage />} />}
       {can('settings.manage') && <Route path="/pengaturan" element={<PengaturanPage />} />}

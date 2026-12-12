@@ -217,6 +217,23 @@ create table if not exists sdm_saran (
 );
 create index if not exists sdm_saran_user_idx on sdm_saran (user_id, created_at desc);
 
+-- Info resmi untuk guru (menu Info Kemendikdasmen): dibaca otomatis dari situs Kemendikdasmen, situs Direktorat SMK,
+-- dan Instagram resmi (API Meta), atau ditambahkan Kepala Sekolah. Selalu menautkan ke sumber asli.
+create table if not exists sdm_info (
+  id text primary key,
+  sumber text not null,                    -- kemendikdasmen | ditsmk | instagram | manual
+  akun text not null default '',           -- akun Instagram / nama sumber manual
+  kategori text not null,                  -- pengumuman | berita | pelatihan | lainnya
+  judul text not null,
+  ringkasan text not null default '',
+  url text not null unique,
+  terbit_at timestamptz,
+  tampil boolean not null default true,    -- false: berita tidak terkait guru/SMK, atau disembunyikan Kepala Sekolah
+  dibuat_oleh text not null default '',    -- kosong = otomatis
+  created_at timestamptz not null default now()
+);
+create index if not exists sdm_info_terbit_idx on sdm_info (tampil, terbit_at desc nulls last);
+
 -- Ringkasan pegawai untuk dibaca SIM Sarpras (tanpa data gaji & data pribadi sensitif).
 create or replace view sdm_v_pegawai_ringkas with (security_invoker = true) as
   select p.id, p.user_id, p.nama, p.jenis, p.status_pegawai, p.jabatan, p.tugas_tambahan, p.niy, p.email, p.no_hp, p.aktif
@@ -233,5 +250,6 @@ alter table sdm_sessions enable row level security;
 alter table sdm_logs enable row level security;
 alter table sdm_jadwal enable row level security;
 alter table sdm_saran enable row level security;
+alter table sdm_info enable row level security;
 alter table sarpras_users enable row level security;
 alter table sarpras_stores enable row level security;
