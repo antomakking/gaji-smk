@@ -1,12 +1,22 @@
 {
+  "id": "/",
   "name": "SIM Pegawai — SMK IT Ibnul Qayyim",
   "short_name": "SIM Pegawai",
+  "description": "Absen, jadwal, izin, kinerja, dan slip gaji guru & tenaga kependidikan SMK IT Ibnul Qayyim Makassar.",
+  "lang": "id",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#f5f7fa",
-  "theme_color": "#465e78",
+  "orientation": "portrait",
+  "background_color": "#f2f4f7",
+  "theme_color": "#243444",
   "icons": [
-    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Absen", "short_name": "Absen", "url": "/absen", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Izin & Cuti", "short_name": "Izin", "url": "/izin", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Jadwal Mengajar", "short_name": "Jadwal", "url": "/jadwal", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] }
   ]
 }

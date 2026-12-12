@@ -14,6 +14,17 @@
   --color-brand-800: #384b60;
   --color-brand-900: #2a394a;
   --color-brand-950: #1b2530;
+  /* Tampilan app (HP): gaya aplikasi terinspirasi Haramain Life, tetap memakai biru baja logo sekolah */
+  --color-ink: #243444;      /* biru tua utama: header & kartu gelap */
+  --color-ink-2: #2e4255;    /* kartu di atas biru tua */
+  --color-ink-line: #3b5269; /* garis di area gelap */
+  --color-ink-edge: #4c6580; /* tepi tombol di area gelap */
+  --color-sub: #b4c4d4;      /* teks sekunder di area gelap */
+  --color-gold: #e2b24c;     /* aksen emas */
+  --color-gold-deep: #8a5f0b;/* teks emas di latar terang */
+  --color-cream: #f6e7bf;    /* banner absen */
+  --color-sand: #f2f4f7;     /* latar aplikasi */
+  --color-line: #e2e8f0;     /* garis kartu */
   --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --shadow-sm: 0 1px 2px rgb(16 24 40 / 0.05);
   --shadow: 0 1px 3px rgb(16 24 40 / 0.06), 0 1px 2px rgb(16 24 40 / 0.04);
@@ -35,6 +46,14 @@ table td, table th { font-variant-numeric: tabular-nums; }
 .sidebar-scrollbar::-webkit-scrollbar-thumb { background-color: rgba(255, 255, 255, 0.2); border-radius: 10px; }
 .sidebar-scrollbar::-webkit-scrollbar-thumb:hover { background-color: rgba(255, 255, 255, 0.3); }
 .sidebar-scrollbar { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.2) transparent; }
+
+/* Baris kartu yang bisa digeser tanpa bilah gulir */
+.scroll-row { scrollbar-width: none; }
+.scroll-row::-webkit-scrollbar { display: none; }
+
+/* Tampilan app: tanpa sorotan biru saat diketuk, latar di luar kolom aplikasi */
+html[data-tampilan="app"] { -webkit-tap-highlight-color: transparent; background-color: #e3e8ee; }
+html[data-tampilan="app"] body { background-color: #e3e8ee; }
 
 @media print {
   aside, header, .no-print { display: none !important; }

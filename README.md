@@ -15,6 +15,13 @@ Berjalan di **database Supabase yang sama dengan SIM Sarpras** — satu akun log
 | **Penggajian** | Hitung otomatis dari kehadiran (23 s.d. 22), JP, infal, dan kinerja; penyesuaian per slip; alur Hitung (draf) → Disetujui Kepala Sekolah → Ditransfer; slip PDF & rekap transfer. |
 | **Administrasi** | Data pegawai & komponen gaji, akun & peran (buat akun massal dengan kata sandi sementara), pengaturan tarif/jam kerja/kebijakan kinerja, log aktivitas. |
 
+## Dua tampilan: desktop dan app (HP)
+
+- **Desktop** (layar 1024 px ke atas): sidebar biru baja, sama dengan SIM Sarpras.
+- **App** (HP/tablet): gaya aplikasi terinspirasi Haramain Life, dengan header gelap membulat, kartu sapaan, banner absen, grid ikon menu, dan navigasi bawah (Beranda, Kehadiran, Absen, Izin, Menu).
+- Peralihan otomatis menurut lebar layar. Di halaman **Menu** pengguna bisa memaksa App atau Desktop; pilihan disimpan di perangkat itu saja.
+- Bisa dipasang ke layar utama HP (PWA lewat `manifest.webmanifest`, dengan pintasan Absen, Izin, dan Jadwal).
+
 ## Kalender pendidikan (kaldik)
 
 SIM Pegawai membaca `kaldik-sinkron.json` dari situs Kalender Pendidikan (https://kaldik.smk.iqis.sch.id/kaldik-sinkron.json — berkas yang sama yang dibaca SIMPEL), disimpan sementara 15 menit; salinan terakhir disimpan di `sdm_settings` (key `kaldik`) dan dipakai bila situs tidak terjangkau. Atur di **Pengaturan → Kalender pendidikan**.

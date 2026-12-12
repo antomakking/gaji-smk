@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
-import { X, Loader2, CheckCircle2, AlertTriangle, Info, XCircle, Clock } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { X, Loader2, CheckCircle2, AlertTriangle, Info, XCircle, Clock, ArrowLeft } from 'lucide-react';
+import { useTampilan } from '../lib/tampilan';
 
 export const cn = (...a: ClassValue[]) => twMerge(clsx(a));
 
@@ -119,8 +121,10 @@ export function Modal({ open, onClose, title, children, wide, footer }: {
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-900/40 p-2 sm:p-4 overflow-y-auto" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={cn('bg-white rounded-2xl shadow-xl w-full my-4 flex flex-col max-h-[calc(100vh-2rem)]', wide === 'xl' ? 'max-w-5xl' : wide ? 'max-w-3xl' : 'max-w-lg')}>
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/40 p-0 sm:p-4 overflow-y-auto" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      {/* Di HP muncul dari bawah (bottom sheet), di layar lebar di tengah */}
+      <div className={cn('bg-white shadow-xl w-full flex flex-col rounded-t-3xl sm:rounded-2xl sm:my-4 max-h-[92dvh] sm:max-h-[calc(100vh-2rem)] pb-[env(safe-area-inset-bottom)] sm:pb-0', wide === 'xl' ? 'max-w-5xl' : wide ? 'max-w-3xl' : 'max-w-lg')}>
+        <div className="sm:hidden mx-auto mt-2 h-1 w-10 rounded-full bg-slate-200" aria-hidden />
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-100">
           <h2 className="text-base font-semibold text-slate-800">{title}</h2>
           <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500" aria-label="Tutup"><X className="w-4 h-4" /></button>
@@ -132,7 +136,12 @@ export function Modal({ open, onClose, title, children, wide, footer }: {
   );
 }
 
+/** Halaman yang dibuka dari navigasi bawah tampilan app: tanpa tombol kembali. */
+const TAB_APP = ['/', '/kehadiran', '/absen', '/izin', '/menu'];
+
 export function PageHeader({ icon: Icon, kicker, title, desc, actions }: { icon?: React.ComponentType<{ className?: string }>; kicker?: string; title: string; desc?: string; actions?: React.ReactNode }) {
+  const { mode } = useTampilan();
+  if (mode === 'app') return <PageHeaderApp icon={Icon} kicker={kicker} title={title} desc={desc} actions={actions} />;
   return (
     <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-3 pb-4 mb-5 border-b border-slate-200">
       <div>
@@ -146,6 +155,40 @@ export function PageHeader({ icon: Icon, kicker, title, desc, actions }: { icon?
       </div>
       {actions && <div className="flex flex-wrap gap-2 no-print">{actions}</div>}
     </div>
+  );
+}
+
+/** Header gelap berujung membulat untuk tampilan app (gaya Haramain Life). */
+function PageHeaderApp({ icon: Icon, kicker, title, desc, actions }: { icon?: React.ComponentType<{ className?: string }>; kicker?: string; title: string; desc?: string; actions?: React.ReactNode }) {
+  const navigate = useNavigate();
+  const tab = TAB_APP.includes(window.location.pathname);
+  const kembali = () => {
+    if (window.history.state && window.history.state.idx > 0) navigate(-1);
+    else navigate('/menu');
+  };
+  return (
+    <>
+      <header className="-mx-4 rounded-b-[28px] bg-ink px-5 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-5 text-white">
+        <div className="flex items-center gap-3">
+          {!tab && (
+            <button type="button" onClick={kembali} aria-label="Kembali"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-ink-edge text-white active:bg-white/10">
+              <ArrowLeft className="h-[22px] w-[22px]" />
+            </button>
+          )}
+          {tab && Icon && (
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gold text-ink"><Icon className="h-[22px] w-[22px]" /></span>
+          )}
+          <div className="min-w-0 flex-1">
+            <h1 className="m-0 text-xl font-extrabold leading-tight">{title}</h1>
+            {kicker && <p className="m-0 mt-0.5 text-xs text-sub truncate">{kicker}</p>}
+          </div>
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white p-1"><img src="/logo.png" alt="" className="h-full w-full object-contain" /></span>
+        </div>
+        {desc && <p className="m-0 mt-3 text-xs leading-relaxed text-sub">{desc}</p>}
+      </header>
+      {actions ? <div className="mt-4 mb-4 flex flex-wrap gap-2 no-print">{actions}</div> : <div className="h-4" />}
+    </>
   );
 }
 
@@ -184,6 +227,7 @@ export const toast = {
 };
 export function Toaster() {
   const [list, setList] = useState<ToastT[]>([]);
+  const { mode } = useTampilan();
   useEffect(() => {
     push = (t) => {
       const id = Date.now() + Math.random();
@@ -193,7 +237,7 @@ export function Toaster() {
     return () => { push = null; };
   }, []);
   return (
-    <div className="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-sm no-print">
+    <div className={cn('fixed z-[60] flex flex-col gap-2 no-print', mode === 'app' ? 'left-4 right-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] mx-auto max-w-[440px]' : 'bottom-4 right-4 max-w-sm')}>
       {list.map((t) => (
         <div key={t.id} className={cn('flex items-start gap-2 rounded-xl px-3.5 py-2.5 text-sm shadow-lg border bg-white',
           t.kind === 'ok' && 'border-emerald-200 text-emerald-800', t.kind === 'err' && 'border-rose-200 text-rose-800', t.kind === 'info' && 'border-brand-200 text-brand-800')}>

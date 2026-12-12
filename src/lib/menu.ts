@@ -1,0 +1,46 @@
+import type React from 'react';
+import {
+  LayoutDashboard, CalendarCheck, ClipboardList, Users, Wallet, Award, Settings, History, UserCog, Repeat, CalendarClock,
+} from 'lucide-react';
+import type { Permission } from '../shared/roles';
+import type { User } from './types';
+
+export type NavItem = { to: string; label: string; icon: React.ComponentType<{ className?: string }>; perm?: Permission; mengajar?: boolean };
+
+/** Menu SIM Pegawai, dipakai sidebar desktop, beranda app, dan halaman Menu di HP. */
+export const NAV: { label: string; items: NavItem[] }[] = [
+  { label: 'Utama', items: [{ to: '/', label: 'Beranda', icon: LayoutDashboard }] },
+  {
+    label: 'Guru & Tendik',
+    items: [
+      { to: '/kehadiran', label: 'Kehadiran', icon: CalendarCheck },
+      { to: '/jadwal', label: 'Jadwal Mengajar', icon: CalendarClock, mengajar: true },
+      { to: '/izin', label: 'Izin & Cuti', icon: ClipboardList },
+      { to: '/infal', label: 'Guru Pengganti', icon: Repeat },
+      { to: '/kinerja', label: 'Kinerja', icon: Award },
+      { to: '/gaji', label: 'Penggajian', icon: Wallet },
+    ],
+  },
+  {
+    label: 'Administrasi',
+    items: [
+      { to: '/pegawai', label: 'Data Pegawai', icon: Users, perm: 'pegawai.view' },
+      { to: '/akun', label: 'Akun & Peran', icon: UserCog, perm: 'users.manage' },
+      { to: '/pengaturan', label: 'Pengaturan', icon: Settings, perm: 'settings.manage' },
+      { to: '/log', label: 'Log Aktivitas', icon: History, perm: 'logs.view' },
+    ],
+  },
+];
+
+/** Menu yang boleh dilihat akun ini. */
+export function menuUntuk(user: User, can: (p: Permission) => boolean) {
+  return NAV.map((g) => ({
+    ...g,
+    items: g.items.filter((i) => (!i.perm || can(i.perm)) && !(i.mengajar && user.role === 'Tenaga Kependidikan')),
+  })).filter((g) => g.items.length > 0);
+}
+
+/** Inisial nama untuk avatar (tanpa gelar di belakang koma). */
+export function inisial(nama: string) {
+  return nama.replace(/,.*$/, '').split(/\s+/).filter(Boolean).map((n) => n[0]).slice(0, 2).join('') || 'SP';
+}
