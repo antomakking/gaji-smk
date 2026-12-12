@@ -16,6 +16,7 @@ import { dayOfWeek, jarakMeter, tambahHari } from '../src/shared/model';
 import { jpHari, sesiHari, sibukPada, type SlotJadwal } from '../src/shared/jadwal';
 import { bacaKaldik, bangunKalender, jpEfektif, kelasBelajar, type KalenderKaldik, type KegiatanKaldik } from '../src/shared/kaldik';
 import { sapaan } from '../src/shared/sapaan';
+import { daftarKajian } from './kajian';
 import { KATEGORI_INFO, infoOut, segarkanInfo, simpanInfo, statusInfo, type KategoriInfo } from './info';
 
 const SESSION_DAYS = 7;
@@ -910,6 +911,15 @@ export function createApp(db: Db) {
       `select * from sdm_info where tampil order by coalesce(terbit_at, created_at) desc limit 300`,
     );
     res.json({ info: rows.map(infoOut), ...statusInfo() });
+  }));
+
+  /* ----------------------- Kajian (YouTube IQIS TV, resmi) ---------------------- */
+
+  app.get('/api/kajian', auth, h(async (req, res) => {
+    // Daftar video dibaca ulang paling sering sekali per jam; Kepala Sekolah dapat memaksa (?segar=1).
+    const kelola = can(req.me!.role, 'info.manage');
+    const k = await daftarKajian(kelola && req.query.segar === '1');
+    res.json({ kategori: k.kategori, diperbarui: new Date(k.dibaca).toISOString(), sumber: kelola ? k.status : [] });
   }));
 
   app.post('/api/info', auth, need('info.manage'), h(async (req, res) => {
