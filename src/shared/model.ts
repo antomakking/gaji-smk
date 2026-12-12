@@ -2,6 +2,7 @@
  * Model data & aturan bisnis bersama (server + browser):
  * periode gaji, kode kehadiran, instrumen kinerja, dan rumus penggajian.
  */
+import type { KalenderKaldik } from './kaldik';
 
 /* --------------------------------- Kehadiran -------------------------------- */
 
@@ -76,12 +77,23 @@ export interface RekapHadir {
   persenTepatWaktu: number; // terhadap hari hadir
 }
 
-export function rekapKehadiran(list: Kehadiran[], hariKerja: number): RekapHadir {
+/**
+ * Rekap kehadiran. `bukanHariWajib(tanggal)` = true untuk hari libur (kaldik/pengaturan) atau hari yang
+ * tidak wajib hadir bagi pegawai itu: catatan pada hari itu tidak menimbulkan alpa, ketidakhadiran,
+ * maupun potongan terlambat; yang datang tetap tercatat hadir (JP & lembur tetap dihitung).
+ */
+export function rekapKehadiran(list: Kehadiran[], hariKerja: number, bukanHariWajib?: (tanggal: string) => boolean): RekapHadir {
   const r: RekapHadir = {
     hariKerja, tercatat: list.length, hadir: 0, tepatWaktu: 0, terlambat: 0, menitTerlambat: 0,
     menitTerlambatDipotong: 0, udzurDiterima: 0, udzurMenunggu: 0, sakit: 0, izin: 0, cuti: 0, alpa: 0, jpMengajar: 0, jamLembur: 0, persenHadir: 0, persenTepatWaktu: 0,
   };
   for (const k of list) {
+    if (bukanHariWajib?.(k.tanggal)) {
+      if (STATUS_HADIR[k.status]?.hadir) { r.hadir++; r.tepatWaktu++; }
+      r.jpMengajar += Number(k.jpMengajar) || 0;
+      r.jamLembur += Number(k.jamLembur) || 0;
+      continue;
+    }
     if (STATUS_HADIR[k.status]?.hadir) r.hadir++;
     if (k.status === 'H' || k.status === 'DL') r.tepatWaktu++;
     if (k.status === 'T') {
@@ -99,7 +111,7 @@ export function rekapKehadiran(list: Kehadiran[], hariKerja: number): RekapHadir
     r.jpMengajar += Number(k.jpMengajar) || 0;
     r.jamLembur += Number(k.jamLembur) || 0;
   }
-  r.persenHadir = hariKerja ? Math.round((r.hadir / hariKerja) * 1000) / 10 : 0;
+  r.persenHadir = hariKerja ? Math.min(100, Math.round((r.hadir / hariKerja) * 1000) / 10) : 0;
   r.persenTepatWaktu = r.hadir ? Math.round((r.tepatWaktu / r.hadir) * 1000) / 10 : 0;
   return r;
 }
@@ -157,6 +169,14 @@ export interface Settings {
   /** 0 = Ahad … 6 = Sabtu */
   hariKerja: number[];
   hariLibur: { tanggal: string; keterangan: string }[];
+  /** Kalender pendidikan (kaldik) sekolah: hari libur, ujian, dan hari tanpa KBM dibaca otomatis */
+  kaldik: {
+    aktif: boolean;
+    /** Alamat berkas kaldik-sinkron.json dari situs Kalender Pendidikan */
+    url: string;
+    /** true = JP kelas yang sedang ujian/PKL/MPLS (KBM tidak berjalan) tetap dihitung sebagai JP mengajar */
+    hitungJpSaatUjian: boolean;
+  };
   /** Absen mandiri oleh guru melalui aplikasi */
   absenMandiri: boolean;
   /** Cuti diajukan paling lambat H-n sebelum tanggal mulai (0 = tanpa batas) */
@@ -206,6 +226,7 @@ export const DEFAULT_SETTINGS: Settings = {
   jamPulang: '16:00',
   hariKerja: [1, 2, 3, 4, 5, 6],
   hariLibur: [],
+  kaldik: { aktif: true, url: 'https://kaldik.smk.iqis.sch.id/kaldik-sinkron.json', hitungJpSaatUjian: false },
   absenMandiri: true,
   batasCutiHari: 5,
   // SMK IT Ibnul Qayyim Makassar, Jl. Goa Ria Taman Bunga 2 (Google Maps)
@@ -235,6 +256,7 @@ export function mergeSettings(raw: unknown): Settings {
     sekolah: { ...DEFAULT_SETTINGS.sekolah, ...(r.sekolah || {}) },
     jamKerja: { ...DEFAULT_SETTINGS.jamKerja, ...(r.jamKerja || {}) },
     lokasiAbsen: { ...DEFAULT_SETTINGS.lokasiAbsen, ...(r.lokasiAbsen || {}) },
+    kaldik: { ...DEFAULT_SETTINGS.kaldik, ...(r.kaldik || {}) },
     tarif: {
       ...DEFAULT_SETTINGS.tarif,
       ...(r.tarif || {}),
@@ -293,9 +315,17 @@ export function eachDate(mulai: string, selesai: string) {
 
 export const dayOfWeek = (tanggal: string) => new Date(`${tanggal}T00:00:00Z`).getUTCDay();
 
-export function hariKerjaDalam(mulai: string, selesai: string, s: Settings) {
+/** Hari kerja dalam rentang: hari kerja mingguan, dikurangi hari libur pengaturan & libur guru di kaldik. */
+export function hariKerjaDalam(mulai: string, selesai: string, s: Settings, kaldik?: KalenderKaldik) {
   const libur = new Set(s.hariLibur.map((h) => h.tanggal));
-  return eachDate(mulai, selesai).filter((t) => s.hariKerja.includes(dayOfWeek(t)) && !libur.has(t));
+  return eachDate(mulai, selesai).filter((t) => s.hariKerja.includes(dayOfWeek(t)) && !libur.has(t) && !kaldik?.[t]?.liburGuru);
+}
+
+/** Keterangan libur pada tanggal (pengaturan atau kaldik); '' bila bukan hari libur. */
+export function keteranganLibur(s: Settings, tanggal: string, kaldik?: KalenderKaldik) {
+  const manual = s.hariLibur.find((h) => h.tanggal === tanggal);
+  if (manual) return manual.keterangan || 'Hari libur';
+  return kaldik?.[tanggal]?.liburGuru || '';
 }
 
 /** Jam masuk & pulang yang berlaku pada tanggal (YYYY-MM-DD) atau nomor hari tertentu. */

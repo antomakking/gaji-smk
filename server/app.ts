@@ -9,11 +9,12 @@ import { hashPassword, verifyPassword } from './password';
 import { SDM_ROLE, can, resolveSdmRole, PILIHAN_PERAN, type Permission, type SdmRole } from '../src/shared/roles';
 import {
   DEFAULT_KOMPONEN, STATUS_HADIR, hariKerjaDalam, hitungGaji, hitungNilai, hitungTerlambat, instrumenUntuk,
-  jamKerjaHari, mergeSettings, nilaiAkhir, nowWita, periodeDariTanggal, periodeInfo, predikat, rekapKehadiran, skorKehadiran,
+  jamKerjaHari, keteranganLibur, mergeSettings, nilaiAkhir, nowWita, periodeDariTanggal, periodeInfo, predikat, rekapKehadiran, skorKehadiran,
   type Kehadiran, type Penyesuaian, type Predikat, type Settings, type StatusHadir, type StatusSlip,
 } from '../src/shared/model';
 import { dayOfWeek, jarakMeter, tambahHari } from '../src/shared/model';
 import { jpHari, sesiHari, sibukPada, type SlotJadwal } from '../src/shared/jadwal';
+import { bacaKaldik, bangunKalender, jpEfektif, kelasBelajar, type KalenderKaldik, type KegiatanKaldik } from '../src/shared/kaldik';
 import { sapaan } from '../src/shared/sapaan';
 
 const SESSION_DAYS = 7;
@@ -164,6 +165,65 @@ export function createApp(db: Db) {
     return mergeSettings(rows[0]?.value);
   }
 
+  /* --------------------- Kalender pendidikan (kaldik) ---------------------- */
+
+  interface KaldikTersimpan { sumber: string; commit: string | null; tahunAjaran: string[]; kegiatan: KegiatanKaldik[] }
+  interface KaldikMuat { data: KaldikTersimpan | null; galat: string; diperiksa: string; dariSalinan: boolean }
+  const KALDIK_TTL = 15 * 60_000;
+  const KALDIK_TTL_GAGAL = 2 * 60_000;
+  let kaldikCache: (KaldikMuat & { at: number; ttl: number; url: string; kal: KalenderKaldik }) | null = null;
+  let kaldikProses: Promise<KaldikMuat & { kal: KalenderKaldik }> | null = null;
+
+  async function salinanKaldik(): Promise<KaldikTersimpan | null> {
+    const v = (await db.query(`select value from sdm_settings where key = 'kaldik'`)).rows[0]?.value;
+    return v && Array.isArray(v.kegiatan) ? v : null;
+  }
+
+  /**
+   * Baca kaldik-sinkron.json dari situs Kalender Pendidikan (disimpan sementara 15 menit).
+   * Salinan terakhir yang berhasil disimpan di sdm_settings (key 'kaldik') dan dipakai bila situs tidak terjangkau.
+   */
+  async function muatKaldik(s: Settings, paksa = false): Promise<KaldikMuat & { kal: KalenderKaldik }> {
+    if (!s.kaldik.aktif) return { data: null, galat: '', diperiksa: '', dariSalinan: false, kal: {} };
+    const c = kaldikCache;
+    if (!paksa && c && c.url === s.kaldik.url && Date.now() - c.at < c.ttl) return c;
+    if (kaldikProses) return kaldikProses;
+    kaldikProses = (async () => {
+      let data: KaldikTersimpan | null = null;
+      let galat = '';
+      let dariSalinan = false;
+      try {
+        const r = await fetch(s.kaldik.url, { signal: AbortSignal.timeout(6000), headers: { accept: 'application/json' } });
+        if (!r.ok) throw new Error(`Situs kalender pendidikan menjawab ${r.status}.`);
+        const b = bacaKaldik(await r.json());
+        data = { sumber: s.kaldik.url, commit: b.commit, tahunAjaran: b.tahunAjaran, kegiatan: b.kegiatan };
+        const lama = await salinanKaldik();
+        if (!lama || lama.sumber !== data.sumber || JSON.stringify(lama.kegiatan) !== JSON.stringify(data.kegiatan)) {
+          await db.query(
+            `insert into sdm_settings (key, value, updated_by) values ('kaldik', $1, 'Sistem (kalender pendidikan)')
+             on conflict (key) do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = now()`,
+            [JSON.stringify(data)],
+          );
+          if (lama) await log(undefined, 'Pengaturan', 'Kaldik Diperbarui', 'Kalender pendidikan', `${data.kegiatan.length} kegiatan`);
+        }
+      } catch (e) {
+        galat = e instanceof Error ? e.message : String(e);
+        console.error('[kaldik]', galat);
+        data = await salinanKaldik();
+        dariSalinan = !!data;
+      }
+      const hasil = { data, galat, diperiksa: new Date().toISOString(), dariSalinan, kal: data ? bangunKalender(data.kegiatan) : {} };
+      kaldikCache = { ...hasil, at: Date.now(), ttl: galat ? KALDIK_TTL_GAGAL : KALDIK_TTL, url: s.kaldik.url };
+      return hasil;
+    })().finally(() => { kaldikProses = null; });
+    return kaldikProses;
+  }
+
+  /** Peta tanggal → pengaruh kaldik (kosong bila kaldik dimatikan atau belum pernah terbaca). */
+  async function kalenderKaldik(s: Settings): Promise<KalenderKaldik> {
+    return (await muatKaldik(s)).kal;
+  }
+
   async function log(me: Me | undefined, menu: string, action: string, target: string, details = '') {
     await db.query(
       'insert into sdm_logs (user_id, user_name, role, menu, action, target, details) values ($1,$2,$3,$4,$5,$6,$7)',
@@ -278,10 +338,11 @@ export function createApp(db: Db) {
   app.get('/api/bootstrap', auth, h(async (req, res) => {
     const me = req.me!;
     const settings = await getSettings();
+    const kaldik = await kalenderKaldik(settings);
     const level = can(me.role, 'pegawai.edit') || can(me.role, 'gaji.view') ? 'full' : can(me.role, 'pegawai.view') ? 'basic' : 'name';
     const { rows } = await db.query('select * from sdm_pegawai order by aktif desc, urutan, nama');
     const pegawai = rows.map((r) => pegawaiOut(r, r.id === me.pegawaiId && level === 'name' ? 'full' : level));
-    res.json({ user: publicMe(me), settings, pegawai, now: nowWita() });
+    res.json({ user: publicMe(me), settings, pegawai, now: nowWita(), kaldik });
   }));
 
   /* -------------------------------- Pengaturan ------------------------------ */
@@ -302,6 +363,11 @@ export function createApp(db: Db) {
     }
     s.batasCutiHari = Math.min(60, Math.max(0, Math.round(Number(s.batasCutiHari) || 0)));
     s.hariLibur = (Array.isArray(s.hariLibur) ? s.hariLibur : []).filter((x) => isDate(x?.tanggal)).map((x) => ({ tanggal: x.tanggal, keterangan: str(x.keterangan, 120) }));
+    {
+      const url = str(s.kaldik.url, 300) || mergeSettings({}).kaldik.url;
+      if (s.kaldik.aktif && !/^https:\/\/[^\s/]+\/\S*$/i.test(url)) fail(400, 'Alamat kalender pendidikan harus diawali https://');
+      s.kaldik = { aktif: !!s.kaldik.aktif, url, hitungJpSaatUjian: !!s.kaldik.hitungJpSaatUjian };
+    }
     await db.query(
       `insert into sdm_settings (key, value, updated_by) values ('app', $1, $2)
        on conflict (key) do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = now()`,
@@ -309,6 +375,28 @@ export function createApp(db: Db) {
     );
     await log(req.me, 'Pengaturan', 'Ubah', 'Pengaturan aplikasi');
     res.json({ settings: s });
+  }));
+
+  /** Status kalender pendidikan + daftar hari yang terpengaruh (untuk halaman Pengaturan). */
+  async function statusKaldik(s: Settings, paksa = false) {
+    const m = await muatKaldik(s, paksa);
+    const meta = (await db.query(`select updated_at from sdm_settings where key = 'kaldik'`)).rows[0];
+    const hari = Object.entries(m.kal).sort(([a], [b]) => a.localeCompare(b)).map(([tanggal, h]) => ({ tanggal, ...h }));
+    return {
+      aktif: s.kaldik.aktif, url: s.kaldik.url, galat: m.galat, dariSalinan: m.dariSalinan, diperiksa: m.diperiksa,
+      berubah: meta?.updated_at ?? null, commit: m.data?.commit ?? null, tahunAjaran: m.data?.tahunAjaran ?? [],
+      jumlahKegiatan: m.data?.kegiatan.length ?? 0, hari,
+    };
+  }
+
+  app.get('/api/kaldik', auth, need('settings.manage'), h(async (_req, res) => {
+    res.json(await statusKaldik(await getSettings()));
+  }));
+
+  app.post('/api/kaldik/muat-ulang', auth, need('settings.manage'), h(async (req, res) => {
+    const st = await statusKaldik(await getSettings(), true);
+    await log(req.me, 'Pengaturan', 'Muat Ulang Kaldik', 'Kalender pendidikan', st.galat ? `Gagal: ${st.galat}` : `${st.jumlahKegiatan} kegiatan`);
+    res.json(st);
   }));
 
   /* --------------------------------- Pegawai -------------------------------- */
@@ -536,12 +624,16 @@ export function createApp(db: Db) {
       lokasi = `, ${Math.round(jarak)} m dari sekolah`;
     }
     const { tanggal, jam } = nowWita();
+    const kal = await kalenderKaldik(s);
+    const libur = keteranganLibur(s, tanggal, kal);
+    if (libur) fail(400, `Hari ini libur (${libur}), jadi tidak perlu absen. Bila ${sapaan(me.jenisKelamin)} bertugas hari ini, hubungi Kepala Sekolah untuk dicatat.`);
     const cur = (await db.query('select * from sdm_kehadiran where pegawai_id = $1 and tanggal = $2', [me.pegawaiId, tanggal])).rows[0];
     if (req.body?.aksi === 'pulang') {
       if (!cur || !cur.jam_masuk) fail(400, `${sapaan(me.jenisKelamin)} belum absen masuk hari ini.`);
       // JP mengajar mengikuti jadwal pelajaran hari itu (bukan isian pegawai); jam infal dihitung terpisah.
-      const slot = (await db.query(`select distinct jam_mulai from sdm_jadwal where pegawai_id = $1 and hari = $2 and jam_ke <> ''`, [me.pegawaiId, dayOfWeek(tanggal)])).rows;
-      const jp = Math.min(16, slot.length);
+      // Kelas yang libur/ujian/PKL menurut kaldik tidak dihitung (kecuali pengaturan "tetap hitung JP saat ujian").
+      const slot = (await db.query(`select jam_ke, jam_mulai, kelas from sdm_jadwal where pegawai_id = $1 and hari = $2 and jam_ke <> ''`, [me.pegawaiId, dayOfWeek(tanggal)])).rows;
+      const jp = Math.min(16, jpEfektif(slot.map((x) => ({ jamKe: x.jam_ke, jamMulai: x.jam_mulai, kelas: x.kelas })), kal[tanggal], s.kaldik.hitungJpSaatUjian));
       const yt = (v: any) => (v === 'YA' ? 'YA' : v === 'TIDAK' ? 'TIDAK' : '');
       const tadarus = yt(req.body?.tadarus);
       if (!tadarus) fail(400, `Jawab dulu: apakah hari ini ${sapaan(me.jenisKelamin)} sudah tadarus?`);
@@ -621,10 +713,26 @@ export function createApp(db: Db) {
   async function rekapRentang(mulai: string, selesai: string, s: Settings, pegawaiId?: string) {
     const today = nowWita().tanggal;
     const akhir = selesai > today ? today : selesai;
+    const kal = await kalenderKaldik(s);
     // Hari kerja dihitung sejak aplikasi mulai dipakai (catatan kehadiran pertama), bukan sebelumnya
     const first = (await db.query('select min(tanggal) as t from sdm_kehadiran')).rows[0]?.t as string | null;
     const awal = first && first > mulai ? first : mulai;
-    const hariKerja = !first || akhir < awal ? 0 : hariKerjaDalam(awal, akhir, s).length;
+    const daftarHariKerja = !first || akhir < awal ? [] : hariKerjaDalam(awal, akhir, s, kal);
+    const hariKerja = daftarHariKerja.length;
+    const libur = (t: string) => !!keteranganLibur(s, t, kal);
+    // Guru Non Induk (dibayar per JP) hanya wajib hadir pada hari yang ada JP mengajarnya (setelah disesuaikan kaldik).
+    const wajibNonInduk = new Map<string, Set<string>>();
+    {
+      const non = (await db.query(`select id from sdm_pegawai where aktif and jenis = 'guru' and status_induk = 'Non Induk' ${pegawaiId ? 'and id = $1' : ''}`, pegawaiId ? [pegawaiId] : [])).rows;
+      if (non.length) {
+        const jadwal = (await db.query(`select pegawai_id, hari, jam_ke, jam_mulai, kelas from sdm_jadwal where jam_ke <> '' and pegawai_id = any($1)`, [non.map((x) => x.id)])).rows;
+        for (const { id } of non) {
+          const milik = jadwal.filter((x) => x.pegawai_id === id).map((x) => ({ hari: Number(x.hari), jamKe: x.jam_ke, jamMulai: x.jam_mulai, kelas: x.kelas }));
+          if (!milik.length) continue; // belum terpetakan ke jadwal → ikut hari kerja biasa
+          wajibNonInduk.set(id, new Set(daftarHariKerja.filter((t) => jpEfektif(milik.filter((x) => x.hari === dayOfWeek(t)), kal[t], s.kaldik.hitungJpSaatUjian) > 0)));
+        }
+      }
+    }
     const { rows } = await db.query(
       `select * from sdm_kehadiran where tanggal between $1 and $2 ${pegawaiId ? 'and pegawai_id = $3' : ''}`,
       pegawaiId ? [mulai, selesai, pegawaiId] : [mulai, selesai],
@@ -634,7 +742,12 @@ export function createApp(db: Db) {
       if (!by.has(r.pegawaiId)) by.set(r.pegawaiId, []);
       by.get(r.pegawaiId)!.push(r);
     }
-    return { hariKerja, by, rekap: (id: string) => rekapKehadiran(by.get(id) || [], hariKerja) };
+    const rekap = (id: string) => {
+      const wajib = wajibNonInduk.get(id);
+      if (!wajib) return rekapKehadiran(by.get(id) || [], hariKerja, libur);
+      return rekapKehadiran(by.get(id) || [], wajib.size, (t) => libur(t) || (s.hariKerja.includes(dayOfWeek(t)) && !wajib.has(t)));
+    };
+    return { hariKerja, by, rekap };
   }
 
   app.get('/api/kehadiran/rekap', auth, h(async (req, res) => {
@@ -690,6 +803,7 @@ export function createApp(db: Db) {
     const status = req.body?.status === 'DISETUJUI' ? 'DISETUJUI' : 'DITOLAK';
     const me = req.me!;
     const s = await getSettings();
+    const kal = await kalenderKaldik(s);
     await tx(db, async (c) => {
       const { rows } = await c.query('select * from sdm_izin where id = $1 for update', [req.params.id]);
       const iz = rows[0];
@@ -701,7 +815,7 @@ export function createApp(db: Db) {
       );
       if (status === 'DISETUJUI') {
         // Tandai hari kerja dalam rentang izin (catatan hadir yang sudah ada tidak ditimpa)
-        for (const t of hariKerjaDalam(iz.tanggal_mulai, iz.tanggal_selesai, s)) {
+        for (const t of hariKerjaDalam(iz.tanggal_mulai, iz.tanggal_selesai, s, kal)) {
           await c.query(
             `insert into sdm_kehadiran (id, pegawai_id, tanggal, status, metode, keterangan, dicatat_oleh)
              values ($1,$2,$3,$4,'izin',$5,$6)
@@ -849,6 +963,7 @@ export function createApp(db: Db) {
     const tanggal = isDate(req.query.tanggal) ? String(req.query.tanggal) : nowWita().tanggal;
     const hari = dayOfWeek(tanggal);
     const s = await getSettings();
+    const kaldikHari = (await kalenderKaldik(s))[tanggal];
     const jadwal = await bacaJadwal();
     if (!jadwal.length) return res.json({ tanggal, hari, adaJadwal: false, absen: [], sesi: [] });
 
@@ -872,7 +987,9 @@ export function createApp(db: Db) {
     const sesi = sesiHari(jadwal, hari);
 
     const absen = [...absenIds.entries()].filter(([id]) => pegById.has(id)).map(([id, alasan]) => {
-      const slot = jadwal.filter((x) => x.pegawaiId === id && x.hari === hari && x.jamKe).sort((a, b) => a.jamMulai.localeCompare(b.jamMulai));
+      // Kelas yang libur/ujian/PKL menurut kaldik tidak belajar, jadi tidak perlu guru pengganti.
+      const slot = jadwal.filter((x) => x.pegawaiId === id && x.hari === hari && x.jamKe && kelasBelajar(kaldikHari, x.kelas))
+        .sort((a, b) => a.jamMulai.localeCompare(b.jamMulai));
       return {
         pegawaiId: id, nama: pegById.get(id)!.nama, alasan,
         slot: slot.map((x) => {
@@ -905,7 +1022,7 @@ export function createApp(db: Db) {
       };
     }).filter((a) => a.slot.length);
 
-    res.json({ tanggal, hari, adaJadwal: true, absen, sesi, hariKerja: s.hariKerja.includes(hari) });
+    res.json({ tanggal, hari, adaJadwal: true, absen, sesi, hariKerja: s.hariKerja.includes(hari), kaldik: kaldikHari || null });
   }));
 
   /** Jam kosong semua guru pada satu hari (untuk tabel "Jam kosong"). */
@@ -1015,7 +1132,7 @@ export function createApp(db: Db) {
     }
     const kinerja = await kinerjaTerbaru(s);
     // Uang kehadiran memakai seluruh hari kerja periode (seperti sheet gaji), bukan hanya sejak aplikasi dipakai
-    const hariKerjaPeriode = hariKerjaDalam(info.mulai, info.selesai, s).length;
+    const hariKerjaPeriode = hariKerjaDalam(info.mulai, info.selesai, s, await kalenderKaldik(s)).length;
     return { info, hadir, ganti, diganti, kinerja, hariKerjaPeriode };
   }
 
@@ -1179,7 +1296,11 @@ export function createApp(db: Db) {
     const { tanggal } = nowWita();
     const periode = periodeDariTanggal(tanggal);
     const info = periodeInfo(periode);
-    const out: Record<string, unknown> = { tanggal, periode, periodeInfo: info, hariKerjaHariIni: hariKerjaDalam(tanggal, tanggal, s).length > 0, jamKerja: jamKerjaHari(s, tanggal) };
+    const kal = await kalenderKaldik(s);
+    const out: Record<string, unknown> = {
+      tanggal, periode, periodeInfo: info, hariKerjaHariIni: hariKerjaDalam(tanggal, tanggal, s, kal).length > 0, jamKerja: jamKerjaHari(s, tanggal),
+      liburHariIni: keteranganLibur(s, tanggal, kal), kaldikHariIni: kal[tanggal] || null,
+    };
 
     if (me.pegawaiId) {
       const hariIni = (await db.query('select * from sdm_kehadiran where pegawai_id=$1 and tanggal=$2', [me.pegawaiId, tanggal])).rows[0];
@@ -1193,7 +1314,7 @@ export function createApp(db: Db) {
       const jadwalSaya = (await db.query('select * from sdm_jadwal where pegawai_id = $1 and hari = $2 order by jam_mulai', [me.pegawaiId, hariIniNo])).rows.map(jadwalOut);
       const tugasInfal = (await db.query('select * from sdm_infal where tanggal = $1 and (guru_pengganti_id = $2 or guru_absen_id = $2) order by jam', [tanggal, me.pegawaiId])).rows.map(infalOut);
       out.saya = {
-        jadwal: jadwalSaya, tugasInfal, jpJadwal: new Set(jadwalSaya.filter((x) => x.jamKe).map((x) => x.jamMulai)).size,
+        jadwal: jadwalSaya, tugasInfal, jpJadwal: jpEfektif(jadwalSaya, kal[tanggal], s.kaldik.hitungJpSaatUjian),
         hariIni: hariIni ? hadirOut(hariIni) : null, rekap: rk, kinerja: kin, penilaianDiri: mandiri || null,
         slip: slip ? slipOut(slip) : null, izin: izin.map(izinOut), udzur: udzur.map(hadirOut),
       };

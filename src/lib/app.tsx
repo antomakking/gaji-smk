@@ -2,12 +2,15 @@ import React, { createContext, useCallback, useContext, useMemo, useState } from
 import { api } from './api';
 import type { Pegawai, Settings, User } from './types';
 import { can, type Permission } from '../shared/roles';
+import type { KalenderKaldik } from '../shared/kaldik';
 
 interface Ctx {
   user: User;
   settings: Settings;
   pegawai: Pegawai[];
   now: { tanggal: string; jam: string };
+  /** Pengaruh kalender pendidikan per tanggal (libur guru, kelas libur/ujian) */
+  kaldik: KalenderKaldik;
   reload: () => Promise<void>;
   can: (p: Permission) => boolean;
   pegawaiById: Map<string, Pegawai>;
@@ -21,6 +24,7 @@ export interface Boot {
   settings: Settings;
   pegawai: Pegawai[];
   now: { tanggal: string; jam: string };
+  kaldik?: KalenderKaldik;
 }
 
 const AppCtx = createContext<Ctx | null>(null);
@@ -34,6 +38,7 @@ export function AppProvider({ boot, onLogout, children }: { boot: Boot; onLogout
     const pegawaiById = new Map(data.pegawai.map((p) => [p.id, p]));
     return {
       ...data,
+      kaldik: data.kaldik || {},
       reload,
       can: (p) => can(data.user.role, p),
       pegawaiById,
