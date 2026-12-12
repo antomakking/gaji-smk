@@ -1,6 +1,6 @@
 import type React from 'react';
 import {
-  LayoutDashboard, CalendarCheck, ClipboardList, Users, Wallet, Award, Settings, History, UserCog, Repeat, CalendarClock,
+  LayoutDashboard, CalendarCheck, ClipboardList, Users, Wallet, Award, Settings, History, UserCog, Repeat, CalendarClock, MessageSquarePlus,
 } from 'lucide-react';
 import type { Permission } from '../shared/roles';
 import type { User } from './types';
@@ -30,6 +30,7 @@ export const NAV: { label: string; items: NavItem[] }[] = [
       { to: '/log', label: 'Log Aktivitas', icon: History, perm: 'logs.view' },
     ],
   },
+  { label: 'Lainnya', items: [{ to: '/saran', label: 'Saran & Masukan', icon: MessageSquarePlus }] },
 ];
 
 /** Menu yang boleh dilihat akun ini. */

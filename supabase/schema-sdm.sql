@@ -201,6 +201,22 @@ create table if not exists sdm_logs (
 );
 create index if not exists sdm_logs_time_idx on sdm_logs (time desc);
 
+-- Saran & masukan pengembangan aplikasi dari pegawai; hanya dibaca Kepala Sekolah (dan Admin SDM) lewat server.
+create table if not exists sdm_saran (
+  id text primary key,
+  user_id text not null,
+  nama text not null,
+  peran text not null default '',
+  kategori text not null default 'saran',  -- saran | masalah | lainnya
+  isi text not null,
+  status text not null default 'BARU',     -- BARU | DIBACA | DITINDAKLANJUTI
+  tanggapan text not null default '',
+  ditanggapi_oleh text not null default '',
+  ditanggapi_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists sdm_saran_user_idx on sdm_saran (user_id, created_at desc);
+
 -- Ringkasan pegawai untuk dibaca SIM Sarpras (tanpa data gaji & data pribadi sensitif).
 create or replace view sdm_v_pegawai_ringkas with (security_invoker = true) as
   select p.id, p.user_id, p.nama, p.jenis, p.status_pegawai, p.jabatan, p.tugas_tambahan, p.niy, p.email, p.no_hp, p.aktif
@@ -216,5 +232,6 @@ alter table sdm_slip enable row level security;
 alter table sdm_sessions enable row level security;
 alter table sdm_logs enable row level security;
 alter table sdm_jadwal enable row level security;
+alter table sdm_saran enable row level security;
 alter table sarpras_users enable row level security;
 alter table sarpras_stores enable row level security;

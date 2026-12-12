@@ -24,7 +24,7 @@ export default function BerandaApp({ d, sarpras, reload }: { d: any; sarpras: an
   const hariStr = `${HARI[tgl.getDay()]}, ${fmtTanggal(d.tanggal, { day: 'numeric', month: 'long', year: 'numeric' })}`;
   const menunggu = t ? t.izinMenunggu + (t.udzurMenunggu || 0) : 0;
   const menu = menuUntuk(user, can).flatMap((g) => g.items).filter((i) => i.to !== '/');
-  const lencana: Record<string, number> = { '/izin': t?.izinMenunggu || 0, '/kehadiran': t?.udzurMenunggu || 0 };
+  const lencana: Record<string, number> = { '/izin': t?.izinMenunggu || 0, '/kehadiran': t?.udzurMenunggu || 0, '/saran': t?.saranBaru || 0 };
 
   return (
     <div className="-mx-4">
