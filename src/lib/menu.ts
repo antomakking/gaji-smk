@@ -5,7 +5,11 @@ import {
 import type { Permission } from '../shared/roles';
 import type { User } from './types';
 
-export type NavItem = { to: string; label: string; icon: React.ComponentType<{ className?: string }>; perm?: Permission; mengajar?: boolean };
+export type NavItem = {
+  to: string; label: string; icon: React.ComponentType<{ className?: string }>; perm?: Permission; mengajar?: boolean;
+  /** Label pendek untuk grid ikon beranda app (kotak sempit, maks. ±11 huruf per baris). */
+  pendek?: string;
+};
 
 /** Menu SIM Pegawai, dipakai sidebar desktop, beranda app, dan halaman Menu di HP. */
 export const NAV: { label: string; items: NavItem[] }[] = [
@@ -33,7 +37,7 @@ export const NAV: { label: string; items: NavItem[] }[] = [
   {
     label: 'Lainnya',
     items: [
-      { to: '/info', label: 'Info Kemendikdasmen', icon: Newspaper },
+      { to: '/info', label: 'Info Kemendikdasmen', pendek: 'Info Resmi', icon: Newspaper },
       { to: '/saran', label: 'Saran & Masukan', icon: MessageSquarePlus },
     ],
   },
