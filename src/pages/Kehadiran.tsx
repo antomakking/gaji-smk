@@ -26,7 +26,7 @@ export default function KehadiranPage() {
     <div>
       <PageHeader icon={CalendarCheck} kicker="Guru & Tendik" title="Kehadiran"
         desc="Catatan kehadiran harian menjadi dasar tunjangan transport, honor JP mengajar, potongan keterlambatan tanpa udzur syar'i, dan skor kedisiplinan pada penilaian kinerja." />
-      <div className="flex gap-1 mb-4 border-b border-slate-200">
+      <div className="flex gap-1 mb-4 overflow-x-auto scroll-row shadow-[inset_0_-1px_0_var(--color-slate-200)]">
         {can('hadir.view') && <Tab on={tab === 'harian'} onClick={() => setTab('harian')}>Lembar harian</Tab>}
         {can('hadir.view') && <Tab on={tab === 'rekap'} onClick={() => setTab('rekap')}>Rekap periode</Tab>}
         {can('izin.approve') && <Tab on={tab === 'udzur'} onClick={() => setTab('udzur')}>Udzur terlambat</Tab>}
@@ -42,7 +42,7 @@ export default function KehadiranPage() {
 
 export function Tab({ on, children, onClick }: { on: boolean; children: React.ReactNode; onClick: () => void }) {
   return (
-    <button onClick={onClick} className={cn('px-3 py-2 text-sm -mb-px border-b-2 transition-colors whitespace-nowrap shrink-0', on ? 'border-brand-600 text-brand-800 font-medium' : 'border-transparent text-slate-500 hover:text-slate-800')}>
+    <button onClick={onClick} className={cn('px-3 py-2 text-sm border-b-2 transition-colors whitespace-nowrap shrink-0', on ? 'border-brand-600 text-brand-800 font-medium' : 'border-transparent text-slate-500 hover:text-slate-800')}>
       {children}
     </button>
   );

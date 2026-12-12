@@ -54,6 +54,10 @@ table td, table th { font-variant-numeric: tabular-nums; }
 /* Tampilan app: tanpa sorotan biru saat diketuk, latar di luar kolom aplikasi */
 html[data-tampilan="app"] { -webkit-tap-highlight-color: transparent; background-color: #e3e8ee; }
 html[data-tampilan="app"] body { background-color: #e3e8ee; }
+/* Tampilan app: isi halaman yang dibuat untuk layar lebar boleh menyusut selebar HP, tidak melebar ke samping */
+html[data-tampilan="app"] main .grid > *,
+html[data-tampilan="app"] main input,
+html[data-tampilan="app"] main select { min-width: 0; }
 
 @media print {
   aside, header, .no-print { display: none !important; }

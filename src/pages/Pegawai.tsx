@@ -92,7 +92,7 @@ function FormPegawai({ awal, readOnly, onClose, onSaved }: { awal: Pegawai; read
   return (
     <Modal open onClose={onClose} wide title={f.id === 'baru' ? 'Tambah pegawai' : f.nama}
       footer={!readOnly && <><Button variant="secondary" onClick={onClose}>Batal</Button><Button type="submit" form="form-pegawai" loading={busy}>Simpan</Button></>}>
-      <div className="flex gap-1 mb-4 border-b border-slate-200">
+      <div className="flex gap-1 mb-4 overflow-x-auto scroll-row shadow-[inset_0_-1px_0_var(--color-slate-200)]">
         <Tab on={tab === 'identitas'} onClick={() => setTab('identitas')}>Identitas</Tab>
         <Tab on={tab === 'kepegawaian'} onClick={() => setTab('kepegawaian')}>Kepegawaian & rekening</Tab>
         {f.komponen && !readOnly && <Tab on={tab === 'gaji'} onClick={() => setTab('gaji')}>Komponen gaji</Tab>}

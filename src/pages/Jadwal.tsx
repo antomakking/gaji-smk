@@ -37,7 +37,7 @@ export default function JadwalPage() {
         </Card>
       ) : (
         <>
-          <div className="flex gap-1 mb-4 border-b border-slate-200 overflow-x-auto">
+          <div className="flex gap-1 mb-4 overflow-x-auto scroll-row shadow-[inset_0_-1px_0_var(--color-slate-200)]">
             <Tab on={tab === 'guru'} onClick={() => setTab('guru')}>Per guru</Tab>
             <Tab on={tab === 'kelas'} onClick={() => setTab('kelas')}>Per kelas</Tab>
             <Tab on={tab === 'kosong'} onClick={() => setTab('kosong')}>Jam kosong guru</Tab>
