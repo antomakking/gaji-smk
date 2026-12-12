@@ -53,15 +53,15 @@ export default function PengaturanPage() {
                   const j = s.jamKerja[String(i)] || { masuk: s.jamMasuk, pulang: s.jamPulang };
                   const setJ = (patch: Partial<typeof j>) => setS({ ...s, jamKerja: { ...s.jamKerja, [String(i)]: { ...j, ...patch } } });
                   return (
-                    <div key={i} className={cn('grid grid-cols-[110px_1fr_1fr] items-center gap-2 px-3 py-2', !aktif && 'bg-slate-50')}>
+                    <div key={i} className={cn('grid grid-cols-[84px_1fr_1fr] sm:grid-cols-[110px_1fr_1fr] items-center gap-2 px-3 py-2', !aktif && 'bg-slate-50')}>
                       <label className="flex items-center gap-2 text-sm">
                         <input type="checkbox" checked={aktif} onChange={(e) => setS({ ...s, hariKerja: e.target.checked ? [...s.hariKerja, i].sort() : s.hariKerja.filter((d) => d !== i), jamKerja: { ...s.jamKerja, [String(i)]: j } })} />
                         {HARI[i]}
                       </label>
                       {aktif ? (
                         <>
-                          <label className="flex items-center gap-2 text-xs text-slate-500">Masuk <Input type="time" value={j.masuk} onChange={(e) => setJ({ masuk: e.target.value })} className="h-8" /></label>
-                          <label className="flex items-center gap-2 text-xs text-slate-500">Pulang <Input type="time" value={j.pulang} onChange={(e) => setJ({ pulang: e.target.value })} className="h-8" /></label>
+                          <label className="flex flex-col items-start gap-0.5 sm:flex-row sm:items-center sm:gap-2 text-xs text-slate-500">Masuk <Input type="time" value={j.masuk} onChange={(e) => setJ({ masuk: e.target.value })} className="h-8" /></label>
+                          <label className="flex flex-col items-start gap-0.5 sm:flex-row sm:items-center sm:gap-2 text-xs text-slate-500">Pulang <Input type="time" value={j.pulang} onChange={(e) => setJ({ pulang: e.target.value })} className="h-8" /></label>
                         </>
                       ) : <span className="col-span-2 text-xs text-slate-400">Libur</span>}
                     </div>
@@ -113,7 +113,7 @@ export default function PengaturanPage() {
             <Field label="Tunjangan per tahun masa kerja"><Input type="number" value={s.tarif.perTahunMasaKerja} onChange={(e) => tarif('perTahunMasaKerja', e.target.value)} /></Field>
             <div className="sm:col-span-2">
               <div className="text-xs font-medium text-slate-600 mb-1">Tunjangan ijazah per jenjang</div>
-              <div className="grid grid-cols-4 gap-2">{Object.keys(s.tarif.ijazah).map((j) => (
+              <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">{Object.keys(s.tarif.ijazah).map((j) => (
                 <Field key={j} label={j}><Input type="number" value={s.tarif.ijazah[j]} onChange={(e) => setS({ ...s, tarif: { ...s.tarif, ijazah: { ...s.tarif.ijazah, [j]: Number(e.target.value) || 0 } } })} /></Field>
               ))}</div>
             </div>

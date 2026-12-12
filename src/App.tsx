@@ -102,7 +102,7 @@ function Halaman() {
 /** Kolom aplikasi selebar HP dengan navigasi bawah; di layar lebar tampil di tengah. */
 function AppShell() {
   return (
-    <div className="relative mx-auto min-h-dvh w-full max-w-[480px] bg-sand shadow-[0_0_40px_rgba(36,52,68,0.10)]">
+    <div className="relative mx-auto min-h-dvh w-full max-w-[480px] overflow-x-clip bg-sand shadow-[0_0_40px_rgba(36,52,68,0.10)]">
       <main className="px-4 pb-[calc(7rem+env(safe-area-inset-bottom))]">
         <Halaman />
       </main>
