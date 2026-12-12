@@ -3,6 +3,7 @@ import { Settings as Gear, Save, Plus, Trash2, CalendarDays, RefreshCw } from 'l
 import { api } from '../lib/api';
 import { useApp } from '../lib/app';
 import { Badge, Button, Card, Field, Input, PageHeader, Select, cn, fmtTanggal, run } from '../components/ui';
+import { JamKhususDaftar } from '../components/JamKhusus';
 import type { HariKaldik } from '../shared/kaldik';
 import { HARI, type Settings, type Predikat } from '../shared/model';
 
@@ -70,6 +71,7 @@ export default function PengaturanPage() {
               </div>
               <p className="text-[11px] text-slate-500 mt-1">Keterlambatan dihitung dari jam masuk hari tersebut. Absen mandiri ditutup setelah jam pulang.</p>
             </div>
+            <JamKhususDaftar s={s} setS={setS} />
             <Field label="Toleransi keterlambatan (menit)" hint="0 = terlambat sejak menit pertama"><Input type="number" min={0} value={s.toleransiMenit} onChange={(e) => setS({ ...s, toleransiMenit: Number(e.target.value) || 0 })} /></Field>
             <Field label="Absen mandiri oleh guru" className="sm:col-span-2"><Select value={s.absenMandiri ? '1' : '0'} onChange={(e) => setS({ ...s, absenMandiri: e.target.value === '1' })}><option value="1">Aktif — guru absen sendiri dari HP/laptop</option><option value="0">Nonaktif — hanya Kepala Sekolah yang mencatat</option></Select></Field>
             <div className="sm:col-span-3 rounded-lg border border-slate-200 p-3">

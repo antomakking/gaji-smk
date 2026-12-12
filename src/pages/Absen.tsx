@@ -24,7 +24,7 @@ export default function AbsenPage() {
   return (
     <div>
       <PageHeader icon={Fingerprint} kicker={hariStr} title="Absen"
-        desc={d.hariKerjaHariIni ? `Jam kerja hari ini ${d.jamKerja?.masuk}–${d.jamKerja?.pulang} WITA.` : d.liburHariIni ? `Hari ini libur: ${d.liburHariIni}.` : 'Hari ini bukan hari kerja.'} />
+        desc={d.hariKerjaHariIni ? `Jam kerja hari ini ${d.jamKerja?.masuk}–${d.jamKerja?.pulang} WITA${d.jamKerja?.khusus ? ` (${d.jamKerja.khusus})` : ""}.` : d.liburHariIni ? `Hari ini libur: ${d.liburHariIni}.` : 'Hari ini bukan hari kerja.'} />
       {!s ? (
         <Card className="p-5 text-sm text-slate-600">
           Akun ini belum ditautkan ke data pegawai, jadi tidak bisa absen.

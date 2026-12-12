@@ -60,7 +60,7 @@ export default function Dashboard() {
         </Card>
       )}
       <p className="text-xs text-slate-400">
-        {d.hariKerjaHariIni ? `Jam kerja hari ini ${d.jamKerja?.masuk}–${d.jamKerja?.pulang} WITA.` : d.liburHariIni ? `Hari ini libur: ${d.liburHariIni}.` : 'Hari ini bukan hari kerja.'}
+        {d.hariKerjaHariIni ? `Jam kerja hari ini ${d.jamKerja?.masuk}–${d.jamKerja?.pulang} WITA${d.jamKerja?.khusus ? ` (${d.jamKerja.khusus})` : ""}.` : d.liburHariIni ? `Hari ini libur: ${d.liburHariIni}.` : 'Hari ini bukan hari kerja.'}
         {d.hariKerjaHariIni && d.kaldikHariIni?.keterangan?.length ? ` Kalender pendidikan: ${d.kaldikHariIni.keterangan.join(' · ')}.` : ''} Terlambat tanpa udzur syar'i dipotong {formatRp(settings.tarif.potonganTerlambatPerMenit)}/menit.
       </p>
     </div>

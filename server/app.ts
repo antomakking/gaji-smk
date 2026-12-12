@@ -364,6 +364,19 @@ export function createApp(db: Db) {
     s.batasCutiHari = Math.min(60, Math.max(0, Math.round(Number(s.batasCutiHari) || 0)));
     s.hariLibur = (Array.isArray(s.hariLibur) ? s.hariLibur : []).filter((x) => isDate(x?.tanggal)).map((x) => ({ tanggal: x.tanggal, keterangan: str(x.keterangan, 120) }));
     {
+      // Jam kerja khusus per tanggal: satu baris per tanggal, jam masuk kosong = jam masuk biasa hari itu.
+      const libur = new Set(s.hariLibur.map((x) => x.tanggal));
+      const seen = new Set<string>();
+      s.jamKhusus = (Array.isArray(s.jamKhusus) ? s.jamKhusus : []).filter((x) => isDate(x?.tanggal) && !libur.has(x.tanggal))
+        .map((x) => {
+          const biasa = jamKerjaHari({ ...s, jamKhusus: [] }, x.tanggal);
+          return { tanggal: x.tanggal, masuk: jam(x.masuk, biasa.masuk), pulang: jam(x.pulang, biasa.pulang), keterangan: str(x.keterangan, 120) };
+        })
+        .filter((x) => !seen.has(x.tanggal) && seen.add(x.tanggal))
+        .sort((a, b) => a.tanggal.localeCompare(b.tanggal));
+      for (const x of s.jamKhusus) if (x.pulang <= x.masuk) fail(400, `Jam pulang tanggal ${x.tanggal} harus setelah jam masuk.`);
+    }
+    {
       const url = str(s.kaldik.url, 300) || mergeSettings({}).kaldik.url;
       if (s.kaldik.aktif && !/^https:\/\/[^\s/]+\/\S*$/i.test(url)) fail(400, 'Alamat kalender pendidikan harus diawali https://');
       s.kaldik = { aktif: !!s.kaldik.aktif, url, hitungJpSaatUjian: !!s.kaldik.hitungJpSaatUjian };

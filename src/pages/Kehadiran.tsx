@@ -3,6 +3,7 @@ import { CalendarCheck, ChevronLeft, ChevronRight, Save, Download, CheckCircle2 
 import { api } from '../lib/api';
 import { useApp } from '../lib/app';
 import { Badge, Button, Card, Empty, Input, PageHeader, Select, Spinner, cn, fmtTanggal, run } from '../components/ui';
+import { AturJamTanggal } from '../components/JamKhusus';
 import { HARI, STATUS_HADIR, STATUS_HADIR_KEYS, UDZUR_LABEL, formatRp, hitungTerlambat, jamKerjaHari, keteranganLibur, periodeDariTanggal, periodeInfo, type Kehadiran, type RekapHadir, type StatusHadir, type UdzurStatus } from '../shared/model';
 import { useSearchParams } from 'react-router-dom';
 import { Field, Modal, Progres, Textarea } from '../components/ui';
@@ -108,7 +109,8 @@ function LembarHarian() {
         <Button variant="secondary" size="sm" onClick={() => setTanggal(shiftDate(tanggal, -1))} aria-label="Sebelumnya"><ChevronLeft className="w-4 h-4" /></Button>
         <Input type="date" value={tanggal} onChange={(e) => e.target.value && setTanggal(e.target.value)} className="w-40" />
         <Button variant="secondary" size="sm" onClick={() => setTanggal(shiftDate(tanggal, 1))} aria-label="Berikutnya"><ChevronRight className="w-4 h-4" /></Button>
-        <span className="text-sm text-slate-600">{HARI[new Date(`${tanggal}T00:00:00Z`).getUTCDay()]}{jk.hariKerja && ` · jam kerja ${jk.masuk}–${jk.pulang}`}</span>
+        <span className="text-sm text-slate-600">{HARI[new Date(`${tanggal}T00:00:00Z`).getUTCDay()]}{jk.hariKerja && !libur && ` · jam kerja ${jk.masuk}–${jk.pulang}`}</span>
+        {jk.hariKerja && !libur && jk.khusus && <Badge color="sky">Jam khusus: {jk.khusus}</Badge>}
         {(libur || bukanHariKerja) && <Badge color="amber">{libur ? `Libur: ${libur}` : 'Bukan hari kerja'}</Badge>}
         {infoKaldik.length > 0 && <Badge color="sky" className="max-w-full whitespace-normal">Kaldik: {infoKaldik.join(' · ')}</Badge>}
         <div className="flex-1" />
@@ -116,6 +118,7 @@ function LembarHarian() {
           {STATUS_HADIR_KEYS.filter((k) => hit[k]).map((k) => <Badge key={k} color={STATUS_HADIR[k].color}>{k}: {hit[k]}</Badge>)}
           {hit['-'] ? <Badge color="zinc">Belum: {hit['-']}</Badge> : null}
         </div>
+        <AturJamTanggal key={tanggal} tanggal={tanggal} />
         {editable && <Button variant="secondary" size="sm" onClick={isiHadir}><CheckCircle2 className="w-4 h-4" /> Isi "Hadir" yang kosong</Button>}
         {editable && <Button size="sm" onClick={simpan} loading={busy} disabled={!dirty}><Save className="w-4 h-4" /> Simpan {dirty ? `(${dirty})` : ''}</Button>}
       </div>

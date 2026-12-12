@@ -169,6 +169,8 @@ export interface Settings {
   /** 0 = Ahad … 6 = Sabtu */
   hariKerja: number[];
   hariLibur: { tanggal: string; keterangan: string }[];
+  /** Jam kerja khusus pada tanggal tertentu (mis. Sabtu pulang lebih awal); menggantikan jam kerja mingguan hari itu */
+  jamKhusus: JamKhusus[];
   /** Kalender pendidikan (kaldik) sekolah: hari libur, ujian, dan hari tanpa KBM dibaca otomatis */
   kaldik: {
     aktif: boolean;
@@ -226,6 +228,7 @@ export const DEFAULT_SETTINGS: Settings = {
   jamPulang: '16:00',
   hariKerja: [1, 2, 3, 4, 5, 6],
   hariLibur: [],
+  jamKhusus: [],
   kaldik: { aktif: true, url: 'https://kaldik.smk.iqis.sch.id/kaldik-sinkron.json', hitungJpSaatUjian: true },
   absenMandiri: true,
   batasCutiHari: 5,
@@ -328,11 +331,28 @@ export function keteranganLibur(s: Settings, tanggal: string, kaldik?: KalenderK
   return kaldik?.[tanggal]?.liburGuru || '';
 }
 
-/** Jam masuk & pulang yang berlaku pada tanggal (YYYY-MM-DD) atau nomor hari tertentu. */
+export type JamKhusus = { tanggal: string; masuk: string; pulang: string; keterangan: string };
+
+/** Jam kerja khusus yang diatur untuk tanggal itu, bila ada. */
+export const jamKhususPada = (s: Settings, tanggal: string) => (s.jamKhusus || []).find((j) => j.tanggal === tanggal);
+
+/**
+ * Jam masuk & pulang yang berlaku pada tanggal (YYYY-MM-DD) atau nomor hari tertentu.
+ * Untuk tanggal, jam kerja khusus (mis. Sabtu pulang lebih awal) menggantikan jam kerja mingguan.
+ */
 export function jamKerjaHari(s: Settings, tanggalAtauHari: string | number) {
   const hari = typeof tanggalAtauHari === 'number' ? tanggalAtauHari : dayOfWeek(tanggalAtauHari);
   const j = s.jamKerja?.[String(hari)];
-  return { masuk: j?.masuk || s.jamMasuk, pulang: j?.pulang || s.jamPulang, hariKerja: s.hariKerja.includes(hari) };
+  const biasa = { masuk: j?.masuk || s.jamMasuk, pulang: j?.pulang || s.jamPulang };
+  const k = typeof tanggalAtauHari === 'string' ? jamKhususPada(s, tanggalAtauHari) : undefined;
+  return {
+    masuk: k?.masuk || biasa.masuk,
+    pulang: k?.pulang || biasa.pulang,
+    hariKerja: s.hariKerja.includes(hari),
+    /** Keterangan jam kerja khusus hari itu; '' bila jam biasa */
+    khusus: k ? k.keterangan || 'Jam khusus' : '',
+    biasa,
+  };
 }
 
 /** Tanggal & jam saat ini di Makassar (WITA, UTC+8). */
