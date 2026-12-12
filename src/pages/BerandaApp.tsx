@@ -98,8 +98,8 @@ export default function BerandaApp({ d, sarpras, reload }: { d: any; sarpras: an
 
       {/* Grid menu */}
       <nav aria-label="Menu" className="grid grid-cols-4 gap-x-2.5 gap-y-[22px] px-5 pt-[26px]">
-        {menu.map(({ to, label, icon: Icon }) => (
-          <Link key={to} to={to} className="flex flex-col items-center gap-2">
+        {menu.map(({ to, label, pendek, icon: Icon }) => (
+          <Link key={to} to={to} className="flex min-w-0 flex-col items-center gap-2">
             <span className="relative flex h-16 w-16 items-center justify-center rounded-[20px] border border-line bg-white transition-transform active:scale-95">
               <span className="flex h-10 w-10 items-center justify-center rounded-[13px] bg-brand-100">
                 <Icon className="h-[22px] w-[22px] text-brand-800" />
@@ -110,7 +110,7 @@ export default function BerandaApp({ d, sarpras, reload }: { d: any; sarpras: an
                 </span>
               )}
             </span>
-            <span className="text-center text-xs font-semibold leading-tight text-ink">{label}</span>
+            <span className="w-full text-center text-xs font-semibold leading-tight text-ink break-words line-clamp-2">{pendek || label}</span>
           </Link>
         ))}
         {settings.sekolah.linkSarpras && (
