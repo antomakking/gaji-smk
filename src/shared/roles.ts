@@ -71,7 +71,8 @@ export type Permission =
   | 'logs.view'
   | 'saran.view'
   | 'info.manage'
-  | 'kajian.pantau';
+  | 'kajian.pantau'
+  | 'sop.manage';
 
 const { ADMIN, KEPSEK } = SDM_ROLE;
 
@@ -98,6 +99,7 @@ const MATRIX: Record<Permission, SdmRole[]> = {
   'saran.view': [ADMIN, KEPSEK],
   'info.manage': [ADMIN, KEPSEK],
   'kajian.pantau': [ADMIN, KEPSEK],
+  'sop.manage': [ADMIN, KEPSEK],
 };
 
 export function can(role: string | undefined, perm: Permission) {

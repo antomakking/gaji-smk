@@ -250,6 +250,27 @@ create table if not exists sdm_kajian_tonton (
   primary key (user_id, video_id)
 );
 
+-- SOP Sekolah (menu SOP): ditulis Kepala Sekolah mengikuti TEMPLATE SOP sekolah. Pegawai hanya melihat yang BERLAKU.
+-- isi: { tujuan, ruangLingkup, definisi, peran, prinsip, ketentuan }; langkah: [{ kegiatan, pelaksana, waktu, output }].
+create table if not exists sdm_sop (
+  id text primary key,
+  nomor text not null default '',          -- No. dokumen, mis. 001/SOP/SMKIT-IQM/X/2026
+  judul text not null,
+  bidang text not null default 'umum',     -- kurikulum | kesiswaan | sdm | sarpras | humas | keuangan | tu | umum
+  status text not null default 'DRAF',     -- BERLAKU | DRAF
+  tanggal_terbit date,
+  revisi text not null default '00',
+  isi jsonb not null default '{}'::jsonb,
+  langkah jsonb not null default '[]'::jsonb,
+  dokumen_terkait text not null default '',
+  url text not null default '',            -- tautan dokumen asli (Google Drive/PDF), opsional
+  urutan integer not null default 0,
+  dibuat_oleh text not null default '',
+  diubah_oleh text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
 -- Ringkasan pegawai untuk dibaca SIM Sarpras (tanpa data gaji & data pribadi sensitif).
 create or replace view sdm_v_pegawai_ringkas with (security_invoker = true) as
   select p.id, p.user_id, p.nama, p.jenis, p.status_pegawai, p.jabatan, p.tugas_tambahan, p.niy, p.email, p.no_hp, p.aktif
@@ -268,5 +289,6 @@ alter table sdm_jadwal enable row level security;
 alter table sdm_saran enable row level security;
 alter table sdm_info enable row level security;
 alter table sdm_kajian_tonton enable row level security;
+alter table sdm_sop enable row level security;
 alter table sarpras_users enable row level security;
 alter table sarpras_stores enable row level security;
