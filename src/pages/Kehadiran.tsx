@@ -162,7 +162,7 @@ function LembarHarian() {
                     <td className="px-2 py-1.5"><Input disabled={!editable || !hadir} type="number" min={0} max={12} step={0.5} value={r?.jamLembur || ''} onChange={(e) => set(p.id, { jamLembur: e.target.value })} className="w-20 h-8" /></td>
                     <td className="px-2 py-1.5">
                       <Input disabled={!editable} value={r?.keterangan || ''} onChange={(e) => set(p.id, { keterangan: e.target.value })} className="h-8" />
-                      {r?.pakaianRapi === 'TIDAK' && <div className="mt-1 text-[11px] text-rose-700 truncate max-w-64" title={r.alasanPakaian}>Seragam/sepatu tidak sesuai: {r.alasanPakaian}</div>}
+                      {r?.pakaianRapi === 'TIDAK' && <div className="mt-1 text-[11px] text-rose-700 truncate max-w-64" title={r.alasanPakaian}>Seragam/ID/sepatu tidak sesuai: {r.alasanPakaian}</div>}
                       {r?.tadarus === 'YA' && <div className="mt-1 text-[11px] text-emerald-700">Tadarus {r.tadarusJumlah} {r.tadarusSatuan === 'LEMBAR' ? 'lembar' : 'halaman'}</div>}
                       {r?.tadarus === 'TIDAK' && <div className="mt-1 text-[11px] text-rose-700 truncate max-w-64" title={r.alasanTadarus}>Belum tadarus: {r.alasanTadarus}</div>}
                       {r?.areaRapi === 'TIDAK' && <div className="mt-1 text-[11px] text-rose-700 truncate max-w-64" title={r.alasanArea}>Area kerja belum rapi: {r.alasanArea}</div>}
@@ -298,7 +298,7 @@ function Saya() {
                 : <button className="text-xs text-brand-600 underline" onClick={() => setAju(k)}>Ajukan udzur</button>)}
               {k.jpMengajar > 0 && <span className="text-xs text-slate-500">{k.jpMengajar} JP</span>}
               {k.keterangan && <span className="text-xs text-slate-500">{k.keterangan}</span>}
-              {k.pakaianRapi === 'TIDAK' && <span className="text-xs text-rose-700">Seragam/sepatu tidak sesuai: {k.alasanPakaian}</span>}
+              {k.pakaianRapi === 'TIDAK' && <span className="text-xs text-rose-700">Seragam/ID/sepatu tidak sesuai: {k.alasanPakaian}</span>}
               {k.tadarus === 'YA' && <span className="text-xs text-emerald-700">Tadarus {k.tadarusJumlah} {k.tadarusSatuan === 'LEMBAR' ? 'lembar' : 'halaman'}</span>}
               {k.tadarus === 'TIDAK' && <span className="text-xs text-rose-700">Belum tadarus: {k.alasanTadarus}</span>}
               {k.areaRapi === 'TIDAK' && <span className="text-xs text-rose-700">Area kerja belum rapi: {k.alasanArea}</span>}
