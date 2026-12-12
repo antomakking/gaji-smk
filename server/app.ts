@@ -116,6 +116,10 @@ const izinOut = (r: any) => ({
   createdAt: r.created_at,
 });
 
+const saranOut = (r: any) => ({
+  id: r.id, userId: r.user_id, nama: r.nama, peran: r.peran, kategori: r.kategori, isi: r.isi, status: r.status,
+  tanggapan: r.tanggapan, ditanggapiOleh: r.ditanggapi_oleh, ditanggapiAt: r.ditanggapi_at, createdAt: r.created_at,
+});
 const infalOut = (r: any) => ({
   id: r.id, tanggal: r.tanggal, guruAbsenId: r.guru_absen_id, guruPenggantiId: r.guru_pengganti_id, kelas: r.kelas,
   mapel: r.mapel, jumlahJp: r.jumlah_jp, alasan: r.alasan, dicatatOleh: r.dicatat_oleh, jam: r.jam || '',
@@ -854,6 +858,46 @@ export function createApp(db: Db) {
     res.json({ ok: true });
   }));
 
+  /* ----------------------------- Saran & masukan ---------------------------- */
+
+  const KATEGORI_SARAN = ['saran', 'masalah', 'lainnya'];
+
+  app.get('/api/saran', auth, h(async (req, res) => {
+    const me = req.me!;
+    const semua = can(me.role, 'saran.view');
+    const { rows } = await db.query(
+      `select * from sdm_saran ${semua ? '' : 'where user_id = $1'} order by created_at desc limit 500`,
+      semua ? [] : [me.id],
+    );
+    res.json({ saran: rows.map(saranOut) });
+  }));
+
+  app.post('/api/saran', auth, h(async (req, res) => {
+    const me = req.me!;
+    const kategori = KATEGORI_SARAN.includes(req.body?.kategori) ? req.body.kategori : 'saran';
+    const isi = str(req.body?.isi, 2000);
+    if (isi.length < 5) fail(400, 'Tuliskan saran atau masukan minimal 5 huruf.');
+    const id = uid();
+    await db.query(
+      'insert into sdm_saran (id, user_id, nama, peran, kategori, isi) values ($1,$2,$3,$4,$5,$6)',
+      [id, me.id, me.name, me.role, kategori, isi],
+    );
+    await log(me, 'Saran & Masukan', 'Kirim', kategori);
+    res.json({ id });
+  }));
+
+  app.post('/api/saran/:id/tanggapi', auth, need('saran.view'), h(async (req, res) => {
+    const me = req.me!;
+    const status = ['DIBACA', 'DITINDAKLANJUTI'].includes(req.body?.status) ? req.body.status : 'DIBACA';
+    const { rowCount } = await db.query(
+      'update sdm_saran set status = $1, tanggapan = $2, ditanggapi_oleh = $3, ditanggapi_at = now() where id = $4',
+      [status, str(req.body?.tanggapan, 1000), me.name, req.params.id],
+    );
+    if (!rowCount) fail(404, 'Saran tidak ditemukan.');
+    await log(me, 'Saran & Masukan', status === 'DIBACA' ? 'Tandai dibaca' : 'Tindak lanjut', req.params.id);
+    res.json({ ok: true });
+  }));
+
   /* ---------------------------------- Infal --------------------------------- */
 
   app.get('/api/infal', auth, h(async (req, res) => {
@@ -1357,6 +1401,7 @@ export function createApp(db: Db) {
         palingSeringTerlambat: [...rekap].filter((r) => r.terlambat > 0).sort((a, b) => b.menitTerlambat - a.menitTerlambat).slice(0, 5),
         izinMenunggu: Number((await db.query(`select count(*) from sdm_izin where status = 'DIAJUKAN'`)).rows[0].count),
         udzurMenunggu: Number((await db.query(`select count(*) from sdm_kehadiran where status = 'T' and udzur = 'DIAJUKAN'`)).rows[0].count),
+        saranBaru: can(me.role, 'saran.view') ? Number((await db.query(`select count(*) from sdm_saran where status = 'BARU'`)).rows[0].count) : 0,
       };
       if (can(me.role, 'kinerja.view')) {
         const kin = await kinerjaTerbaru(s, s.kinerja.periodeAktif);
