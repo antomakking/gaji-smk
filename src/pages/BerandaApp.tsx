@@ -10,7 +10,7 @@ import { jumlahInfoBaru } from '../lib/info';
 import { sapaan, sapaanNama } from '../shared/sapaan';
 import { HARI, STATUS_SLIP, formatRp } from '../shared/model';
 import { AbsenKartu } from '../components/Absen';
-import { Badge, Progres, cn, fmtTanggal } from '../components/ui';
+import { Badge, Progres, cn, fmtTanggal, fmtWaktuDetik } from '../components/ui';
 
 /**
  * Beranda tampilan app (HP). Tata letak terinspirasi Haramain Life:
@@ -228,7 +228,7 @@ export default function BerandaApp({ d, sarpras, reload }: { d: any; sarpras: an
                 <li key={iz.id} className="py-2.5">
                   <div className="text-sm"><b>{JENIS_IZIN[iz.jenis] || iz.jenis}</b> <span className="text-slate-600">{fmtTanggal(iz.tanggalMulai)}{iz.tanggalSelesai !== iz.tanggalMulai ? ` – ${fmtTanggal(iz.tanggalSelesai)}` : ''}</span></div>
                   <Progres status={iz.status === 'DIAJUKAN' ? 'MENUNGGU' : iz.status === 'DISETUJUI' ? 'SETUJU' : 'TOLAK'}
-                    diajukan={iz.createdAt ? fmtTanggal(String(iz.createdAt).slice(0, 10)) : undefined} oleh={iz.diputuskanOleh} catatan={iz.catatan} />
+                    diajukan={iz.createdAt ? fmtWaktuDetik(iz.createdAt) : undefined} oleh={iz.diputuskanOleh} catatan={iz.catatan} />
                 </li>
               ))}
               {(s.udzur || []).slice(0, 2).map((k: any) => (

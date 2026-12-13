@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ClipboardList, Plus, Check, Ban, Trash2 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useApp } from '../lib/app';
-import { Badge, Button, Card, Empty, Field, Input, Modal, PageHeader, Progres, Select, Spinner, Textarea, fmtTanggal, run } from '../components/ui';
+import { Badge, Button, Card, Empty, Field, Input, Modal, PageHeader, Progres, Select, Spinner, Textarea, fmtTanggal, fmtWaktuDetik, run } from '../components/ui';
 import type { Izin } from '../lib/types';
 import { tambahHari } from '../shared/model';
 
@@ -75,7 +75,7 @@ export default function IzinPage() {
                   </div>
                   <div className="text-sm text-slate-600 mt-1">{fmtTanggal(iz.tanggalMulai)}{iz.tanggalSelesai !== iz.tanggalMulai ? ` – ${fmtTanggal(iz.tanggalSelesai)}` : ''} · {iz.alasan}</div>
                   <Progres status={iz.status === 'DIAJUKAN' ? 'MENUNGGU' : iz.status === 'DISETUJUI' ? 'SETUJU' : 'TOLAK'}
-                    diajukan={iz.createdAt ? fmtTanggal(String(iz.createdAt).slice(0, 10)) : undefined} oleh={iz.diputuskanOleh} catatan={iz.catatan} />
+                    diajukan={iz.createdAt ? fmtWaktuDetik(iz.createdAt) : undefined} oleh={iz.diputuskanOleh} catatan={iz.catatan} />
                 </div>
                 <div className="flex gap-2">
                   {iz.status === 'DIAJUKAN' && can('izin.approve') && (
@@ -130,7 +130,7 @@ export default function IzinPage() {
 
       <Modal open={!!putus} onClose={() => setPutus(null)} title={putus?.status === 'DISETUJUI' ? 'Setujui pengajuan' : 'Tolak pengajuan'}
         footer={<><Button variant="secondary" onClick={() => setPutus(null)}>Batal</Button><Button variant={putus?.status === 'DISETUJUI' ? 'success' : 'danger'} loading={busy} onClick={putuskan}>{putus?.status === 'DISETUJUI' ? 'Setujui' : 'Tolak'}</Button></>}>
-        {putus && <p className="text-sm text-slate-600 mb-3">{namaPegawai(putus.iz.pegawaiId)} — {JENIS[putus.iz.jenis]}, {fmtTanggal(putus.iz.tanggalMulai)} s.d. {fmtTanggal(putus.iz.tanggalSelesai)}.</p>}
+        {putus && <p className="text-sm text-slate-600 mb-3">{namaPegawai(putus.iz.pegawaiId)} — {JENIS[putus.iz.jenis]}, {fmtTanggal(putus.iz.tanggalMulai)} s.d. {fmtTanggal(putus.iz.tanggalSelesai)}.{putus.iz.createdAt && <span className="block text-xs text-slate-500 mt-1">Diajukan {fmtWaktuDetik(putus.iz.createdAt)}</span>}</p>}
         <Field label="Catatan (opsional)"><Textarea value={catatan} onChange={(e) => setCatatan(e.target.value)} /></Field>
       </Modal>
     </div>

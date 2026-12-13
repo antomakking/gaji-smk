@@ -6,7 +6,7 @@ import {
 import { api } from '../lib/api';
 import { useApp } from '../lib/app';
 import { sapaan, sapaanNama } from '../shared/sapaan';
-import { Badge, Button, Card, Empty, PageHeader, Progres, Spinner, Stat, fmtTanggal, cn } from '../components/ui';
+import { Badge, Button, Card, Empty, PageHeader, Progres, Spinner, Stat, fmtTanggal, fmtWaktuDetik, cn } from '../components/ui';
 import { formatRp, HARI } from '../shared/model';
 import { STATUS_SLIP } from '../shared/model';
 import { AbsenKartu } from '../components/Absen';
@@ -98,7 +98,7 @@ function Pribadi({ d, reload, sarpras }: { d: any; reload: () => void; sarpras: 
                 <li key={iz.id} className="py-2.5">
                   <div className="text-sm"><b>{JENIS_IZIN[iz.jenis] || iz.jenis}</b> <span className="text-slate-600">{fmtTanggal(iz.tanggalMulai)}{iz.tanggalSelesai !== iz.tanggalMulai ? ` – ${fmtTanggal(iz.tanggalSelesai)}` : ''}</span></div>
                   <Progres status={iz.status === 'DIAJUKAN' ? 'MENUNGGU' : iz.status === 'DISETUJUI' ? 'SETUJU' : 'TOLAK'}
-                    diajukan={iz.createdAt ? fmtTanggal(String(iz.createdAt).slice(0, 10)) : undefined} oleh={iz.diputuskanOleh} catatan={iz.catatan} />
+                    diajukan={iz.createdAt ? fmtWaktuDetik(iz.createdAt) : undefined} oleh={iz.diputuskanOleh} catatan={iz.catatan} />
                 </li>
               ))}
               {(s.udzur || []).map((k: any) => (

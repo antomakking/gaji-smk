@@ -265,4 +265,13 @@ export const fmtTanggal = (t?: string | null, opts: Intl.DateTimeFormatOptions =
   t ? ahad(new Date(`${String(t).slice(0, 10)}T00:00:00`).toLocaleDateString('id-ID', opts)) : '-';
 /** Sebutan hari pertama pekan: Ahad, bukan Minggu. */
 const ahad = (s: string) => s.replace(/\bMinggu\b/g, 'Ahad').replace(/\bMin\b/g, 'Ahd');
+/** Waktu lengkap sampai detik menurut WITA, mis. "14 Des 2026 pukul 07.43.25 WITA". */
+export const fmtWaktuDetik = (t?: string | null) => {
+  if (!t) return '-';
+  const d = new Date(t);
+  if (Number.isNaN(d.getTime())) return '-';
+  const tgl = d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Makassar' });
+  const jam = d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, timeZone: 'Asia/Makassar' });
+  return `${tgl} pukul ${jam} WITA`;
+};
 export const fmtWaktu = (t?: string) => (t ? new Date(t).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '-');
