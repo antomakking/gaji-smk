@@ -17,7 +17,7 @@ export const BIDANG_SOP = [
 export type BidangSop = (typeof BIDANG_SOP)[number]['v'];
 export const labelBidang = (v: string) => BIDANG_SOP.find((b) => b.v === v)?.label || 'Umum & Mutu';
 
-/** BERLAKU: tampil untuk semua pegawai. DRAF: hanya terlihat Kepala Sekolah (misalnya belum disahkan). */
+/** BERLAKU: SOP yang sudah ditetapkan; pegawai dapat mengajukan revisi. DRAF: belum disahkan; pegawai dapat menyatakan setuju atau perlu perbaikan. */
 export const STATUS_SOP = ['BERLAKU', 'DRAF'] as const;
 export type StatusSop = (typeof STATUS_SOP)[number];
 
@@ -49,4 +49,28 @@ export type Sop = {
   urutan: number;
   diubahOleh: string;
   updatedAt: string;
+  /** Hitungan tanggapan (Kepala Sekolah: semua; pegawai: miliknya). */
+  masukan?: RingkasMasukan;
+  /** Tanggapan pegawai yang sedang masuk atas SOP draf ini, bila ada. */
+  tanggapanSaya?: JenisMasukan | '';
 };
+
+/** Tanggapan pegawai: SETUJU/PERBAIKAN untuk SOP draf, REVISI untuk usulan revisi SOP yang berlaku. */
+export const JENIS_MASUKAN = ['SETUJU', 'PERBAIKAN', 'REVISI'] as const;
+export type JenisMasukan = (typeof JENIS_MASUKAN)[number];
+export const LABEL_MASUKAN: Record<JenisMasukan, string> = { SETUJU: 'Setuju', PERBAIKAN: 'Perlu perbaikan', REVISI: 'Usulan revisi' };
+
+export type MasukanSop = {
+  id: string;
+  sopId: string;
+  nama: string;
+  peran: string;
+  jenis: JenisMasukan;
+  isi: string;
+  status: 'BARU' | 'DIBACA';
+  createdAt: string;
+  updatedAt: string;
+};
+
+/** Ringkasan tanggapan per SOP. Kepala Sekolah: hitungan semua pegawai. Pegawai: hanya miliknya sendiri. */
+export type RingkasMasukan = { setuju: number; perbaikan: number; revisi: number; baru: number };
