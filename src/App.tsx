@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import {
   CalendarCheck, ClipboardList, LogOut, Menu, KeyRound, ExternalLink, X, Lock, Boxes, Home, Fingerprint, LayoutGrid, Smartphone,
 } from 'lucide-react';
@@ -39,9 +39,20 @@ export default function App() {
 
 function AppRoot() {
   const [boot, setBoot] = useState<Boot | null | undefined>(undefined);
+  const navigate = useNavigate();
   const load = useCallback(() => {
     api<Boot>('/bootstrap').then(setBoot).catch(() => setBoot(null));
   }, []);
+  // Begitu berhasil masuk (atau keluar), aplikasi selalu kembali ke beranda,
+  // apa pun halaman terakhir yang terbuka (mis. Menu, Absen, atau halaman saat sesi habis).
+  const masuk = useCallback(() => {
+    navigate('/', { replace: true });
+    load();
+  }, [navigate, load]);
+  const keluar = useCallback(() => {
+    navigate('/', { replace: true });
+    setBoot(null);
+  }, [navigate]);
   useEffect(() => {
     setUnauthorizedHandler(() => setBoot(null));
     load();
@@ -52,9 +63,9 @@ function AppRoot() {
     <>
       <Toaster />
       {boot === null ? (
-        <Login onLogin={load} />
+        <Login onLogin={masuk} />
       ) : (
-        <AppProvider boot={boot} onLogout={() => setBoot(null)}>
+        <AppProvider boot={boot} onLogout={keluar}>
           <Shell />
         </AppProvider>
       )}
