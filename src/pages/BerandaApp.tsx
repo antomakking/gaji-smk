@@ -26,7 +26,7 @@ export default function BerandaApp({ d, sarpras, reload }: { d: any; sarpras: an
   const menunggu = t ? t.izinMenunggu + (t.udzurMenunggu || 0) : 0;
   const menu = menuUntuk(user, can).flatMap((g) => g.items).filter((i) => i.to !== '/');
   const lencana: Record<string, number> = {
-    '/izin': t?.izinMenunggu || 0, '/kehadiran': t?.udzurMenunggu || 0, '/saran': t?.saranBaru || 0, '/info': jumlahInfoBaru(user.id, d.infoTerbaru),
+    '/izin': t?.izinMenunggu || 0, '/kehadiran': t?.udzurMenunggu || 0, '/saran': t?.saranBaru || 0, '/sop': t?.sopMasukanBaru || 0, '/info': jumlahInfoBaru(user.id, d.infoTerbaru),
   };
   const teksLencana: Record<string, string> = { '/info': 'baru' };
 

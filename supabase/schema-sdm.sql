@@ -271,6 +271,22 @@ create table if not exists sdm_sop (
   updated_at timestamptz not null default now()
 );
 
+-- Tanggapan pegawai atas SOP: SETUJU/PERBAIKAN untuk SOP berstatus DRAF (satu tanggapan per pegawai per SOP),
+-- REVISI untuk usulan revisi SOP yang sudah BERLAKU. Isinya hanya dibaca Kepala Sekolah (dan Admin SDM) lewat server.
+create table if not exists sdm_sop_masukan (
+  id text primary key,
+  sop_id text not null,
+  user_id text not null,
+  nama text not null,
+  peran text not null default '',
+  jenis text not null,                     -- SETUJU | PERBAIKAN | REVISI
+  isi text not null default '',
+  status text not null default 'BARU',     -- BARU | DIBACA (dibaca Kepala Sekolah)
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists sdm_sop_masukan_sop_idx on sdm_sop_masukan (sop_id, created_at desc);
+
 -- Ringkasan pegawai untuk dibaca SIM Sarpras (tanpa data gaji & data pribadi sensitif).
 create or replace view sdm_v_pegawai_ringkas with (security_invoker = true) as
   select p.id, p.user_id, p.nama, p.jenis, p.status_pegawai, p.jabatan, p.tugas_tambahan, p.niy, p.email, p.no_hp, p.aktif
@@ -290,5 +306,6 @@ alter table sdm_saran enable row level security;
 alter table sdm_info enable row level security;
 alter table sdm_kajian_tonton enable row level security;
 alter table sdm_sop enable row level security;
+alter table sdm_sop_masukan enable row level security;
 alter table sarpras_users enable row level security;
 alter table sarpras_stores enable row level security;

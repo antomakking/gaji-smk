@@ -20,7 +20,7 @@ import { daftarKajian } from './kajian';
 import { daftarVideoResmi } from './videoResmi';
 import { AMBANG_LOMPAT, gabungSegmen, jumlahPotongan, statusTonton } from '../src/shared/kajian';
 import { KATEGORI_INFO, infoOut, segarkanInfo, simpanInfo, statusInfo, type KategoriInfo } from './info';
-import { BAGIAN_SOP, BIDANG_SOP, STATUS_SOP, type LangkahSop } from '../src/shared/sop';
+import { BAGIAN_SOP, BIDANG_SOP, STATUS_SOP, type JenisMasukan, type LangkahSop } from '../src/shared/sop';
 
 const SESSION_DAYS = 7;
 const COOKIE = 'sdm_sid';
@@ -124,6 +124,10 @@ const izinOut = (r: any) => ({
 const saranOut = (r: any) => ({
   id: r.id, userId: r.user_id, nama: r.nama, peran: r.peran, kategori: r.kategori, isi: r.isi, status: r.status,
   tanggapan: r.tanggapan, ditanggapiOleh: r.ditanggapi_oleh, ditanggapiAt: r.ditanggapi_at, createdAt: r.created_at,
+});
+const masukanSopOut = (r: any) => ({
+  id: r.id, sopId: r.sop_id, nama: r.nama, peran: r.peran, jenis: r.jenis, isi: r.isi, status: r.status,
+  createdAt: r.created_at, updatedAt: r.updated_at,
 });
 const sopOut = (r: any) => ({
   id: r.id, nomor: r.nomor, judul: r.judul, bidang: r.bidang, status: r.status, tanggalTerbit: r.tanggal_terbit || '',
@@ -1038,13 +1042,76 @@ export function createApp(db: Db) {
 
   /* -------------------------------- SOP Sekolah ------------------------------- */
 
-  /** Daftar SOP. Pegawai hanya melihat yang BERLAKU; Kepala Sekolah juga melihat DRAF. */
+  /**
+   * Daftar SOP untuk semua pegawai, termasuk DRAF (agar pegawai dapat menanggapinya).
+   * Hitungan tanggapan: Kepala Sekolah melihat semua pegawai, pegawai hanya miliknya sendiri.
+   */
   app.get('/api/sop', auth, h(async (req, res) => {
-    const kelola = can(req.me!.role, 'sop.manage');
-    const { rows } = await db.query(
-      `select * from sdm_sop ${kelola ? '' : `where status = 'BERLAKU'`} order by bidang, urutan, nomor, judul`,
+    const me = req.me!;
+    const kelola = can(me.role, 'sop.manage');
+    const { rows } = await db.query('select * from sdm_sop order by bidang, urutan, nomor, judul');
+    const { rows: hit } = await db.query(
+      `select sop_id,
+         count(*) filter (where jenis = 'SETUJU')::int as setuju,
+         count(*) filter (where jenis = 'PERBAIKAN')::int as perbaikan,
+         count(*) filter (where jenis = 'REVISI')::int as revisi,
+         count(*) filter (where status = 'BARU')::int as baru,
+         max(jenis) filter (where jenis in ('SETUJU','PERBAIKAN')) as tanggapan
+       from sdm_sop_masukan ${kelola ? '' : 'where user_id = $1'} group by sop_id`,
+      kelola ? [] : [me.id],
     );
-    res.json({ sop: rows.map(sopOut) });
+    const per = new Map(hit.map((x: any) => [x.sop_id, x]));
+    res.json({
+      sop: rows.map((r: any) => {
+        const x: any = per.get(r.id);
+        return {
+          ...sopOut(r),
+          masukan: { setuju: x?.setuju || 0, perbaikan: x?.perbaikan || 0, revisi: x?.revisi || 0, baru: kelola ? x?.baru || 0 : 0 },
+          tanggapanSaya: kelola ? '' : x?.tanggapan || '',
+        };
+      }),
+    });
+  }));
+
+  /** Tanggapan atas satu SOP. Kepala Sekolah melihat semua (lalu ditandai dibaca); pegawai hanya miliknya. */
+  app.get('/api/sop/:id/masukan', auth, h(async (req, res) => {
+    const me = req.me!;
+    const kelola = can(me.role, 'sop.manage');
+    const { rows } = await db.query(
+      `select * from sdm_sop_masukan where sop_id = $1 ${kelola ? '' : 'and user_id = $2'} order by created_at desc limit 500`,
+      kelola ? [req.params.id] : [req.params.id, me.id],
+    );
+    if (kelola && rows.some((r: any) => r.status === 'BARU')) {
+      await db.query(`update sdm_sop_masukan set status = 'DIBACA' where sop_id = $1 and status = 'BARU'`, [req.params.id]);
+    }
+    res.json({ masukan: rows.map(masukanSopOut) });
+  }));
+
+  /**
+   * Kirim tanggapan. SOP DRAF: SETUJU atau PERBAIKAN (satu per pegawai, tanggapan baru menggantikan yang lama).
+   * SOP BERLAKU: REVISI (usulan revisi; boleh lebih dari sekali).
+   */
+  app.post('/api/sop/:id/masukan', auth, h(async (req, res) => {
+    const me = req.me!;
+    const { rows } = await db.query('select id, judul, status from sdm_sop where id = $1', [req.params.id]);
+    if (!rows.length) fail(404, 'SOP tidak ditemukan.');
+    const sop = rows[0];
+    const isi = str(req.body?.isi, 2000);
+    let jenis: JenisMasukan;
+    if (sop.status === 'DRAF') {
+      jenis = req.body?.jenis === 'PERBAIKAN' ? 'PERBAIKAN' : 'SETUJU';
+      if (jenis === 'PERBAIKAN' && isi.length < 5) fail(400, 'Tuliskan bagian yang perlu diperbaiki, minimal 5 huruf.');
+      await db.query(`delete from sdm_sop_masukan where sop_id = $1 and user_id = $2 and jenis in ('SETUJU','PERBAIKAN')`, [sop.id, me.id]);
+    } else {
+      jenis = 'REVISI';
+      if (isi.length < 5) fail(400, 'Tuliskan usulan revisi, minimal 5 huruf.');
+    }
+    await db.query(
+      'insert into sdm_sop_masukan (id, sop_id, user_id, nama, peran, jenis, isi) values ($1,$2,$3,$4,$5,$6,$7)',
+      [uid(), sop.id, me.id, me.name, me.role, jenis, isi],
+    );
+    await log(me, 'SOP Sekolah', jenis === 'REVISI' ? 'Usulan revisi' : 'Tanggapan draf', sop.judul, jenis);
+    res.json({ ok: true });
   }));
 
   /** Tambah (id = baru) atau ubah SOP. */
@@ -1097,6 +1164,7 @@ export function createApp(db: Db) {
   app.post('/api/sop/:id/hapus', auth, need('sop.manage'), h(async (req, res) => {
     const { rows } = await db.query('delete from sdm_sop where id = $1 returning judul', [req.params.id]);
     if (!rows.length) fail(404, 'SOP tidak ditemukan.');
+    await db.query('delete from sdm_sop_masukan where sop_id = $1', [req.params.id]);
     await log(req.me!, 'SOP Sekolah', 'Hapus SOP', rows[0].judul);
     res.json({ ok: true });
   }));
@@ -1607,6 +1675,7 @@ export function createApp(db: Db) {
         izinMenunggu: Number((await db.query(`select count(*) from sdm_izin where status = 'DIAJUKAN'`)).rows[0].count),
         udzurMenunggu: Number((await db.query(`select count(*) from sdm_kehadiran where status = 'T' and udzur = 'DIAJUKAN'`)).rows[0].count),
         saranBaru: can(me.role, 'saran.view') ? Number((await db.query(`select count(*) from sdm_saran where status = 'BARU'`)).rows[0].count) : 0,
+        sopMasukanBaru: can(me.role, 'sop.manage') ? Number((await db.query(`select count(*) from sdm_sop_masukan where status = 'BARU'`)).rows[0].count) : 0,
       };
       if (can(me.role, 'kinerja.view')) {
         const kin = await kinerjaTerbaru(s, s.kinerja.periodeAktif);

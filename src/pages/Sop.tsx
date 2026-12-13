@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ScrollText, Plus, Search, Pencil, Trash2, ExternalLink, ChevronRight, X } from 'lucide-react';
+import { ScrollText, Plus, Search, Pencil, Trash2, ExternalLink, ChevronRight, X, ThumbsUp, PenLine, Send } from 'lucide-react';
 import { api } from '../lib/api';
 import { useApp } from '../lib/app';
-import { BAGIAN_SOP, BIDANG_SOP, labelBidang, type LangkahSop, type Sop } from '../shared/sop';
+import { BAGIAN_SOP, BIDANG_SOP, LABEL_MASUKAN, labelBidang, type LangkahSop, type MasukanSop, type Sop } from '../shared/sop';
 import { Badge, Button, Card, Empty, Field, Input, Modal, PageHeader, Select, Spinner, Textarea, cn, fmtTanggal, run } from '../components/ui';
 
 type Form = Omit<Sop, 'diubahOleh' | 'updatedAt'>;
@@ -100,7 +100,7 @@ export default function SopPage() {
         <Card>
           <Empty>
             {list.length ? 'Tidak ada SOP yang cocok dengan pencarian.'
-              : kelola ? 'Belum ada SOP. Tekan "Tambah SOP" untuk memasukkan SOP pertama; simpan sebagai Draf bila belum disahkan.'
+              : kelola ? 'Belum ada SOP. Tekan "Tambah SOP" untuk memasukkan SOP pertama; simpan sebagai Draf agar guru dan pegawai bisa menanggapinya sebelum disahkan.'
                 : 'Belum ada SOP yang diterbitkan.'}
           </Empty>
         </Card>
@@ -119,7 +119,16 @@ export default function SopPage() {
                     <span className="flex flex-wrap items-center gap-1.5">
                       <span className="text-[13px] font-bold leading-snug text-ink">{s.judul}</span>
                       {s.status === 'DRAF' && <Badge color="amber">Draf</Badge>}
+                      {!kelola && s.status === 'DRAF' && (s.tanggapanSaya
+                        ? <Badge color="green">Anda: {LABEL_MASUKAN[s.tanggapanSaya]}</Badge>
+                        : <Badge color="sky">Minta tanggapan</Badge>)}
+                      {kelola && !!s.masukan?.baru && <Badge color="rose">{s.masukan.baru} baru</Badge>}
                     </span>
+                    {kelola && s.masukan && (s.status === 'DRAF' ? s.masukan.setuju + s.masukan.perbaikan > 0 : s.masukan.revisi > 0) && (
+                      <span className="mt-0.5 block text-xs font-medium text-brand-800">
+                        {s.status === 'DRAF' ? `${s.masukan.setuju} setuju · ${s.masukan.perbaikan} perlu perbaikan` : `${s.masukan.revisi} usulan revisi`}
+                      </span>
+                    )}
                     <span className="mt-0.5 block truncate text-xs text-slate-500">
                       {[s.nomor, s.tanggalTerbit && `Terbit ${fmtTanggal(s.tanggalTerbit)}`, s.revisi && `Rev. ${s.revisi}`].filter(Boolean).join(' · ') || labelBidang(s.bidang)}
                     </span>
@@ -132,13 +141,15 @@ export default function SopPage() {
         </section>
       ))}
 
-      {buka && <DetailSop s={buka} kelola={kelola} onClose={() => setBuka(null)} onUbah={() => ubah(buka)} onHapus={() => hapus(buka)} />}
+      {buka && <DetailSop s={buka} kelola={kelola} onClose={() => setBuka(null)} onUbah={() => ubah(buka)} onHapus={() => hapus(buka)} onMasukan={load} />}
       {form && <FormSop awal={form} onClose={() => setForm(null)} onSaved={() => { setForm(null); load(); }} />}
     </div>
   );
 }
 
-function DetailSop({ s, kelola, onClose, onUbah, onHapus }: { s: Sop; kelola: boolean; onClose: () => void; onUbah: () => void; onHapus: () => void }) {
+function DetailSop({ s, kelola, onClose, onUbah, onHapus, onMasukan }: {
+  s: Sop; kelola: boolean; onClose: () => void; onUbah: () => void; onHapus: () => void; onMasukan: () => void;
+}) {
   const bagian = BAGIAN_SOP.filter((b) => s.isi[b.k]);
   let no = 0;
   return (
@@ -162,7 +173,7 @@ function DetailSop({ s, kelola, onClose, onUbah, onHapus }: { s: Sop; kelola: bo
           <div><dt className="text-sub">No. dokumen</dt><dd className="m-0 font-semibold break-words">{s.nomor || '-'}</dd></div>
           <div><dt className="text-sub">Terbit / efektif</dt><dd className="m-0 font-semibold">{s.tanggalTerbit ? fmtTanggal(s.tanggalTerbit) : '-'}</dd></div>
           <div><dt className="text-sub">No. revisi</dt><dd className="m-0 font-semibold">{s.revisi || '-'}</dd></div>
-          <div><dt className="text-sub">Status</dt><dd className="m-0 font-semibold">{s.status === 'BERLAKU' ? 'Berlaku' : 'Draf (hanya Kepala Sekolah)'}</dd></div>
+          <div><dt className="text-sub">Status</dt><dd className="m-0 font-semibold">{s.status === 'BERLAKU' ? 'Berlaku' : 'Draf, minta tanggapan'}</dd></div>
         </dl>
       </div>
 
@@ -204,7 +215,156 @@ function DetailSop({ s, kelola, onClose, onUbah, onHapus }: { s: Sop; kelola: bo
       {!bagian.length && !s.langkah.length && !s.dokumenTerkait && (
         <p className="text-sm text-slate-500">{s.url ? 'Isi SOP ada di dokumen asli.' : 'Isi SOP belum ditulis.'}</p>
       )}
+
+      {kelola ? <DaftarMasukan s={s} onDibaca={onMasukan} /> : <KirimMasukan s={s} onTerkirim={onMasukan} />}
     </Modal>
+  );
+}
+
+const fmtWaktu = (t: string) => (t
+  ? new Date(t).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Makassar' })
+  : '-');
+
+/** Kepala Sekolah: semua tanggapan pegawai atas SOP ini (draf: setuju/perlu perbaikan; berlaku: usulan revisi). */
+function DaftarMasukan({ s, onDibaca }: { s: Sop; onDibaca: () => void }) {
+  const [list, setList] = useState<MasukanSop[] | null>(null);
+  useEffect(() => {
+    api<{ masukan: MasukanSop[] }>(`/sop/${s.id}/masukan`).then((r) => {
+      setList(r.masukan);
+      if (r.masukan.some((m) => m.status === 'BARU')) onDibaca();
+    }).catch(() => setList([]));
+  }, [s.id, onDibaca]);
+  const draf = s.status === 'DRAF';
+  const relevan = (list || []).filter((m) => (draf ? m.jenis !== 'REVISI' : m.jenis === 'REVISI'));
+  const lama = (list || []).filter((m) => !relevan.includes(m));
+  const setuju = relevan.filter((m) => m.jenis === 'SETUJU').length;
+  const perbaikan = relevan.filter((m) => m.jenis === 'PERBAIKAN').length;
+  return (
+    <section className="mt-5 border-t border-line pt-4">
+      <h3 className="m-0 text-sm font-bold text-ink">{draf ? 'Tanggapan guru dan pegawai' : 'Usulan revisi dari guru dan pegawai'}</h3>
+      <p className="m-0 mt-0.5 text-xs text-slate-500">
+        {draf ? `${setuju} setuju · ${perbaikan} perlu perbaikan` : `${relevan.length} usulan revisi`}
+      </p>
+      {!list ? <Spinner /> : relevan.length === 0 ? (
+        <p className="m-0 mt-2 text-sm text-slate-500">{draf ? 'Belum ada tanggapan.' : 'Belum ada usulan revisi.'}</p>
+      ) : (
+        <ul className="m-0 mt-2 list-none space-y-2 p-0">{relevan.map((m) => <ItemMasukan key={m.id} m={m} />)}</ul>
+      )}
+      {lama.length > 0 && (
+        <details className="mt-3">
+          <summary className="cursor-pointer text-xs font-semibold text-slate-500">
+            {draf ? `Usulan revisi sebelumnya (${lama.length})` : `Tanggapan saat masih draf (${lama.length})`}
+          </summary>
+          <ul className="m-0 mt-2 list-none space-y-2 p-0">{lama.map((m) => <ItemMasukan key={m.id} m={m} />)}</ul>
+        </details>
+      )}
+    </section>
+  );
+}
+
+function ItemMasukan({ m }: { m: MasukanSop }) {
+  return (
+    <li className="rounded-[14px] border border-line p-3">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-[13px] font-semibold text-ink">{m.nama}</span>
+        {m.peran && <span className="text-xs text-slate-500">· {m.peran}</span>}
+        <Badge color={m.jenis === 'SETUJU' ? 'green' : m.jenis === 'PERBAIKAN' ? 'amber' : 'violet'}>{LABEL_MASUKAN[m.jenis]}</Badge>
+        {m.status === 'BARU' && <Badge color="rose">Baru</Badge>}
+      </div>
+      {m.isi && <p className="m-0 mt-1 whitespace-pre-line break-words text-sm text-slate-700">{m.isi}</p>}
+      <p className="m-0 mt-1 text-[11px] text-slate-400">{fmtWaktu(m.createdAt)}</p>
+    </li>
+  );
+}
+
+/** Guru/pegawai: tanggapi SOP draf (setuju/perlu perbaikan) atau ajukan revisi SOP yang berlaku. */
+function KirimMasukan({ s, onTerkirim }: { s: Sop; onTerkirim: () => void }) {
+  const draf = s.status === 'DRAF';
+  const [punyaSaya, setPunyaSaya] = useState<MasukanSop[] | null>(null);
+  const [jenis, setJenis] = useState<'SETUJU' | 'PERBAIKAN'>('SETUJU');
+  const [isi, setIsi] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [ubah, setUbah] = useState(false);
+
+  const muat = useCallback(() => {
+    api<{ masukan: MasukanSop[] }>(`/sop/${s.id}/masukan`).then((r) => setPunyaSaya(r.masukan)).catch(() => setPunyaSaya([]));
+  }, [s.id]);
+  useEffect(muat, [muat]);
+
+  const tanggapan = (punyaSaya || []).find((m) => m.jenis !== 'REVISI');
+  const revisiSaya = (punyaSaya || []).filter((m) => m.jenis === 'REVISI');
+
+  const kirim = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    const ok = await run(() => api(`/sop/${s.id}/masukan`, { body: draf ? { jenis, isi } : { isi } }),
+      draf ? 'Tanggapan terkirim.' : 'Usulan revisi terkirim.');
+    setBusy(false);
+    if (ok) { setIsi(''); setUbah(false); muat(); onTerkirim(); }
+  };
+  const mulaiUbah = () => {
+    if (tanggapan) { setJenis(tanggapan.jenis === 'PERBAIKAN' ? 'PERBAIKAN' : 'SETUJU'); setIsi(tanggapan.isi); }
+    setUbah(true);
+  };
+
+  if (!punyaSaya) return <section className="mt-5 border-t border-line pt-4"><Spinner /></section>;
+
+  if (draf && tanggapan && !ubah) {
+    return (
+      <section className="mt-5 border-t border-line pt-4">
+        <h3 className="m-0 text-sm font-bold text-ink">Tanggapan Anda</h3>
+        <div className="mt-2 rounded-[14px] border border-line p-3">
+          <Badge color={tanggapan.jenis === 'SETUJU' ? 'green' : 'amber'}>{LABEL_MASUKAN[tanggapan.jenis]}</Badge>
+          {tanggapan.isi && <p className="m-0 mt-1 whitespace-pre-line break-words text-sm text-slate-700">{tanggapan.isi}</p>}
+          <p className="m-0 mt-1 text-[11px] text-slate-400">Terkirim {fmtWaktu(tanggapan.createdAt)}</p>
+        </div>
+        <Button variant="secondary" size="sm" className="mt-2" onClick={mulaiUbah}><Pencil className="w-4 h-4" /> Ubah tanggapan</Button>
+      </section>
+    );
+  }
+
+  return (
+    <section className="mt-5 border-t border-line pt-4">
+      <h3 className="m-0 text-sm font-bold text-ink">{draf ? 'Tanggapan Anda atas draf SOP ini' : 'Ajukan revisi'}</h3>
+      <p className="m-0 mt-0.5 text-xs text-slate-500">
+        {draf ? 'SOP ini masih draf. Nyatakan setuju, atau tuliskan bagian yang perlu diperbaiki sebelum disahkan.'
+          : 'Bila ada bagian SOP yang perlu diubah, tuliskan usulan revisi beserta alasannya.'}
+      </p>
+      <form onSubmit={kirim} className="mt-2 space-y-2">
+        {draf && (
+          <div className="grid grid-cols-2 gap-2">
+            {(['SETUJU', 'PERBAIKAN'] as const).map((j) => (
+              <button key={j} type="button" onClick={() => setJenis(j)} aria-pressed={jenis === j}
+                className={cn('flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-sm font-semibold transition-colors',
+                  jenis === j ? 'border-ink bg-ink text-white' : 'border-line bg-white text-ink hover:bg-slate-50')}>
+                {j === 'SETUJU' ? <ThumbsUp className="h-4 w-4" /> : <PenLine className="h-4 w-4" />} {LABEL_MASUKAN[j]}
+              </button>
+            ))}
+          </div>
+        )}
+        <Textarea rows={3} maxLength={2000} value={isi} onChange={(e) => setIsi(e.target.value)}
+          required={!draf || jenis === 'PERBAIKAN'} minLength={!draf || jenis === 'PERBAIKAN' ? 5 : undefined}
+          placeholder={draf ? (jenis === 'SETUJU' ? 'Catatan tambahan (opsional)' : 'Bagian mana yang perlu diperbaiki, dan usulan perbaikannya')
+            : 'Contoh: Langkah 12, batas pengisian jurnal sebaiknya pukul 20.00 karena ...'} />
+        <div className="flex flex-wrap gap-2">
+          {ubah && <Button type="button" variant="secondary" size="sm" onClick={() => { setUbah(false); setIsi(''); }}>Batal</Button>}
+          <Button type="submit" size="sm" loading={busy}><Send className="w-4 h-4" /> {draf ? 'Kirim tanggapan' : 'Kirim usulan revisi'}</Button>
+        </div>
+      </form>
+      {!draf && revisiSaya.length > 0 && (
+        <div className="mt-3">
+          <p className="m-0 text-xs font-semibold text-slate-500">Usulan revisi yang sudah Anda kirim</p>
+          <ul className="m-0 mt-1.5 list-none space-y-2 p-0">
+            {revisiSaya.map((m) => (
+              <li key={m.id} className="rounded-[14px] border border-line p-3">
+                <p className="m-0 whitespace-pre-line break-words text-sm text-slate-700">{m.isi}</p>
+                <p className="m-0 mt-1 text-[11px] text-slate-400">{fmtWaktu(m.createdAt)}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -234,7 +394,7 @@ function FormSop({ awal, onClose, onSaved }: { awal: Form; onClose: () => void; 
           <Field label="Bidang">
             <Select value={f.bidang} onChange={set('bidang')}>{BIDANG_SOP.map((b) => <option key={b.v} value={b.v}>{b.label}</option>)}</Select>
           </Field>
-          <Field label="Status" hint="Draf hanya terlihat Kepala Sekolah. Pilih Berlaku setelah SOP disahkan.">
+          <Field label="Status" hint="Draf: guru dan pegawai dapat menyatakan setuju atau perlu perbaikan. Berlaku: SOP sudah disahkan; pegawai dapat mengajukan revisi.">
             <Select value={f.status} onChange={set('status')}><option value="DRAF">Draf</option><option value="BERLAKU">Berlaku</option></Select>
           </Field>
           <Field label="No. dokumen"><Input maxLength={80} value={f.nomor} onChange={set('nomor')} placeholder="001/SOP/SMKIT-IQM/X/2026" /></Field>
