@@ -91,20 +91,20 @@ export default function InfoPage() {
         ) : undefined} />
 
       {/* Kategori: kotak 2 kolom di HP, 4 kolom di layar lebar. Ketuk lagi untuk kembali ke semua. */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 mb-4">
+      <div className="grid grid-cols-2 auto-rows-fr lg:grid-cols-4 gap-2.5 mb-4">
         {KATEGORI_INFO.map((k) => {
           const g = gaya(k.v);
           const aktif = kategori === k.v;
           return (
             <button key={k.v} type="button" onClick={() => setKategori(aktif ? 'semua' : k.v)} aria-pressed={aktif}
-              className={cn('flex min-w-0 items-center gap-2.5 rounded-[18px] border p-3 text-left transition-colors active:scale-[0.98]',
+              className={cn('flex h-full min-w-0 flex-col items-start gap-2.5 rounded-[18px] border p-3.5 text-left transition-colors active:scale-[0.98]',
                 aktif ? 'border-ink bg-ink text-white' : 'border-line bg-white text-ink hover:bg-slate-50')}>
               <span className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px]', aktif ? 'bg-white/10' : g.kotak)}>
                 <g.icon className={cn('h-5 w-5', aktif ? 'text-gold' : g.teks)} />
               </span>
-              <span className="min-w-0">
-                <span className="block text-[13px] font-bold leading-tight">{k.label}</span>
-                <span className={cn('block text-xs', aktif ? 'text-sub' : 'text-slate-500')}>{data ? `${hitung(k.v)} info` : '…'}</span>
+              <span className="w-full min-w-0">
+                <span className="block text-sm font-bold leading-snug break-words line-clamp-2">{k.label}</span>
+                <span className={cn('mt-0.5 block text-xs', aktif ? 'text-sub' : 'text-slate-500')}>{data ? `${hitung(k.v)} info` : '…'}</span>
               </span>
             </button>
           );

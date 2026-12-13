@@ -100,20 +100,20 @@ export default function KajianPage() {
       ) : (
         <>
           {/* Kategori */}
-          <div className="grid grid-cols-2 gap-2.5 mb-4">
+          <div className="grid grid-cols-2 auto-rows-fr gap-2.5 mb-4">
             {data.kategori.map((k) => {
               const g = gaya(k.id);
               const on = kat?.id === k.id;
               return (
                 <button key={k.id} type="button" onClick={() => setAktif(k.id)} aria-pressed={on}
-                  className={cn('flex min-w-0 items-center gap-2.5 rounded-[18px] border p-3 text-left transition-colors active:scale-[0.98]',
+                  className={cn('flex h-full min-w-0 flex-col items-start gap-2.5 rounded-[18px] border p-3.5 text-left transition-colors active:scale-[0.98]',
                     on ? 'border-ink bg-ink text-white' : 'border-line bg-white text-ink hover:bg-slate-50')}>
                   <span className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px]', on ? 'bg-white/10' : g.kotak)}>
                     <g.icon className={cn('h-5 w-5', on ? 'text-gold' : g.teks)} />
                   </span>
-                  <span className="min-w-0">
-                    <span className="block text-[13px] font-bold leading-tight">{k.judul}</span>
-                    <span className={cn('block text-xs', on ? 'text-sub' : 'text-slate-500')}>{k.videos.length} video · {totalJam(k.videos)}</span>
+                  <span className="w-full min-w-0">
+                    <span className="block text-sm font-bold leading-snug break-words line-clamp-2">{k.judul}</span>
+                    <span className={cn('mt-0.5 block text-xs', on ? 'text-sub' : 'text-slate-500')}>{k.videos.length} video · {totalJam(k.videos)}</span>
                   </span>
                 </button>
               );
