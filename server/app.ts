@@ -19,7 +19,7 @@ import { sapaan } from '../src/shared/sapaan';
 import { daftarKajian } from './kajian';
 import { daftarVideoResmi } from './videoResmi';
 import { AMBANG_LOMPAT, gabungSegmen, jumlahPotongan, statusTonton } from '../src/shared/kajian';
-import { KATEGORI_INFO, infoOut, segarkanInfo, simpanInfo, statusInfo, type KategoriInfo } from './info';
+import { KATEGORI_INFO, SQL_TANPA_DIKECUALIKAN, infoOut, segarkanInfo, simpanInfo, statusInfo, type KategoriInfo } from './info';
 import { BAGIAN_SOP, BIDANG_SOP, STATUS_SOP, type JenisMasukan, type LangkahSop } from '../src/shared/sop';
 
 const SESSION_DAYS = 7;
@@ -920,7 +920,7 @@ export function createApp(db: Db) {
     // Baca ulang sumber resmi paling sering sekali per jam; Kepala Sekolah dapat memaksa (?segar=1).
     await segarkanInfo(db, kelola && req.query.segar === '1').catch(() => undefined);
     const { rows } = await db.query(
-      `select * from sdm_info where tampil order by coalesce(terbit_at, created_at) desc limit 300`,
+      `select * from sdm_info where tampil and ${SQL_TANPA_DIKECUALIKAN} order by coalesce(terbit_at, created_at) desc limit 300`,
     );
     res.json({ info: rows.map(infoOut), ...statusInfo() });
   }));
@@ -1630,7 +1630,7 @@ export function createApp(db: Db) {
       liburHariIni: keteranganLibur(s, tanggal, kal), kaldikHariIni: kal[tanggal] || null,
     };
     // Waktu masuk 20 info terbaru, untuk lencana "baru" di beranda (dibandingkan dengan kunjungan terakhir di perangkat).
-    out.infoTerbaru = (await db.query('select created_at from sdm_info where tampil order by created_at desc limit 20').catch(() => ({ rows: [] as any[] }))).rows.map((r) => r.created_at);
+    out.infoTerbaru = (await db.query(`select created_at from sdm_info where tampil and ${SQL_TANPA_DIKECUALIKAN} order by created_at desc limit 20`).catch(() => ({ rows: [] as any[] }))).rows.map((r) => r.created_at);
 
     if (me.pegawaiId) {
       const hariIni = (await db.query('select * from sdm_kehadiran where pegawai_id=$1 and tanggal=$2', [me.pegawaiId, tanggal])).rows[0];

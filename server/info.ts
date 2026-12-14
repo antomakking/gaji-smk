@@ -37,6 +37,17 @@ const BENIH = { pengumuman: 16595, berita: 16657 };
 
 const UA = 'Mozilla/5.0 (compatible; SIM-Pegawai-SMK-IQIS/1.0; +https://ptk.smk.iqis.sch.id)';
 
+/**
+ * Topik yang tidak diambil sama sekali (permintaan Kepala Sekolah, 14 Des 2026): berita/postingan tentang CPNS.
+ * Info otomatis bertopik ini disimpan tersembunyi (agar tidak dibaca ulang) dan tidak pernah tampil.
+ * Info yang ditambahkan Kepala Sekolah sendiri tidak disaring.
+ */
+export const KATA_DIKECUALIKAN = /cpns|calon pegawai negeri sipil/i; // termasuk tagar seperti #CPNS2026
+export const dikecualikan = (it: { judul: string; ringkasan: string }) => KATA_DIKECUALIKAN.test(`${it.judul} ${it.ringkasan}`);
+/** Saringan SQL yang sama untuk info yang sudah tersimpan sebelum aturan ini ada. */
+export const SQL_TANPA_DIKECUALIKAN =
+  `not (sumber <> 'manual' and (judul || ' ' || ringkasan) ~* '(cpns|calon pegawai negeri sipil)')`;
+
 const KATA_PELATIHAN = /\b(webinar|pelatihan|bimtek|bimbingan teknis|diklat|workshop|lokakarya|seminar|talkshow|coaching|training|kelas daring|zoom|live streaming|pendaftaran|daftar sekarang|registrasi|sertifikat)\b/i;
 const KATA_GURU = /\b(guru|pendidik|tendik|tenaga kependidikan|gtk|smk|vokasi|kejuruan|ppg|sertifikasi|tunjangan|tpg|kurikulum|pembelajaran|tka|asesmen|pppk|asn|kepala sekolah|hari guru|hgn|merdeka belajar|pelatihan|webinar|bimtek|diklat|beasiswa|dikmen|sekolah menengah)\b/i;
 
@@ -332,7 +343,7 @@ export async function segarkanInfo(db: Db, paksa = false): Promise<StatusSumber[
       const r = hasil[i];
       if (r.status === 'fulfilled') {
         let baru = 0;
-        for (const it of r.value.items) baru += await simpanInfo(db, it);
+        for (const it of r.value.items) baru += await simpanInfo(db, dikecualikan(it) ? { ...it, tampil: false } : it);
         status.push({ sumber: tugas[i].sumber, nama: tugas[i].nama, ok: true, pesan: r.value.pesan, baru });
       } else {
         status.push({ sumber: tugas[i].sumber, nama: tugas[i].nama, ok: false, pesan: (r.reason as Error)?.message || 'gagal dibaca', baru: 0 });
