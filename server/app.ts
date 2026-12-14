@@ -650,7 +650,17 @@ export function createApp(db: Db) {
       const jarak = jarakMeter(lat, lng, s.lokasiAbsen.lat, s.lokasiAbsen.lng);
       // Ketidakpastian GPS diberi kelonggaran paling banyak sebesar radius itu sendiri.
       if (jarak - Math.min(akurasi, r) > r) {
-        fail(400, `${sapaan(me.jenisKelamin)} berada sekitar ${Math.round(jarak)} m dari sekolah. Absen hanya bisa dalam radius ${r} m dari sekolah.`);
+        const aksi = req.body?.aksi === 'pulang' ? 'Pulang' : 'Masuk';
+        await log(me, 'Absen Mandiri', `${aksi} ditolak (lokasi)`, me.name,
+          `${Math.round(jarak)} m dari sekolah, ketepatan GPS ± ${Math.round(akurasi)} m`);
+        // Bacaan GPS yang masih kasar bisa membuat orang yang di sekolah terbaca jauh.
+        // Bila titik sekolah masih masuk dalam lingkar ketidakpastian HP, minta ulang, jangan sebut "berada X m".
+        if (akurasi > r && jarak - akurasi <= r) {
+          fail(400, `Lokasi HP belum tepat (meleset sampai ± ${Math.round(akurasi)} m), jadi belum bisa dipastikan ${sapaan(me.jenisKelamin)} di sekolah. `
+            + 'Nyalakan GPS dan mode lokasi akurasi tinggi, keluar ke tempat terbuka atau dekat jendela, tunggu sebentar, lalu coba lagi.');
+        }
+        fail(400, `${sapaan(me.jenisKelamin)} terbaca sekitar ${Math.round(jarak)} m dari sekolah (ketepatan GPS ± ${Math.round(akurasi)} m). Absen hanya bisa dalam radius ${r} m dari sekolah. `
+          + 'Bila sebenarnya sudah di sekolah, nyalakan GPS akurasi tinggi, tunggu sebentar, lalu coba lagi.');
       }
       lokasi = `, ${Math.round(jarak)} m dari sekolah`;
     }
