@@ -160,6 +160,7 @@ export default function BerandaApp({ d, sarpras, reload }: { d: any; sarpras: an
         {t && (
           <section className="rounded-[22px] bg-ink p-4 text-white">
             <p className="m-0 flex items-center gap-2 text-[15px] font-extrabold"><Users className="h-[18px] w-[18px] text-gold" /> Ringkasan sekolah hari ini</p>
+            <p className="m-0 mt-0.5 text-[11px] text-sub">Pegawai induk SMK{t.jumlahNonInduk ? ` · ${t.jumlahNonInduk} guru honor JP tidak dihitung` : ''}</p>
             <div className="mt-3 grid grid-cols-2 gap-2">
               <Angka label="Hadir" nilai={`${t.hariIni.H + t.hariIni.T + t.hariIni.DL}/${t.jumlahPegawai}`} ket={`${t.hariIni.T} terlambat`} />
               <Angka label="Belum tercatat" nilai={t.hariIni.belum} ket="pegawai" />
