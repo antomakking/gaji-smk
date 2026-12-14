@@ -28,6 +28,7 @@ export function AbsenKartu({ d, reload, variant = 'card', className }: { d: any;
     && (tadarus === 'YA' ? Number(tJumlah) > 0 : alasanTadarus.trim().length >= 3)
     && (area === 'YA' || alasanArea.trim().length >= 3);
   const [busy, setBusy] = useState(false);
+  const [cariLokasi, setCariLokasi] = useState<null | number>(null);
   const [udzur, setUdzur] = useState(false);
   const [alasan, setAlasan] = useState('');
   const ajukanUdzur = async () => {
@@ -39,7 +40,15 @@ export function AbsenKartu({ d, reload, variant = 'card', className }: { d: any;
   const absen = async (aksi: 'masuk' | 'pulang') => {
     setBusy(true);
     const r = await run(async () => {
-      const pos = settings.lokasiAbsen?.aktif ? await ambilLokasi() : null;
+      let pos = null;
+      if (settings.lokasiAbsen?.aktif) {
+        setCariLokasi(-1);
+        try {
+          pos = await ambilLokasi(Math.max(10, settings.lokasiAbsen.radiusMeter), (a) => setCariLokasi(a));
+        } finally {
+          setCariLokasi(null);
+        }
+      }
       const pakaian = aksi === 'masuk'
         ? { pakaianRapi: rapi, alasanPakaian: rapi === 'TIDAK' ? alasanPakaian.trim() : '' }
         : { tadarus, tadarusJumlah: tadarus === 'YA' ? Number(tJumlah) : 0, tadarusSatuan: tSatuan, alasanTadarus: tadarus === 'TIDAK' ? alasanTadarus.trim() : '',
@@ -75,6 +84,10 @@ export function AbsenKartu({ d, reload, variant = 'card', className }: { d: any;
             <Field label="Alasan (wajib)" hint="Contoh: sepatu basah kehujanan, seragam sedang dicuci, ID pegawai tertinggal."><Textarea value={alasanPakaian} onChange={(e) => setAlasanPakaian(e.target.value)} maxLength={300} autoFocus /></Field>
           </div>
         )}
+        {cariLokasi != null && (
+          <p className="mt-3 flex items-center gap-1.5 rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-800"><MapPin className="h-3.5 w-3.5 shrink-0" />
+            {cariLokasi < 0 ? 'Mencari lokasi GPS…' : `Mencari lokasi GPS… ketepatan saat ini ± ${Math.round(cariLokasi)} m`}</p>
+        )}
       </Modal>
       <Modal open={pulang} onClose={() => setPulang(false)} title="Absen pulang"
         footer={<><Button variant="secondary" onClick={() => setPulang(false)}>Batal</Button><Button onClick={() => absen('pulang')} loading={busy} disabled={!pulangLengkap}>Simpan absen pulang</Button></>}>
@@ -108,6 +121,10 @@ export function AbsenKartu({ d, reload, variant = 'card', className }: { d: any;
           <p className="mt-1">Terima kasih atas ikhtiar dan pengabdian {sapaan(user.jenisKelamin)} hari ini. Semoga Allah menerima setiap amal kebaikan, menjadikannya pemberat timbangan, dan mengampuni segala kekurangan kita.</p>
           <p className="mt-1">Selamat beristirahat. Semoga Allah mudahkan segala urusan dan mempertemukan kita kembali esok dalam keadaan sehat dan penuh semangat. Aamiin.</p>
         </div>
+        {cariLokasi != null && (
+          <p className="flex items-center gap-1.5 rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-800"><MapPin className="h-3.5 w-3.5 shrink-0" />
+            {cariLokasi < 0 ? 'Mencari lokasi GPS…' : `Mencari lokasi GPS… ketepatan saat ini ± ${Math.round(cariLokasi)} m`}</p>
+        )}
         </div>
       </Modal>
     </>
@@ -221,16 +238,46 @@ function YaTidak({ value, onChange }: { value: '' | 'YA' | 'TIDAK'; onChange: (v
 }
 
 
-/** Ambil lokasi HP lewat GPS browser. */
-export function ambilLokasi(): Promise<{ lat: number; lng: number; akurasi: number }> {
+/**
+ * Ambil lokasi HP lewat GPS browser.
+ * Bacaan pertama HP sering masih kasar (dari sinyal seluler/wifi, meleset ratusan meter),
+ * jadi lokasi dipantau beberapa detik dan bacaan yang paling akurat yang dipakai.
+ * Berhenti lebih cepat begitu akurasinya sudah cukup (<= targetAkurasi meter).
+ */
+export function ambilLokasi(
+  targetAkurasi = 15,
+  onProgress?: (akurasi: number) => void,
+  batasMs = 20000,
+): Promise<{ lat: number; lng: number; akurasi: number }> {
   return new Promise((resolve, reject) => {
     if (!('geolocation' in navigator)) return reject(new Error('Browser ini tidak mendukung lokasi. Gunakan Chrome/Safari di HP.'));
-    navigator.geolocation.getCurrentPosition(
-      (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, akurasi: p.coords.accuracy }),
-      (e) => reject(new Error(e.code === e.PERMISSION_DENIED
-        ? 'Akses lokasi ditolak. Izinkan lokasi untuk situs ini di pengaturan browser, lalu coba lagi.'
-        : 'Lokasi belum terbaca. Pastikan GPS HP aktif, lalu coba lagi.')),
-      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
+    let terbaik: { lat: number; lng: number; akurasi: number } | null = null;
+    let selesai = false;
+    let id: number | null = null;
+    const akhiri = (err?: Error) => {
+      if (selesai) return;
+      selesai = true;
+      if (id != null) navigator.geolocation.clearWatch(id);
+      clearTimeout(timer);
+      if (terbaik) resolve(terbaik);
+      else reject(err ?? new Error('Lokasi belum terbaca. Pastikan GPS HP aktif, lalu coba lagi.'));
+    };
+    const timer = setTimeout(() => akhiri(), batasMs);
+    id = navigator.geolocation.watchPosition(
+      (p) => {
+        const baru = { lat: p.coords.latitude, lng: p.coords.longitude, akurasi: p.coords.accuracy };
+        if (!terbaik || baru.akurasi <= terbaik.akurasi) terbaik = baru;
+        onProgress?.(terbaik.akurasi);
+        if (terbaik.akurasi <= targetAkurasi) akhiri();
+      },
+      (e) => {
+        if (e.code === e.PERMISSION_DENIED) {
+          terbaik = null;
+          akhiri(new Error('Akses lokasi ditolak. Izinkan lokasi untuk situs ini di pengaturan browser, lalu coba lagi.'));
+        }
+        // Gagal sementara (sinyal/timeout): tetap menunggu sampai batas waktu.
+      },
+      { enableHighAccuracy: true, timeout: batasMs, maximumAge: 0 },
     );
   });
 }
