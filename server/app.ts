@@ -1651,10 +1651,12 @@ export function createApp(db: Db) {
     }
 
     if (can(me.role, 'hadir.view')) {
-      const peg = (await db.query('select id, nama, jabatan, jenis, status_induk from sdm_pegawai where aktif order by urutan, nama')).rows;
+      const peg = (await db.query('select id, nama, jabatan, jenis, status_induk, email from sdm_pegawai where aktif order by urutan, nama')).rows;
       // Ringkasan sekolah hanya menghitung pegawai induk SMK. Guru Non Induk (honor per JP) tidak ikut dihitung di sini;
       // kehadiran & JP mereka tetap tercatat dan tetap dipakai untuk slip gaji.
-      const pegInduk = peg.filter((p) => p.status_induk !== 'Non Induk');
+      // Akun uji "Dummy" juga tidak ikut dihitung (akunnya tetap bisa dipakai untuk mencoba aplikasi).
+      const akunUji = (p: { nama: string; email: string }) => /^dummy$/i.test(String(p.nama || '').trim()) || /^dummy@/i.test(String(p.email || ''));
+      const pegInduk = peg.filter((p) => p.status_induk !== 'Non Induk' && !akunUji(p));
       const today = (await db.query('select * from sdm_kehadiran where tanggal = $1', [tanggal])).rows.map(hadirOut);
       const map = new Map(today.map((k) => [k.pegawaiId, k]));
       const hit: Record<string, number> = { H: 0, T: 0, DL: 0, S: 0, I: 0, C: 0, A: 0, L: 0, belum: 0 };
