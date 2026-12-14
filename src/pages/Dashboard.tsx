@@ -207,7 +207,7 @@ function Tim({ d }: { d: any }) {
   const hadirHariIni = t.hariIni.H + t.hariIni.T + t.hariIni.DL;
   return (
     <div className="space-y-4">
-      <h2 className="text-sm font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-2"><Users className="w-4 h-4" /> Ringkasan sekolah</h2>
+      <h2 className="text-sm font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-2"><Users className="w-4 h-4" /> Ringkasan sekolah <span className="normal-case tracking-normal font-normal text-xs text-slate-400">· pegawai induk SMK{t.jumlahNonInduk ? `, ${t.jumlahNonInduk} guru honor JP tidak dihitung` : ''}</span></h2>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Stat label="Hadir hari ini" value={`${hadirHariIni}/${t.jumlahPegawai}`} sub={`${t.hariIni.T} terlambat · ${t.hariIni.belum} belum tercatat`} icon={CalendarCheck} tone="green" />
         <Stat label="Rata-rata kehadiran periode" value={`${t.rataHadir}%`} sub={`${t.hariKerja} hari kerja berjalan`} icon={TrendingUp} />

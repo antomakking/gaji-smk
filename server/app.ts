@@ -1651,27 +1651,35 @@ export function createApp(db: Db) {
     }
 
     if (can(me.role, 'hadir.view')) {
-      const peg = (await db.query('select id, nama, jabatan, jenis from sdm_pegawai where aktif order by urutan, nama')).rows;
+      const peg = (await db.query('select id, nama, jabatan, jenis, status_induk, email from sdm_pegawai where aktif order by urutan, nama')).rows;
+      // Ringkasan sekolah hanya menghitung pegawai induk SMK. Guru Non Induk (honor per JP) tidak ikut dihitung di sini;
+      // kehadiran & JP mereka tetap tercatat dan tetap dipakai untuk slip gaji.
+      // Akun uji "Dummy" juga tidak ikut dihitung (akunnya tetap bisa dipakai untuk mencoba aplikasi).
+      const akunUji = (p: { nama: string; email: string }) => /^dummy$/i.test(String(p.nama || '').trim()) || /^dummy@/i.test(String(p.email || ''));
+      const pegInduk = peg.filter((p) => p.status_induk !== 'Non Induk' && !akunUji(p));
       const today = (await db.query('select * from sdm_kehadiran where tanggal = $1', [tanggal])).rows.map(hadirOut);
       const map = new Map(today.map((k) => [k.pegawaiId, k]));
       const hit: Record<string, number> = { H: 0, T: 0, DL: 0, S: 0, I: 0, C: 0, A: 0, L: 0, belum: 0 };
-      for (const p of peg) {
+      for (const p of pegInduk) {
         const k = map.get(p.id);
         hit[k ? k.status : 'belum']++;
       }
       const rk = await rekapRentang(info.mulai, info.selesai, s);
       const rekap = peg.map((p) => ({ id: p.id, nama: p.nama, jabatan: p.jabatan, ...rk.rekap(p.id) }));
-      const tercatat = rekap.filter((r) => r.tercatat > 0);
+      const indukIds = new Set(pegInduk.map((p) => p.id));
+      const rekapInduk = rekap.filter((r) => indukIds.has(r.id));
+      const tercatat = rekapInduk.filter((r) => r.tercatat > 0);
       const avg = (f: (r: (typeof rekap)[number]) => number) => (tercatat.length ? Math.round((tercatat.reduce((a, r) => a + f(r), 0) / tercatat.length) * 10) / 10 : 0);
       out.tim = {
-        jumlahPegawai: peg.length,
+        jumlahPegawai: pegInduk.length,
+        jumlahNonInduk: peg.filter((p) => p.status_induk === 'Non Induk').length,
         hariIni: hit,
-        belumAbsen: peg.filter((p) => !map.has(p.id)).map((p) => ({ id: p.id, nama: p.nama })),
+        belumAbsen: pegInduk.filter((p) => !map.has(p.id)).map((p) => ({ id: p.id, nama: p.nama })),
         rataHadir: avg((r) => r.persenHadir),
         rataTepatWaktu: avg((r) => r.persenTepatWaktu),
-        totalMenitTerlambat: rekap.reduce((a, r) => a + r.menitTerlambat, 0),
+        totalMenitTerlambat: rekapInduk.reduce((a, r) => a + r.menitTerlambat, 0),
         hariKerja: rk.hariKerja,
-        palingSeringTerlambat: [...rekap].filter((r) => r.terlambat > 0).sort((a, b) => b.menitTerlambat - a.menitTerlambat).slice(0, 5),
+        palingSeringTerlambat: [...rekapInduk].filter((r) => r.terlambat > 0).sort((a, b) => b.menitTerlambat - a.menitTerlambat).slice(0, 5),
         izinMenunggu: Number((await db.query(`select count(*) from sdm_izin where status = 'DIAJUKAN'`)).rows[0].count),
         udzurMenunggu: Number((await db.query(`select count(*) from sdm_kehadiran where status = 'T' and udzur = 'DIAJUKAN'`)).rows[0].count),
         saranBaru: can(me.role, 'saran.view') ? Number((await db.query(`select count(*) from sdm_saran where status = 'BARU'`)).rows[0].count) : 0,
