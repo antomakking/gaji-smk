@@ -1672,7 +1672,7 @@ export function createApp(db: Db) {
       const avg = (f: (r: (typeof rekap)[number]) => number) => (tercatat.length ? Math.round((tercatat.reduce((a, r) => a + f(r), 0) / tercatat.length) * 10) / 10 : 0);
       out.tim = {
         jumlahPegawai: pegInduk.length,
-        jumlahNonInduk: peg.length - pegInduk.length,
+        jumlahNonInduk: peg.filter((p) => p.status_induk === 'Non Induk').length,
         hariIni: hit,
         belumAbsen: pegInduk.filter((p) => !map.has(p.id)).map((p) => ({ id: p.id, nama: p.nama })),
         rataHadir: avg((r) => r.persenHadir),
