@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Newspaper, ExternalLink, Plus, RefreshCw, EyeOff, CheckCircle2, AlertTriangle, Megaphone, GraduationCap, Presentation, Sparkles, ArrowRight, X,
+  Newspaper, ExternalLink, Plus, RefreshCw, EyeOff, CheckCircle2, AlertTriangle, Megaphone, GraduationCap, Presentation, Sparkles, ArrowRight, X, Globe, Camera, School,
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useApp } from '../lib/app';
-import { KATEGORI_INFO, infoTerakhirDilihat, labelSumber, tandaiInfoDilihat } from '../lib/info';
+import { KATEGORI_INFO, infoTerakhirDilihat, jenisSumber, kunciSumber, labelSumber, namaKunciSumber, tandaiInfoDilihat, urutSumber } from '../lib/info';
 import { Button, Card, Empty, Field, Input, Modal, PageHeader, Select, Spinner, Textarea, cn, fmtWaktu, run } from '../components/ui';
 
 type Info = {
@@ -23,6 +23,15 @@ const GAYA: Record<string, { icon: typeof Megaphone; kotak: string; teks: string
 };
 const gaya = (k: string) => GAYA[k] || GAYA.lainnya;
 
+/** Tampilan per jenis sumber: situs resmi (biru), Instagram (merah muda), tambahan sekolah (abu). */
+const GAYA_SUMBER = {
+  situs: { icon: Globe, pil: 'bg-brand-100 text-brand-800', titik: 'text-brand-700' },
+  instagram: { icon: Camera, pil: 'bg-pink-50 text-pink-700', titik: 'text-pink-600' },
+  sekolah: { icon: School, pil: 'bg-slate-100 text-slate-700', titik: 'text-slate-500' },
+};
+const gayaSumber = (sumber: string) => GAYA_SUMBER[jenisSumber(sumber)];
+const kunciInfo = (i: Info) => kunciSumber(i.sumber, i.akun);
+
 const WITA = 'Asia/Makassar';
 const waktuInfo = (i: Info) => i.terbitAt || i.createdAt;
 /** Tanggal terbit menurut WITA (data dari server dalam UTC). */
@@ -37,6 +46,7 @@ export default function InfoPage() {
   const kelola = can('info.manage');
   const [data, setData] = useState<Resp | null>(null);
   const [kategori, setKategori] = useState('semua');
+  const [sumber, setSumber] = useState('semua');
   const [batasBaru] = useState(() => infoTerakhirDilihat(user.id));
   const [segar, setSegar] = useState(false);
   const [tambah, setTambah] = useState(false);
@@ -63,7 +73,13 @@ export default function InfoPage() {
     if (await run(() => api(`/info/${i.id}/sembunyikan`, { body: {} }), 'Info disembunyikan.')) load();
   };
 
-  const list = data?.info || [];
+  const semua = data?.info || [];
+  // Daftar sumber yang ada isinya, dengan jumlahnya. Penyaring sumber dipakai bersama penyaring kategori.
+  const perSumber = new Map<string, number>();
+  for (const i of semua) perSumber.set(kunciInfo(i), (perSumber.get(kunciInfo(i)) || 0) + 1);
+  const daftarSumber = [...perSumber.keys()].sort(urutSumber);
+  const sumberAktif = sumber !== 'semua' && perSumber.has(sumber) ? sumber : 'semua';
+  const list = sumberAktif === 'semua' ? semua : semua.filter((i) => kunciInfo(i) === sumberAktif);
   const hitung = (k: string) => list.filter((i) => i.kategori === k).length;
   const baru = (i: Info) => batasBaru > 0 && new Date(i.createdAt).getTime() > batasBaru;
   // Saat menampilkan semua, pengumuman terbaru ditonjolkan di atas.
@@ -111,6 +127,27 @@ export default function InfoPage() {
         })}
       </div>
 
+      {/* Sumber: baris geser di HP, membungkus di layar lebar. */}
+      {daftarSumber.length > 1 && (
+        <div className="mb-4 overflow-x-auto pb-1 sm:pb-0" role="group" aria-label="Pilih sumber">
+          <div className="flex w-max gap-2 sm:w-auto sm:flex-wrap">
+            {['semua', ...daftarSumber].map((k) => {
+              const aktif = sumberAktif === k;
+              const G = k === 'semua' ? null : gayaSumber(k.split(':')[0]);
+              return (
+                <button key={k} type="button" onClick={() => setSumber(k)} aria-pressed={aktif}
+                  className={cn('inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors',
+                    aktif ? 'border-ink bg-ink text-white' : 'border-line bg-white text-ink hover:bg-slate-50')}>
+                  {G && <G.icon className={cn('h-3.5 w-3.5', aktif ? 'text-gold' : G.titik)} />}
+                  {k === 'semua' ? 'Semua sumber' : namaKunciSumber(k)}
+                  <span className={aktif ? 'text-sub' : 'text-slate-400'}>{k === 'semua' ? semua.length : perSumber.get(k)}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {katAktif && (
         <div className="mb-3 flex items-center justify-between gap-2 px-1">
           <p className="m-0 text-sm font-semibold text-ink">{katAktif.label}</p>
@@ -139,7 +176,7 @@ export default function InfoPage() {
           )}
 
           {tampil.length === 0 && !sorotan ? (
-            <Card><Empty>{list.length ? 'Belum ada info di kategori ini.' : 'Belum ada info. Coba buka lagi beberapa saat lagi.'}</Empty></Card>
+            <Card><Empty>{list.length ? 'Belum ada info di kategori ini.' : semua.length ? 'Belum ada info dari sumber ini.' : 'Belum ada info. Coba buka lagi beberapa saat lagi.'}</Empty></Card>
           ) : kelompok.map((g) => (
             <section key={g.bulan} className="mb-5">
               <p className="m-0 mb-2 px-1 text-[11px] font-bold uppercase tracking-[0.08em] text-slate-500">{g.bulan}</p>
@@ -194,6 +231,7 @@ export default function InfoPage() {
 /** Satu info: ikon kategori, sumber & tanggal, judul, ringkasan pendek, dan tautan ke sumber asli. */
 function KartuInfo({ i, baru, kelola, onSembunyikan }: { i: Info; baru: boolean; kelola: boolean; onSembunyikan: () => void }) {
   const g = gaya(i.kategori);
+  const gs = gayaSumber(i.sumber);
   return (
     <li className="flex min-w-0 gap-3 rounded-[18px] border border-line bg-white p-3.5">
       <span className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px]', g.kotak)}>
@@ -202,7 +240,9 @@ function KartuInfo({ i, baru, kelola, onSembunyikan }: { i: Info; baru: boolean;
       <div className="min-w-0 flex-1">
         <p className="m-0 flex flex-wrap items-center gap-x-1.5 text-[11px] font-semibold text-slate-500">
           {baru && <span className="rounded-md bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">Baru</span>}
-          <span className="truncate">{labelSumber(i.sumber, i.akun)}</span>
+          <span className={cn('inline-flex min-w-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-bold', gs.pil)}>
+            <gs.icon className="h-3 w-3 shrink-0" /><span className="truncate">{labelSumber(i.sumber, i.akun)}</span>
+          </span>
           <span aria-hidden>·</span>
           <span>{tglWita(waktuInfo(i))}</span>
         </p>
