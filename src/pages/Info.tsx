@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Newspaper, ExternalLink, Plus, RefreshCw, EyeOff, CheckCircle2, AlertTriangle, Megaphone, GraduationCap, Presentation, Sparkles, ArrowRight, X, Globe, Camera, School,
+  Newspaper, ExternalLink, Plus, RefreshCw, EyeOff, CheckCircle2, AlertTriangle, Megaphone, GraduationCap, Presentation, Sparkles, ArrowRight, X, Globe, Camera, School, LayoutGrid,
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useApp } from '../lib/app';
@@ -127,25 +127,33 @@ export default function InfoPage() {
         })}
       </div>
 
-      {/* Sumber: baris geser di HP, membungkus di layar lebar. */}
+      {/* Sumber: kotak 2 kolom di HP (Semua sumber selebar layar), 5 kolom di layar lebar. Semua tampil utuh, tanpa geser. */}
       {daftarSumber.length > 1 && (
-        <div className="mb-4 overflow-x-auto pb-1 sm:pb-0" role="group" aria-label="Pilih sumber">
-          <div className="flex w-max gap-2 sm:w-auto sm:flex-wrap">
+        <section className="mb-5" aria-label="Pilih sumber">
+          <p className="m-0 mb-2 px-1 text-[11px] font-bold uppercase tracking-[0.08em] text-slate-500">Sumber</p>
+          <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
             {['semua', ...daftarSumber].map((k) => {
               const aktif = sumberAktif === k;
-              const G = k === 'semua' ? null : gayaSumber(k.split(':')[0]);
+              const G = k === 'semua' ? { icon: LayoutGrid, pil: 'bg-slate-100 text-slate-700' } : gayaSumber(k.split(':')[0]);
+              const jumlah = k === 'semua' ? semua.length : perSumber.get(k) || 0;
               return (
                 <button key={k} type="button" onClick={() => setSumber(k)} aria-pressed={aktif}
-                  className={cn('inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors',
+                  className={cn('flex min-w-0 items-center gap-2.5 rounded-[14px] border px-3 py-2.5 text-left transition-colors active:scale-[0.98]',
+                    k === 'semua' && 'col-span-2 lg:col-span-1',
                     aktif ? 'border-ink bg-ink text-white' : 'border-line bg-white text-ink hover:bg-slate-50')}>
-                  {G && <G.icon className={cn('h-3.5 w-3.5', aktif ? 'text-gold' : G.titik)} />}
-                  {k === 'semua' ? 'Semua sumber' : namaKunciSumber(k)}
-                  <span className={aktif ? 'text-sub' : 'text-slate-400'}>{k === 'semua' ? semua.length : perSumber.get(k)}</span>
+                  <span className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]', aktif ? 'bg-white/10 text-gold' : G.pil)}>
+                    <G.icon className="h-4 w-4" />
+                  </span>
+                  <span className="min-w-0 flex-1 text-[13px] font-semibold leading-tight break-words">
+                    {k === 'semua' ? 'Semua sumber' : namaKunciSumber(k)}
+                  </span>
+                  <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums',
+                    aktif ? 'bg-white/10 text-white' : 'bg-slate-100 text-slate-600')}>{jumlah}</span>
                 </button>
               );
             })}
           </div>
-        </div>
+        </section>
       )}
 
       {katAktif && (
