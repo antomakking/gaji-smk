@@ -230,13 +230,34 @@ async function segarDitsmk(dikenal: Set<string>): Promise<{ items: ItemBaru[]; p
 /* --------------------------------- Instagram --------------------------------- */
 
 export const akunInstagram = () => (process.env.IG_AKUN || 'direktoratsmk,bppmpv.kptk').split(',').map((s) => s.trim().replace(/^@/, '')).filter(Boolean);
-export const instagramSiap = () => !!(process.env.IG_USER_ID && process.env.IG_ACCESS_TOKEN);
+const envIg = (k: 'IG_USER_ID' | 'IG_ACCESS_TOKEN') => (process.env[k] || '').trim();
+export const instagramSiap = () => !!(envIg('IG_USER_ID') && envIg('IG_ACCESS_TOKEN'));
+
+/**
+ * Penjelasan bila Instagram belum siap: variabel mana yang tidak terbaca server, nama variabel yang mirip,
+ * dan deployment mana yang sedang menjawab. Hanya nama dan ada/tidaknya; nilai token tidak pernah ditampilkan.
+ */
+export function diagnosaInstagram(): string {
+  const bagian: string[] = [];
+  const kurang = (['IG_USER_ID', 'IG_ACCESS_TOKEN'] as const)
+    .filter((k) => !envIg(k))
+    .map((k) => (k in process.env ? `${k} terisi kosong` : `${k} tidak ada`));
+  bagian.push(`Server belum membaca variabel Instagram (${kurang.join(', ')}).`);
+  const mirip = Object.keys(process.env)
+    .filter((k) => k !== 'IG_USER_ID' && k !== 'IG_ACCESS_TOKEN' && /^\s*ig[\s_-]|instagram/i.test(k) && !/^VERCEL_/.test(k))
+    .slice(0, 5);
+  if (mirip.length) bagian.push(`Nama mirip yang terbaca: ${mirip.map((k) => `"${k}"`).join(', ')}.`);
+  const dep = (process.env.VERCEL_URL || '').split('.')[0];
+  const sha = (process.env.VERCEL_GIT_COMMIT_SHA || '').slice(0, 7);
+  if (dep || sha) bagian.push(`Server: ${[dep, process.env.VERCEL_ENV, sha].filter(Boolean).join(', ')}.`);
+  return bagian.join(' ');
+}
 
 /** Postingan terbaru akun publik lewat Business Discovery (Instagram Graph API resmi). */
 async function postinganInstagram(akun: string) {
   const ver = process.env.IG_GRAPH_VERSION || 'v23.0';
   const fields = `business_discovery.username(${akun}){username,name,media.limit(12){id,caption,permalink,timestamp,media_type}}`;
-  const url = `https://graph.facebook.com/${ver}/${encodeURIComponent(process.env.IG_USER_ID!)}?fields=${encodeURIComponent(fields)}&access_token=${encodeURIComponent(process.env.IG_ACCESS_TOKEN!)}`;
+  const url = `https://graph.facebook.com/${ver}/${encodeURIComponent(envIg('IG_USER_ID'))}?fields=${encodeURIComponent(fields)}&access_token=${encodeURIComponent(envIg('IG_ACCESS_TOKEN'))}`;
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), 7000);
   try {
@@ -318,7 +339,7 @@ export async function segarkanInfo(db: Db, paksa = false): Promise<StatusSumber[
       }
     }
     if (!instagramSiap()) {
-      status.push({ sumber: 'instagram', nama: 'Instagram resmi', ok: false, pesan: 'Belum diatur: IG_USER_ID dan IG_ACCESS_TOKEN belum diisi di Vercel.', baru: 0 });
+      status.push({ sumber: 'instagram', nama: 'Instagram resmi', ok: false, pesan: diagnosaInstagram(), baru: 0 });
     }
     terakhir = Date.now();
     statusTerakhir = status;
