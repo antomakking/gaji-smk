@@ -1,44 +1,39 @@
 import { useState } from 'react';
-import { CalendarClock, Plus, Trash2 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { CalendarClock, ChevronRight } from 'lucide-react';
 import { api } from '../lib/api';
 import { useApp } from '../lib/app';
 import { Button, Field, Input, Modal, cn, fmtTanggal, run } from './ui';
-import { HARI, dayOfWeek, jamKerjaHari, keteranganLibur, type Settings } from '../shared/model';
+import { HARI, dayOfWeek, jamKerjaHari, keteranganLibur, nowWita, type Settings } from '../shared/model';
 
 const jamTampil = (j: string) => j.replace(':', '.');
 
-/** Daftar jam kerja khusus per tanggal di halaman Pengaturan (mis. Sabtu pulang lebih awal). */
-export function JamKhususDaftar({ s, setS }: { s: Settings; setS: (s: Settings) => void }) {
-  const ubah = (i: number, patch: Partial<Settings['jamKhusus'][number]>) =>
-    setS({ ...s, jamKhusus: s.jamKhusus.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
-  const tambah = () => {
-    // Usulan awal: Sabtu terdekat yang belum diatur, dengan jam masuk & pulang biasa hari itu.
-    const d = new Date();
-    d.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7));
-    let t = d.toLocaleDateString('sv-SE');
-    while (s.jamKhusus.some((x) => x.tanggal === t)) { d.setDate(d.getDate() + 7); t = d.toLocaleDateString('sv-SE'); }
-    const b = jamKerjaHari({ ...s, jamKhusus: [] }, t);
-    setS({ ...s, jamKhusus: [...s.jamKhusus, { tanggal: t, masuk: b.masuk, pulang: b.pulang, keterangan: 'Pulang lebih awal' }] });
+/**
+ * Ringkasan jam kerja khusus di halaman Pengaturan. Daftar lengkapnya ada di halaman tersendiri
+ * (/jam-khusus) agar Pengaturan tidak memanjang ke bawah sepanjang tahun.
+ */
+export function JamKhususRingkas({ belumDisimpan }: { belumDisimpan: boolean }) {
+  const { settings } = useApp();
+  const navigate = useNavigate();
+  const hariIni = nowWita().tanggal;
+  const datang = (settings.jamKhusus || []).filter((x) => x.tanggal >= hariIni).sort((a, b) => a.tanggal.localeCompare(b.tanggal));
+  const berikut = datang[0];
+  const buka = () => {
+    if (belumDisimpan && !confirm('Ada perubahan pengaturan yang belum disimpan. Tetap buka halaman Jam Kerja Khusus? Perubahan yang belum disimpan akan hilang.')) return;
+    navigate('/jam-khusus');
   };
   return (
-    <div className="sm:col-span-3">
-      <div className="flex items-center justify-between mb-1">
-        <span className="text-xs font-medium text-slate-600">Jam kerja khusus per tanggal</span>
-        <Button size="sm" variant="ghost" onClick={tambah}><Plus className="w-3.5 h-3.5" /> Tambah</Button>
-      </div>
-      {s.jamKhusus.length === 0 && <p className="text-[11px] text-slate-500">Belum ada. Pakai ini bila suatu hari (mis. Sabtu) pulang lebih awal atau masuk lebih siang.</p>}
-      <div className="space-y-2">{s.jamKhusus.map((x, i) => (
-        <div key={i} className="grid grid-cols-2 sm:grid-cols-[150px_100px_100px_1fr_auto] gap-2 items-end rounded-lg border border-slate-200 p-2 sm:border-0 sm:p-0">
-          <Field label="Tanggal" className="col-span-2 sm:col-span-1">
-            <Input type="date" value={x.tanggal} onChange={(e) => ubah(i, { tanggal: e.target.value })} />
-          </Field>
-          <Field label="Masuk"><Input type="time" value={x.masuk} onChange={(e) => ubah(i, { masuk: e.target.value })} /></Field>
-          <Field label="Pulang"><Input type="time" value={x.pulang} onChange={(e) => ubah(i, { pulang: e.target.value })} /></Field>
-          <Field label="Keterangan" className="col-span-2 sm:col-span-1"><Input placeholder="mis. Rapat guru" value={x.keterangan} onChange={(e) => ubah(i, { keterangan: e.target.value })} /></Field>
-          <Button variant="ghost" size="sm" className="col-span-2 sm:col-span-1 justify-self-end" aria-label="Hapus" onClick={() => setS({ ...s, jamKhusus: s.jamKhusus.filter((_, j) => j !== i) })}><Trash2 className="w-4 h-4" /></Button>
+    <div className="sm:col-span-3 flex items-center gap-3 rounded-lg border border-slate-200 p-3">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700"><CalendarClock className="h-4 w-4" /></span>
+      <div className="min-w-0 flex-1">
+        <div className="text-xs font-medium text-slate-600">Jam kerja khusus per tanggal</div>
+        <div className="text-[11px] text-slate-500">
+          {berikut
+            ? `${datang.length} tanggal akan datang. Berikutnya ${HARI[dayOfWeek(berikut.tanggal)]}, ${fmtTanggal(berikut.tanggal)}, ${jamTampil(berikut.masuk)}–${jamTampil(berikut.pulang)}.`
+            : 'Belum ada jam khusus yang akan datang.'}
         </div>
-      ))}</div>
-      <p className="text-[11px] text-slate-500 mt-1">Jam khusus menggantikan jam kerja mingguan pada tanggal itu: keterlambatan dihitung dari jam masuknya, dan absen masuk ditutup pada jam pulangnya. Bila hari itu libur, masukkan tanggalnya ke Hari libur.</p>
+      </div>
+      <Button size="sm" variant="secondary" onClick={buka}>Kelola <ChevronRight className="h-3.5 w-3.5" /></Button>
     </div>
   );
 }
