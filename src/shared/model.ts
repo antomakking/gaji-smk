@@ -233,7 +233,7 @@ export const DEFAULT_SETTINGS: Settings = {
   absenMandiri: true,
   batasCutiHari: 5,
   // SMK IT Ibnul Qayyim Makassar, Jl. Goa Ria Taman Bunga 2 (Google Maps)
-  lokasiAbsen: { aktif: true, lat: -5.0933955, lng: 119.5287268, radiusMeter: 15 },
+  lokasiAbsen: { aktif: true, lat: -5.093356, lng: 119.528741, radiusMeter: 15 },
   tarif: {
     potonganTerlambatPerMenit: 1500,
     potonganAlpaPerHari: 0,
