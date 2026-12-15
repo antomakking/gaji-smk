@@ -21,6 +21,7 @@ import { daftarVideoResmi } from './videoResmi';
 import { AMBANG_LOMPAT, gabungSegmen, jumlahPotongan, statusTonton } from '../src/shared/kajian';
 import { KATEGORI_INFO, SQL_TANPA_DIKECUALIKAN, infoOut, segarkanInfo, simpanInfo, statusInfo, type KategoriInfo } from './info';
 import { ID_FRASA, KATEGORI_BAHASA } from '../src/shared/bahasa';
+import { JENJANG, NILAI_LULUS } from '../src/shared/cefr';
 import { BAGIAN_SOP, BIDANG_SOP, STATUS_SOP, type JenisMasukan, type LangkahSop } from '../src/shared/sop';
 
 const SESSION_DAYS = 7;
@@ -1093,7 +1094,73 @@ export function createApp(db: Db) {
     const { rows } = await db.query<BarisBahasa>('select bahasa, frasa_id, hafal, benar, salah from sdm_bahasa_progres where user_id = $1', [req.me!.id]);
     const saya: Record<string, Record<string, { hafal: boolean; benar: number; salah: number }>> = { ar: {}, en: {} };
     for (const r of rows) if (saya[r.bahasa] && ID_FRASA.has(r.frasa_id)) saya[r.bahasa][r.frasa_id] = { hafal: r.hafal, benar: r.benar, salah: r.salah };
-    res.json({ saya });
+    res.json({ saya, cefr: cefrDariBaris(rows) });
+  }));
+
+  /* ---- Belajar berjenjang A1–C2 (CEFR). Disimpan di tabel yang sama dengan kunci berawalan "cefr:" ----
+   * cefr:u:<unit>      hafal = materi sudah dibaca, benar = nilai kuis terbaik (0–100), salah = jumlah percobaan kuis
+   * cefr:x:<jenjang>   benar = nilai ujian jenjang terbaik, salah = jumlah percobaan
+   * cefr:c:<jenjang>:<i> hafal = butir "Saya bisa…" dicentang
+   */
+  type CefrSaya = { u: Record<string, { m: boolean; q: number | null }>; x: Record<string, number>; c: Record<string, number[]> };
+  const CEFR_UNIT = new Map<string, string>(); // `${bahasa}:${unitId}` -> jenjang
+  for (const b of ['ar', 'en'] as const) for (const l of JENJANG[b]) for (const u of l.units) CEFR_UNIT.set(`${b}:${u.id}`, l.id);
+  const cefrJenjang = (bahasa: string, id: unknown) => JENJANG[bahasa as 'ar' | 'en'].find((l) => l.id === id) || fail(400, 'Jenjang tidak dikenal.');
+  function cefrDariBaris(rows: Pick<BarisBahasa, 'bahasa' | 'frasa_id' | 'hafal' | 'benar' | 'salah'>[]) {
+    const out: Record<string, CefrSaya> = { ar: { u: {}, x: {}, c: {} }, en: { u: {}, x: {}, c: {} } };
+    for (const r of rows) {
+      const o = out[r.bahasa];
+      if (!o || !r.frasa_id.startsWith('cefr:')) continue;
+      const [, jenis, a, b] = r.frasa_id.split(':');
+      if (jenis === 'u' && CEFR_UNIT.has(`${r.bahasa}:${a}`)) o.u[a] = { m: r.hafal, q: r.salah > 0 ? r.benar : null };
+      else if (jenis === 'x' && r.salah > 0) o.x[a] = r.benar;
+      else if (jenis === 'c' && r.hafal) (o.c[a] ||= []).push(Number(b));
+    }
+    return out;
+  }
+
+  /** Catat progres jenjang: jenis 'materi' (unit selesai dibaca), 'kuis' (nilai kuis unit), 'ujian' (nilai ujian jenjang), 'bisa' (centang butir "Saya bisa…"). */
+  app.post('/api/bahasa/cefr', auth, h(async (req, res) => {
+    const bahasa = bahasaOk(req.body?.bahasa);
+    const jenis = String(req.body?.jenis || '');
+    const nilai = Math.max(0, Math.min(100, Math.round(Number(req.body?.nilai) || 0)));
+    let kunci: string;
+    let hafal: boolean | null = null;
+    let skor: number | null = null;
+    if (jenis === 'materi' || jenis === 'kuis') {
+      const unit = String(req.body?.unit || '');
+      if (!CEFR_UNIT.has(`${bahasa}:${unit}`)) fail(400, 'Unit tidak dikenal.');
+      kunci = `cefr:u:${unit}`;
+      if (jenis === 'materi') hafal = true; else skor = nilai;
+    } else if (jenis === 'ujian') {
+      kunci = `cefr:x:${cefrJenjang(bahasa, req.body?.jenjang).id}`;
+      skor = nilai;
+    } else if (jenis === 'bisa') {
+      const l = cefrJenjang(bahasa, req.body?.jenjang);
+      const i = Number(req.body?.indeks);
+      if (!Number.isInteger(i) || i < 0 || i >= l.canDo.length) fail(400, 'Butir tidak dikenal.');
+      kunci = `cefr:c:${l.id}:${i}`;
+      hafal = !!req.body?.centang;
+    } else return fail(400, 'Jenis catatan tidak dikenal.');
+    await db.query(
+      `insert into sdm_bahasa_progres (user_id, bahasa, frasa_id, hafal, benar, salah) values ($1, $2, $3, coalesce($4, false), coalesce($5, 0), $6)
+       on conflict (user_id, bahasa, frasa_id) do update set
+         hafal = coalesce($4, sdm_bahasa_progres.hafal),
+         benar = greatest(sdm_bahasa_progres.benar, coalesce($5, 0)),
+         salah = sdm_bahasa_progres.salah + $6,
+         updated_at = now()`,
+      [req.me!.id, bahasa, kunci!, hafal, skor, skor === null ? 0 : 1],
+    );
+    res.json({ ok: true });
+  }));
+
+  /** Ulangi satu jenjang dari awal: hapus progres materi, kuis, ujian, dan centang "Saya bisa…" jenjang itu milik akun ini. */
+  app.post('/api/bahasa/cefr/ulang', auth, h(async (req, res) => {
+    const bahasa = bahasaOk(req.body?.bahasa);
+    const l = cefrJenjang(bahasa, req.body?.jenjang);
+    const kunci = [...l.units.map((u) => `cefr:u:${u.id}`), `cefr:x:${l.id}`, ...l.canDo.map((_, i) => `cefr:c:${l.id}:${i}`)];
+    await db.query('delete from sdm_bahasa_progres where user_id = $1 and bahasa = $2 and frasa_id = any($3)', [req.me!.id, bahasa, kunci]);
+    res.json({ ok: true });
   }));
 
   /**
@@ -1136,7 +1203,18 @@ export function createApp(db: Db) {
     const { rows } = await db.query<BarisBahasa & { user_id: string }>('select user_id, bahasa, frasa_id, hafal, benar, salah, updated_at from sdm_bahasa_progres');
     type Rekap = { hafal: string[]; benar: number; salah: number; terakhir: string };
     const perAkun = new Map<string, Record<string, Rekap>>();
+    const cefrAkun = new Map<string, typeof rows>();
+    const cefrTerakhir = new Map<string, string>();
     for (const r of rows) {
+      if (r.frasa_id.startsWith('cefr:')) {
+        const a = cefrAkun.get(r.user_id) || [];
+        a.push(r);
+        cefrAkun.set(r.user_id, a);
+        const k = `${r.user_id}:${r.bahasa}`;
+        const t = new Date(r.updated_at).toISOString();
+        if (t > (cefrTerakhir.get(k) || '')) cefrTerakhir.set(k, t);
+        continue;
+      }
       if (!ID_FRASA.has(r.frasa_id)) continue;
       const m = perAkun.get(r.user_id) || { ar: { hafal: [], benar: 0, salah: 0, terakhir: '' }, en: { hafal: [], benar: 0, salah: 0, terakhir: '' } };
       const b = m[r.bahasa];
@@ -1148,7 +1226,23 @@ export function createApp(db: Db) {
       if (t > b.terakhir) b.terakhir = t;
       perAkun.set(r.user_id, m);
     }
-    res.json({ pegawai: pegawai.map((p) => ({ id: p.id, nama: p.nama, jenis: p.jenis, bahasa: perAkun.get(p.user_id) || null })) });
+    /** Ringkasan jenjang per bahasa: unit lulus (kuis ≥ NILAI_LULUS) per jenjang dan jenjang yang ujiannya lulus. */
+    const rekapCefr = (userId: string) => {
+      const r = cefrAkun.get(userId);
+      if (!r) return null;
+      const c = cefrDariBaris(r);
+      const out: Record<string, { unit: Record<string, number>; ujian: Record<string, number>; terakhir: string }> = {};
+      for (const b of ['ar', 'en'] as const) {
+        const unit: Record<string, number> = {};
+        for (const l of JENJANG[b]) unit[l.id] = l.units.filter((u) => (c[b].u[u.id]?.q ?? -1) >= NILAI_LULUS).length;
+        out[b] = { unit, ujian: c[b].x, terakhir: cefrTerakhir.get(`${userId}:${b}`) || '' };
+      }
+      return out;
+    };
+    res.json({
+      pegawai: pegawai.map((p) => ({ id: p.id, nama: p.nama, jenis: p.jenis, bahasa: perAkun.get(p.user_id) || null, cefr: rekapCefr(p.user_id) })),
+      jenjang: Object.fromEntries((['ar', 'en'] as const).map((b) => [b, JENJANG[b].map((l) => ({ id: l.id, code: l.code, name: l.name, unit: l.units.length }))])),
+    });
   }));
 
   app.post('/api/info', auth, need('info.manage'), h(async (req, res) => {
