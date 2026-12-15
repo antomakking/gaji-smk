@@ -375,9 +375,11 @@ export function createApp(db: Db) {
   // Disimpan di database (sdm_settings key 'pengesahan'), bukan di repo/folder public,
   // dan hanya disajikan untuk pengguna yang login (dipakai di PDF slip gaji).
   type Gambar = { w: number; h: number; data: string };
-  async function bacaPengesahan(): Promise<{ ttd: Gambar | null; stempel: Gambar | null }> {
+  const JENIS_ASET = { ttd: 'Tanda tangan Kepala Sekolah', stempel: 'Stempel sekolah', kopKiri: 'Logo kiri kop surat', kopKanan: 'Logo kanan kop surat' } as const;
+  type JenisAset = keyof typeof JENIS_ASET;
+  async function bacaPengesahan(): Promise<Record<JenisAset, Gambar | null>> {
     const v = (await db.query(`select value from sdm_settings where key = 'pengesahan'`)).rows[0]?.value || {};
-    return { ttd: v.ttd || null, stempel: v.stempel || null };
+    return { ttd: v.ttd || null, stempel: v.stempel || null, kopKiri: v.kopKiri || null, kopKanan: v.kopKanan || null };
   }
 
   app.get('/api/aset/pengesahan', auth, h(async (_req, res) => {
@@ -386,8 +388,8 @@ export function createApp(db: Db) {
   }));
 
   app.put('/api/aset/pengesahan', auth, need('settings.manage'), h(async (req, res) => {
-    const jenis = req.body?.jenis;
-    if (jenis !== 'ttd' && jenis !== 'stempel') fail(400, 'Jenis gambar tidak dikenal.');
+    const jenis = req.body?.jenis as JenisAset;
+    if (!Object.prototype.hasOwnProperty.call(JENIS_ASET, jenis)) fail(400, 'Jenis gambar tidak dikenal.');
     const g = req.body?.gambar;
     let gambar: Gambar | null = null;
     if (g) {
@@ -404,7 +406,7 @@ export function createApp(db: Db) {
        on conflict (key) do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = now()`,
       [JSON.stringify(baru), req.me!.name],
     );
-    const nama = jenis === 'ttd' ? 'Tanda tangan Kepala Sekolah' : 'Stempel sekolah';
+    const nama = JENIS_ASET[jenis];
     await log(req.me, 'Pengaturan', gambar ? 'Unggah' : 'Hapus', nama);
     res.json(baru);
   }));

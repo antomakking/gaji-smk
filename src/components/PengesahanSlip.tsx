@@ -4,8 +4,9 @@ import { api } from '../lib/api';
 import type { GambarPengesahan } from '../lib/slipPdf';
 import { Button, Card, run, toast } from './ui';
 
-type Data = { ttd: GambarPengesahan | null; stempel: GambarPengesahan | null };
-const LABEL = { ttd: 'Tanda tangan Kepala Sekolah', stempel: 'Stempel sekolah' } as const;
+type Data = { ttd: GambarPengesahan | null; stempel: GambarPengesahan | null; kopKiri: GambarPengesahan | null; kopKanan: GambarPengesahan | null };
+const LABEL = { kopKiri: 'Logo kiri kop (yayasan)', kopKanan: 'Logo kanan kop (SMK)', ttd: 'Tanda tangan Kepala Sekolah', stempel: 'Stempel sekolah' } as const;
+const KOSONG: Data = { ttd: null, stempel: null, kopKiri: null, kopKanan: null };
 const MAKS = 800; // lebar/tinggi maksimal yang disimpan (piksel)
 
 /** Baca PNG, perkecil bila perlu (transparansi tetap), kembalikan data URL + ukurannya. */
@@ -37,14 +38,14 @@ export function PengesahanSlip() {
   const input = useRef<Record<string, HTMLInputElement | null>>({});
 
   useEffect(() => {
-    api<Data>('/aset/pengesahan').then(setD).catch(() => setD({ ttd: null, stempel: null }));
+    api<Data>('/aset/pengesahan').then((x) => setD({ ...KOSONG, ...x })).catch(() => setD(KOSONG));
   }, []);
 
   const simpan = async (jenis: keyof Data, gambar: GambarPengesahan | null) => {
     setBusy(jenis);
     const r = await run(() => api<Data>('/aset/pengesahan', { method: 'PUT', body: { jenis, gambar } }), gambar ? `${LABEL[jenis]} tersimpan.` : `${LABEL[jenis]} dihapus.`);
     setBusy(null);
-    if (r) setD(r);
+    if (r) setD({ ...KOSONG, ...r });
   };
 
   const pilih = async (jenis: keyof Data, file?: File) => {
@@ -58,10 +59,10 @@ export function PengesahanSlip() {
   };
 
   return (
-    <Card title="Tanda tangan & stempel slip gaji" className="pb-4">
-      <p className="px-4 -mt-1 mb-3 text-xs text-slate-500">Tampil di bagian tanda tangan Kepala Sekolah pada PDF slip gaji, stempel menumpuk di sisi kiri tanda tangan. Gunakan PNG berlatar transparan.</p>
+    <Card title="Kop, tanda tangan & stempel slip gaji" className="pb-4">
+      <p className="px-4 -mt-1 mb-3 text-xs text-slate-500">Logo kop tampil di kiri dan kanan kop surat resmi pada PDF slip gaji. Tanda tangan dan stempel tampil di bagian Kepala Sekolah, stempel menumpuk di sisi kiri tanda tangan. Gunakan PNG berlatar transparan.</p>
       <div className="px-4 grid sm:grid-cols-2 gap-3">
-        {(['ttd', 'stempel'] as const).map((jenis) => {
+        {(['kopKiri', 'kopKanan', 'ttd', 'stempel'] as const).map((jenis) => {
           const g = d?.[jenis];
           return (
             <div key={jenis} className="rounded-lg border border-slate-200 p-3">
