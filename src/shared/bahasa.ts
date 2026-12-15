@@ -5,6 +5,7 @@
  *
  * - ar / lat: bahasa Arab fushah sederhana untuk KELAS PUTRA (murid laki-laki) beserta cara bacanya.
  * - arP / latP: versi KELAS PUTRI (murid perempuan, guru ustadzah) bila kalimatnya berubah.
+ * - enP: versi KELAS PUTRI bahasa Inggris bila kalimatnya berubah (Ustadzah, she/her).
  * - Cara baca latin: sy = ش, sh = ص, dz = ذ, ts = ث, dh = ض, th = ط, zh = ظ, kh = خ, gh = غ,
  *   ' = ع atau hamzah, huruf bergaris (ā ī ū) dibaca panjang.
  *
@@ -24,6 +25,8 @@ export type Frasa = {
   lat: string;
   arP?: string;
   latP?: string;
+  /** Versi kelas putri bahasa Inggris (bila berbeda). */
+  enP?: string;
   /** Keterangan singkat (siapa yang mengucapkan, kapan dipakai). */
   ket?: string;
 };
@@ -73,19 +76,19 @@ export const KATEGORI_BAHASA: KategoriBahasa[] = [
       { id: 'absensi-01', idn: 'Saya akan memanggil nama kalian satu per satu.', en: 'I’m going to call the roll.',
         ar: 'سَأُنَادِي أَسْمَاءَكُمْ وَاحِدًا وَاحِدًا', lat: 'Sa’unādī asmā’akum wāhidan wāhidā',
         arP: 'سَأُنَادِي أَسْمَاءَكُنَّ وَاحِدَةً وَاحِدَةً', latP: 'Sa’unādī asmā’akunna wāhidatan wāhidah' },
-      { id: 'absensi-02', idn: 'Hadir, Ustadz.', en: 'Present, Ustadz.', ket: MURID,
+      { id: 'absensi-02', idn: 'Hadir, Ustadz.', en: 'Present, Ustadz.', enP: 'Present, Ustadzah.', ket: MURID,
         ar: 'حَاضِرٌ يَا أُسْتَاذُ', lat: 'Hādhirun yā ustādz',
         arP: 'حَاضِرَةٌ يَا أُسْتَاذَةُ', latP: 'Hādhiratun yā ustādzah' },
       { id: 'absensi-03', idn: 'Siapa yang tidak hadir hari ini?', en: 'Who is absent today?',
         ar: 'مَنِ الْغَائِبُ الْيَوْمَ؟', lat: 'Manil ghā’ibul yaum?',
         arP: 'مَنِ الْغَائِبَةُ الْيَوْمَ؟', latP: 'Manil ghā’ibatul yaum?' },
-      { id: 'absensi-04', idn: 'Kenapa dia tidak masuk?', en: 'Why is he absent?',
+      { id: 'absensi-04', idn: 'Kenapa dia tidak masuk?', en: 'Why is he absent?', enP: 'Why is she absent?',
         ar: 'لِمَاذَا غَابَ؟', lat: 'Limādzā ghāba?',
         arP: 'لِمَاذَا غَابَتْ؟', latP: 'Limādzā ghābat?' },
-      { id: 'absensi-05', idn: 'Dia sakit.', en: 'He is sick.',
+      { id: 'absensi-05', idn: 'Dia sakit.', en: 'He is sick.', enP: 'She is sick.',
         ar: 'هُوَ مَرِيْضٌ', lat: 'Huwa marīdh',
         arP: 'هِيَ مَرِيْضَةٌ', latP: 'Hiya marīdhah' },
-      { id: 'absensi-06', idn: 'Dia izin.', en: 'He is absent with permission.',
+      { id: 'absensi-06', idn: 'Dia izin.', en: 'He is absent with permission.', enP: 'She is absent with permission.',
         ar: 'هُوَ غَائِبٌ بِإِذْنٍ', lat: 'Huwa ghā’ibun bi idzn',
         arP: 'هِيَ غَائِبَةٌ بِإِذْنٍ', latP: 'Hiya ghā’ibatun bi idzn' },
       { id: 'absensi-07', idn: 'Semua hadir, alhamdulillah.', en: 'Everyone is here, alhamdulillah.',
@@ -152,7 +155,7 @@ export const KATEGORI_BAHASA: KategoriBahasa[] = [
         ar: 'هَلْ فَهِمْتُمْ؟', lat: 'Hal fahimtum?', arP: 'هَلْ فَهِمْتُنَّ؟', latP: 'Hal fahimtunna?' },
       { id: 'tanya-02', idn: 'Ya, kami paham.', en: 'Yes, we understand.', ket: MURID,
         ar: 'نَعَمْ، فَهِمْنَا', lat: 'Na’am, fahimnā' },
-      { id: 'tanya-03', idn: 'Kami belum paham, Ustadz.', en: 'We don’t understand yet, Ustadz.', ket: MURID,
+      { id: 'tanya-03', idn: 'Kami belum paham, Ustadz.', en: 'We don’t understand yet, Ustadz.', enP: 'We don’t understand yet, Ustadzah.', ket: MURID,
         ar: 'لَمْ نَفْهَمْ بَعْدُ يَا أُسْتَاذُ', lat: 'Lam nafham ba’du yā ustādz',
         arP: 'لَمْ نَفْهَمْ بَعْدُ يَا أُسْتَاذَةُ', latP: 'Lam nafham ba’du yā ustādzah' },
       { id: 'tanya-04', idn: 'Ada pertanyaan?', en: 'Any questions?',
@@ -338,7 +341,7 @@ export const KATEGORI_BAHASA: KategoriBahasa[] = [
     judul: 'Kesehatan & Izin',
     ket: 'Murid sakit, izin ke toilet, pulang lebih awal',
     frasa: [
-      { id: 'izin-01', idn: 'Ustadz, bolehkah saya ke toilet?', en: 'Ustadz, may I go to the toilet?', ket: MURID,
+      { id: 'izin-01', idn: 'Ustadz, bolehkah saya ke toilet?', en: 'Ustadz, may I go to the toilet?', enP: 'Ustadzah, may I go to the toilet?', ket: MURID,
         ar: 'يَا أُسْتَاذُ، هَلْ يُمْكِنُنِي الذَّهَابُ إِلَى الْحَمَّامِ؟', lat: 'Yā ustādz, hal yumkinunidz dzahābu ilal hammām?',
         arP: 'يَا أُسْتَاذَةُ، هَلْ يُمْكِنُنِي الذَّهَابُ إِلَى الْحَمَّامِ؟', latP: 'Yā ustādzah, hal yumkinunidz dzahābu ilal hammām?' },
       { id: 'izin-02', idn: 'Silakan, jangan lama-lama.', en: 'Go ahead, but don’t take long.',
@@ -449,7 +452,7 @@ export const KATEGORI_BAHASA: KategoriBahasa[] = [
         ar: 'عَفْوًا', lat: '’Afwan' },
       { id: 'harian-04', idn: 'Maaf.', en: 'I’m sorry.',
         ar: 'أَنَا آسِفٌ', lat: 'Ana āsif', arP: 'أَنَا آسِفَةٌ', latP: 'Ana āsifah' },
-      { id: 'harian-05', idn: 'Permisi, Ustadz.', en: 'Excuse me, Ustadz.', ket: MURID,
+      { id: 'harian-05', idn: 'Permisi, Ustadz.', en: 'Excuse me, Ustadz.', enP: 'Excuse me, Ustadzah.', ket: MURID,
         ar: 'اَلْمَعْذِرَةُ يَا أُسْتَاذُ', lat: 'Al-ma’dziratu yā ustādz', arP: 'اَلْمَعْذِرَةُ يَا أُسْتَاذَةُ', latP: 'Al-ma’dziratu yā ustādzah' },
       { id: 'harian-06', idn: 'Tunggu sebentar.', en: 'Wait a moment, please.',
         ar: 'اِنْتَظِرْ قَلِيْلًا', lat: 'Intazhir qalīlan', arP: 'اِنْتَظِرِي قَلِيْلًا', latP: 'Intazhirī qalīlan' },
@@ -473,8 +476,8 @@ export const SEMUA_FRASA: Frasa[] = KATEGORI_BAHASA.flatMap((k) => k.frasa);
 export const ID_FRASA = new Set(SEMUA_FRASA.map((f) => f.id));
 export const JUMLAH_FRASA = SEMUA_FRASA.length;
 
-/** Teks ungkapan dalam bahasa sasaran, sesuai versi kelas (putra/putri) untuk bahasa Arab. */
+/** Teks ungkapan dalam bahasa sasaran, sesuai versi kelas (putra/putri). */
 export function teksFrasa(f: Frasa, bahasa: Bahasa, putri = false) {
-  if (bahasa === 'en') return { utama: f.en, baca: '' };
+  if (bahasa === 'en') return { utama: putri && f.enP ? f.enP : f.en, baca: '' };
   return putri && f.arP ? { utama: f.arP, baca: f.latP || f.lat } : { utama: f.ar, baca: f.lat };
 }

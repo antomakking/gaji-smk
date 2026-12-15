@@ -9,6 +9,8 @@ export type NavItem = {
   to: string; label: string; icon: React.ComponentType<{ className?: string }>; perm?: Permission; mengajar?: boolean;
   /** Label pendek untuk grid ikon beranda app (kotak sempit, maks. ±11 huruf per baris). */
   pendek?: string;
+  /** Tidak tampil di grid ikon beranda app (tetap ada di sidebar, halaman Menu, dan kartu Slip gaji). */
+  sembunyiDiBeranda?: boolean;
 };
 
 /**
@@ -26,7 +28,7 @@ export const NAV: { label: string; items: NavItem[] }[] = [
       { to: '/izin', label: 'Izin & Cuti', icon: ClipboardList },
       { to: '/infal', label: 'Guru Pengganti', icon: Repeat },
       { to: '/kinerja', label: 'Kinerja', icon: Award },
-      { to: '/gaji', label: 'Penggajian', icon: Wallet },
+      { to: '/gaji', label: 'Penggajian', icon: Wallet, sembunyiDiBeranda: true },
     ],
   },
   {

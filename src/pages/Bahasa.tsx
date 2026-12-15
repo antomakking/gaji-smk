@@ -27,8 +27,6 @@ const IKON: Record<string, LucideIcon> = {
 };
 
 const KUNCI_KELAS = 'sim-bahasa-kelas';
-const KUNCI_BAHASA = 'sim-bahasa-pilihan';
-const KUNCI_MODE = 'sim-bahasa-mode';
 const CEFR_KOSONG = (): Record<Bahasa, CefrSaya> => ({ ar: { u: {}, x: {}, c: {} }, en: { u: {}, x: {}, c: {} } });
 const simpanLokal = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* abaikan */ } };
 const bacaLokal = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -52,20 +50,21 @@ export default function BahasaPage() {
   const { can, user } = useApp();
   const pantau = can('kajian.pantau');
   const [tab, setTab] = useState<'belajar' | 'progres'>('belajar');
-  const [bahasa, setBahasaState] = useState<Bahasa>(() => (bacaLokal(KUNCI_BAHASA) === 'en' ? 'en' : 'ar'));
+  // Setiap kali menu dibuka, mulai dari Bahasa Arab, Percakapan sekolah.
+  const [bahasa, setBahasaState] = useState<Bahasa>('ar');
   const [putri, setPutriState] = useState<boolean>(() => {
     const s = bacaLokal(KUNCI_KELAS);
     return s ? s === 'putri' : String(user.jenisKelamin || '').toUpperCase() === 'P';
   });
-  const [mode, setModeState] = useState<'sekolah' | 'jenjang'>(() => (bacaLokal(KUNCI_MODE) === 'jenjang' ? 'jenjang' : 'sekolah'));
+  const [mode, setModeState] = useState<'sekolah' | 'jenjang'>('sekolah');
   const [saya, setSaya] = useState<Saya | null>(null);
   const [cefr, setCefr] = useState<Record<Bahasa, CefrSaya>>(CEFR_KOSONG);
   const [gagal, setGagal] = useState(false);
   const [tampil, setTampil] = useState<Tampil>({ jenis: 'beranda' });
   const suara = useSuara();
 
-  const setBahasa = (b: Bahasa) => { setBahasaState(b); simpanLokal(KUNCI_BAHASA, b); suara.henti(); };
-  const setMode = (m: 'sekolah' | 'jenjang') => { setModeState(m); simpanLokal(KUNCI_MODE, m); suara.henti(); };
+  const setBahasa = (b: Bahasa) => { setBahasaState(b); suara.henti(); };
+  const setMode = (m: 'sekolah' | 'jenjang') => { setModeState(m); suara.henti(); };
   const setPutri = (p: boolean) => { setPutriState(p); simpanLokal(KUNCI_KELAS, p ? 'putri' : 'putra'); };
 
   const load = useCallback(() => api<{ saya: Saya; cefr?: Record<Bahasa, CefrSaya> }>('/bahasa').then((r) => { setSaya(r.saya); setCefr(r.cefr || CEFR_KOSONG()); setGagal(false); }).catch(() => setGagal(true)), []);
@@ -158,7 +157,7 @@ export default function BahasaPage() {
               </button>
             ))}
           </div>
-          {mode === 'sekolah' && bahasa === 'ar' && (
+          {mode === 'sekolah' && (
             <div className="mb-4 flex items-center gap-2 rounded-2xl border border-line bg-white p-1 text-xs font-semibold">
               <span className="pl-2 text-slate-500">Sapaan untuk</span>
               {([[false, 'Kelas putra'], [true, 'Kelas putri']] as const).map(([v, l]) => (
@@ -255,10 +254,14 @@ function Beranda({ bahasa, hafal, saya, buka }: { bahasa: Bahasa; hafal: Set<str
         })}
       </div>
 
-      {bahasa === 'ar' && (
+      {bahasa === 'ar' ? (
         <p className="m-0 mt-4 rounded-2xl bg-white px-3.5 py-3 text-xs leading-relaxed text-slate-500 border border-line">
           Cara baca latin: sy = ش, sh = ص, dz = ذ, ts = ث, dh = ض, th = ط, zh = ظ, kh = خ, gh = غ, &rsquo; = ع atau hamzah. Huruf bergaris (ā, ī, ū) dibaca panjang.
           Pilih “Kelas putri” untuk sapaan kepada murid perempuan.
+        </p>
+      ) : (
+        <p className="m-0 mt-4 rounded-2xl bg-white px-3.5 py-3 text-xs leading-relaxed text-slate-500 border border-line">
+          Pilih “Kelas putri” untuk sapaan kepada murid perempuan dan ustadzah, misalnya “Present, Ustadzah.” dan “She is sick.”
         </p>
       )}
     </>
