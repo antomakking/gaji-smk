@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
-import { CalendarClock, ChevronDown, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ChevronDown, Pencil, Plus, Trash2 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useApp } from '../lib/app';
-import { Badge, Button, Card, Empty, Field, Input, Modal, PageHeader, cn, fmtTanggal, run } from '../components/ui';
+import { Badge, Button, Card, Empty, Field, Input, Modal, cn, fmtTanggal, run } from './ui';
 import { HARI, dayOfWeek, eachDate, jamKerjaHari, keteranganLibur, nowWita, type JamKhusus, type Settings } from '../shared/model';
 
 const jamTampil = (j: string) => j.replace(':', '.');
@@ -25,10 +25,11 @@ function perBulan(list: JamKhusus[]) {
 }
 
 /**
- * Halaman "Jam Kerja Khusus": daftar jam masuk/pulang khusus per tanggal (mis. Sabtu pulang lebih awal,
- * hari ujian), dikelompokkan per bulan. Tanggal yang sudah lewat dipisah agar daftar tetap pendek.
+ * Tab "Jam kerja khusus" di Pengaturan: daftar jam masuk/pulang khusus per tanggal (mis. Sabtu pulang
+ * lebih awal, hari ujian), dikelompokkan per bulan. Tanggal yang sudah lewat dipisah agar daftar tetap pendek.
+ * Setiap tambah/ubah/hapus langsung tersimpan.
  */
-export default function JamKhususPage() {
+export function JamKhususKelola() {
   const { settings, setSettings, reload, kaldik } = useApp();
   const hariIni = nowWita().tanggal;
   const [tab, setTab] = useState<'datang' | 'lewat'>('datang');
@@ -72,18 +73,21 @@ export default function JamKhususPage() {
 
   return (
     <div>
-      <PageHeader icon={CalendarClock} kicker="Administrasi" title="Jam Kerja Khusus"
-        desc="Jam masuk dan pulang khusus pada tanggal tertentu, misalnya Sabtu pulang lebih awal atau hari ujian. Pada tanggal itu keterlambatan dihitung dari jam masuknya, dan absen masuk ditutup pada jam pulangnya."
-        actions={<Button onClick={bukaTambah}><Plus className="w-4 h-4" /> Tambah</Button>} />
-
       <div className="max-w-3xl">
-        <div className="mb-4 flex rounded-2xl border border-line bg-white p-1 text-sm font-semibold">
-          {([['datang', 'Akan datang', datang.length], ['lewat', 'Sudah lewat', lewat.length]] as const).map(([v, l, n]) => (
-            <button key={v} type="button" onClick={() => setTab(v)} aria-pressed={tab === v}
-              className={cn('flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2', tab === v ? 'bg-ink text-white' : 'text-slate-600 hover:bg-slate-50')}>
-              {l} <span className={cn('rounded-full px-1.5 text-[11px]', tab === v ? 'bg-white/15' : 'bg-slate-100')}>{n}</span>
-            </button>
-          ))}
+        <p className="mb-3 text-xs text-slate-500">
+          Jam masuk dan pulang khusus pada tanggal tertentu, misalnya Sabtu pulang lebih awal atau hari ujian. Pada tanggal itu keterlambatan
+          dihitung dari jam masuknya, dan absen masuk ditutup pada jam pulangnya. Setiap perubahan di sini langsung tersimpan.
+        </p>
+        <div className="mb-3 flex items-center gap-2">
+          <div className="flex flex-1 rounded-xl bg-slate-100 p-1 text-xs font-semibold">
+            {([['datang', 'Akan datang', datang.length], ['lewat', 'Sudah lewat', lewat.length]] as const).map(([v, l, n]) => (
+              <button key={v} type="button" onClick={() => setTab(v)} aria-pressed={tab === v}
+                className={cn('flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5', tab === v ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500')}>
+                {l} <span className="rounded-full bg-slate-200/70 px-1.5 text-[10px]">{n}</span>
+              </button>
+            ))}
+          </div>
+          <Button onClick={bukaTambah}><Plus className="w-4 h-4" /> Tambah</Button>
         </div>
 
         {grup.length === 0 ? (
@@ -115,7 +119,7 @@ export default function JamKhususPage() {
           </div>
         )}
         <p className="mt-3 text-[11px] text-slate-500">
-          Bila sebuah tanggal libur penuh, catat di Pengaturan &gt; Hari libur, atau lewat tombol "Ubah jam hari ini" di Kehadiran.
+          Bila sebuah tanggal libur penuh, catat di tab Umum &gt; Hari libur, atau lewat tombol "Ubah jam hari ini" di Kehadiran.
         </p>
       </div>
 

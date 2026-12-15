@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { CalendarClock, ChevronRight } from 'lucide-react';
 import { api } from '../lib/api';
 import { useApp } from '../lib/app';
@@ -9,19 +8,14 @@ import { HARI, dayOfWeek, jamKerjaHari, keteranganLibur, nowWita, type Settings 
 const jamTampil = (j: string) => j.replace(':', '.');
 
 /**
- * Ringkasan jam kerja khusus di halaman Pengaturan. Daftar lengkapnya ada di halaman tersendiri
- * (/jam-khusus) agar Pengaturan tidak memanjang ke bawah sepanjang tahun.
+ * Ringkasan jam kerja khusus di tab Umum Pengaturan. Daftar lengkapnya ada di tab "Jam kerja khusus"
+ * agar Pengaturan tidak memanjang ke bawah sepanjang tahun.
  */
-export function JamKhususRingkas({ belumDisimpan }: { belumDisimpan: boolean }) {
+export function JamKhususRingkas({ onKelola }: { onKelola: () => void }) {
   const { settings } = useApp();
-  const navigate = useNavigate();
   const hariIni = nowWita().tanggal;
   const datang = (settings.jamKhusus || []).filter((x) => x.tanggal >= hariIni).sort((a, b) => a.tanggal.localeCompare(b.tanggal));
   const berikut = datang[0];
-  const buka = () => {
-    if (belumDisimpan && !confirm('Ada perubahan pengaturan yang belum disimpan. Tetap buka halaman Jam Kerja Khusus? Perubahan yang belum disimpan akan hilang.')) return;
-    navigate('/jam-khusus');
-  };
   return (
     <div className="sm:col-span-3 flex items-center gap-3 rounded-lg border border-slate-200 p-3">
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700"><CalendarClock className="h-4 w-4" /></span>
@@ -33,7 +27,7 @@ export function JamKhususRingkas({ belumDisimpan }: { belumDisimpan: boolean }) 
             : 'Belum ada jam khusus yang akan datang.'}
         </div>
       </div>
-      <Button size="sm" variant="secondary" onClick={buka}>Kelola <ChevronRight className="h-3.5 w-3.5" /></Button>
+      <Button size="sm" variant="secondary" onClick={onKelola}>Kelola <ChevronRight className="h-3.5 w-3.5" /></Button>
     </div>
   );
 }

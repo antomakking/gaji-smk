@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Settings as Gear, Save, Plus, Trash2, CalendarDays, RefreshCw } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { Settings as Gear, Save, Plus, Trash2, CalendarDays, RefreshCw, CalendarClock } from 'lucide-react';
 import { api } from '../lib/api';
 import { useApp } from '../lib/app';
 import { Badge, Button, Card, Field, Input, PageHeader, Select, cn, fmtTanggal, run } from '../components/ui';
 import { JamKhususRingkas } from '../components/JamKhusus';
+import { JamKhususKelola } from '../components/JamKhususKelola';
 import type { HariKaldik } from '../shared/kaldik';
 import { HARI, type Settings, type Predikat } from '../shared/model';
 
@@ -11,12 +13,15 @@ export default function PengaturanPage() {
   const { settings, setSettings, reload } = useApp();
   const [s, setS] = useState<Settings>(structuredClone(settings));
   const [busy, setBusy] = useState(false);
+  const [param, setParam] = useSearchParams();
+  const tab: 'umum' | 'jam-khusus' = param.get('tab') === 'jam-khusus' ? 'jam-khusus' : 'umum';
+  const pilihTab = (t: typeof tab) => setParam(t === 'umum' ? {} : { tab: t }, { replace: true });
   const sek = (k: keyof Settings['sekolah'], v: string) => setS({ ...s, sekolah: { ...s.sekolah, [k]: v } });
   const tarif = (k: keyof Omit<Settings['tarif'], 'ijazah'>, v: string) => setS({ ...s, tarif: { ...s.tarif, [k]: Number(v) || 0 } });
 
   const simpan = async () => {
     setBusy(true);
-    const r = await run(() => api<{ settings: Settings }>('/settings', { method: 'PUT', body: s }), 'Pengaturan tersimpan.');
+    const r = await run(() => api<{ settings: Settings }>('/settings', { method: 'PUT', body: { ...s, jamKhusus: settings.jamKhusus } }), 'Pengaturan tersimpan.');
     setBusy(false);
     if (r) {
       setSettings(r.settings);
@@ -28,7 +33,16 @@ export default function PengaturanPage() {
   return (
     <div>
       <PageHeader icon={Gear} kicker="Administrasi" title="Pengaturan" desc="Aturan jam kerja, tarif, dan kebijakan kinerja. Perubahan tarif berlaku saat gaji dihitung (ulang); slip yang sudah diajukan tidak berubah."
-        actions={<Button onClick={simpan} loading={busy}><Save className="w-4 h-4" /> Simpan</Button>} />
+        actions={tab === 'umum' ? <Button onClick={simpan} loading={busy}><Save className="w-4 h-4" /> Simpan</Button> : undefined} />
+      <div className="mb-4 flex max-w-md rounded-2xl border border-line bg-white p-1 text-sm font-semibold no-print" role="tablist">
+        {([['umum', 'Umum', Gear], ['jam-khusus', 'Jam kerja khusus', CalendarClock]] as const).map(([v, l, Ikon]) => (
+          <button key={v} type="button" role="tab" onClick={() => pilihTab(v)} aria-selected={tab === v}
+            className={cn('flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2', tab === v ? 'bg-ink text-white' : 'text-slate-600 hover:bg-slate-50')}>
+            <Ikon className="h-4 w-4" /> {l}
+          </button>
+        ))}
+      </div>
+      {tab === 'jam-khusus' ? <JamKhususKelola /> : (
       <div className="grid lg:grid-cols-2 gap-4">
         <Card title="Identitas & penandatangan" className="pb-4">
           <div className="px-4 grid sm:grid-cols-2 gap-3">
@@ -72,7 +86,7 @@ export default function PengaturanPage() {
               </div>
               <p className="text-[11px] text-slate-500 mt-1">Keterlambatan dihitung dari jam masuk hari tersebut. Absen mandiri ditutup setelah jam pulang.</p>
             </div>
-            <JamKhususRingkas belumDisimpan={JSON.stringify(s) !== JSON.stringify(settings)} />
+            <JamKhususRingkas onKelola={() => pilihTab('jam-khusus')} />
             <Field label="Toleransi keterlambatan (menit)" hint="0 = terlambat sejak menit pertama"><Input type="number" min={0} value={s.toleransiMenit} onChange={(e) => setS({ ...s, toleransiMenit: Number(e.target.value) || 0 })} /></Field>
             <Field label="Absen mandiri oleh guru" className="sm:col-span-2"><Select value={s.absenMandiri ? '1' : '0'} onChange={(e) => setS({ ...s, absenMandiri: e.target.value === '1' })}><option value="1">Aktif — guru absen sendiri dari HP/laptop</option><option value="0">Nonaktif — hanya Kepala Sekolah yang mencatat</option></Select></Field>
             <div className="sm:col-span-3 rounded-lg border border-slate-200 p-3">
@@ -139,6 +153,7 @@ export default function PengaturanPage() {
           </div>
         </Card>
       </div>
+      )}
     </div>
   );
 }
