@@ -6,6 +6,7 @@ import { useApp } from '../lib/app';
 import { Badge, Button, Card, Field, Input, PageHeader, Select, cn, fmtTanggal, run } from '../components/ui';
 import { JamKhususRingkas } from '../components/JamKhusus';
 import { JamKhususKelola } from '../components/JamKhususKelola';
+import { PengesahanSlip } from '../components/PengesahanSlip';
 import type { HariKaldik } from '../shared/kaldik';
 import { HARI, type Settings, type Predikat } from '../shared/model';
 
@@ -58,6 +59,8 @@ export default function PengaturanPage() {
             <Field label="Alamat SIM Sarpras" className="sm:col-span-2" hint="Tautan di menu samping."><Input value={s.sekolah.linkSarpras} onChange={(e) => sek('linkSarpras', e.target.value)} /></Field>
           </div>
         </Card>
+
+        <PengesahanSlip />
 
         <Card title="Jam kerja & kehadiran" className="pb-4">
           <div className="px-4 grid sm:grid-cols-3 gap-3">
