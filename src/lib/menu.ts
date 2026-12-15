@@ -11,7 +11,11 @@ export type NavItem = {
   pendek?: string;
 };
 
-/** Menu SIM Pegawai, dipakai sidebar desktop, beranda app, dan halaman Menu di HP. */
+/**
+ * Menu SIM Pegawai, dipakai sidebar desktop, beranda app, dan halaman Menu di HP.
+ * Urutan mengikuti alur kerja: kegiatan harian -> kinerja & gaji -> informasi & pembinaan
+ * -> saran -> (SIM Sarpras) -> administrasi kepsek/admin di akhir.
+ */
 export const NAV: { label: string; items: NavItem[] }[] = [
   { label: 'Utama', items: [{ to: '/', label: 'Beranda', icon: LayoutDashboard }] },
   {
@@ -26,6 +30,16 @@ export const NAV: { label: string; items: NavItem[] }[] = [
     ],
   },
   {
+    label: 'Lainnya',
+    items: [
+      { to: '/info', label: 'Info Kemendikdasmen', pendek: 'Info Resmi', icon: Newspaper },
+      { to: '/video-resmi', label: 'Video Resmi', icon: Clapperboard },
+      { to: '/sop', label: 'SOP Sekolah', pendek: 'SOP', icon: ScrollText },
+      { to: '/kajian', label: 'Kajian IQIS TV', pendek: 'Kajian', icon: MonitorPlay },
+      { to: '/saran', label: 'Saran & Masukan', icon: MessageSquarePlus },
+    ],
+  },
+  {
     label: 'Administrasi',
     items: [
       { to: '/pegawai', label: 'Data Pegawai', icon: Users, perm: 'pegawai.view' },
@@ -34,17 +48,10 @@ export const NAV: { label: string; items: NavItem[] }[] = [
       { to: '/log', label: 'Log Aktivitas', icon: History, perm: 'logs.view' },
     ],
   },
-  {
-    label: 'Lainnya',
-    items: [
-      { to: '/info', label: 'Info Kemendikdasmen', pendek: 'Info Resmi', icon: Newspaper },
-      { to: '/kajian', label: 'Kajian IQIS TV', pendek: 'Kajian', icon: MonitorPlay },
-      { to: '/video-resmi', label: 'Video Resmi', icon: Clapperboard },
-      { to: '/sop', label: 'SOP Sekolah', pendek: 'SOP', icon: ScrollText },
-      { to: '/saran', label: 'Saran & Masukan', icon: MessageSquarePlus },
-    ],
-  },
 ];
+
+/** Label grup administrasi; SIM Sarpras ditaruh tepat sebelum grup ini. */
+export const GRUP_ADMIN = 'Administrasi';
 
 /** Menu yang boleh dilihat akun ini. */
 export function menuUntuk(user: User, can: (p: Permission) => boolean) {

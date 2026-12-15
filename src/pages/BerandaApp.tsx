@@ -4,7 +4,7 @@ import {
   ArrowRight, Award, BookOpen, Boxes, CalendarCheck, CalendarClock, Clock, ExternalLink, Repeat, Target, Users, Wallet, Wrench,
 } from 'lucide-react';
 import { useApp } from '../lib/app';
-import { inisial, menuUntuk } from '../lib/menu';
+import { GRUP_ADMIN, inisial, menuUntuk, type NavItem } from '../lib/menu';
 import { JENIS_IZIN, PRED_COLOR, doaHariIni } from '../lib/beranda';
 import { jumlahInfoBaru } from '../lib/info';
 import { sapaan, sapaanNama } from '../shared/sapaan';
@@ -24,7 +24,25 @@ export default function BerandaApp({ d, sarpras, reload }: { d: any; sarpras: an
   const tgl = d.tanggal ? new Date(`${d.tanggal}T00:00:00`) : new Date();
   const hariStr = `${HARI[tgl.getDay()]}, ${fmtTanggal(d.tanggal, { day: 'numeric', month: 'long', year: 'numeric' })}`;
   const menunggu = t ? t.izinMenunggu + (t.udzurMenunggu || 0) : 0;
-  const menu = menuUntuk(user, can).flatMap((g) => g.items).filter((i) => i.to !== '/');
+  const grupMenu = menuUntuk(user, can);
+  // Urutan kartu: menu harian & informasi, lalu SIM Sarpras, lalu menu administrasi (kepsek/admin) di akhir.
+  const menu = grupMenu.filter((g) => g.label !== GRUP_ADMIN).flatMap((g) => g.items).filter((i) => i.to !== '/');
+  const menuAdmin = grupMenu.filter((g) => g.label === GRUP_ADMIN).flatMap((g) => g.items);
+  const kartu = ({ to, label, pendek, icon: Icon }: NavItem) => (
+    <Link key={to} to={to} className="flex min-w-0 flex-col items-center gap-2">
+      <span className="relative flex h-16 w-16 items-center justify-center rounded-[20px] border border-line bg-white transition-transform active:scale-95">
+        <span className="flex h-10 w-10 items-center justify-center rounded-[13px] bg-brand-100">
+          <Icon className="h-[22px] w-[22px] text-brand-800" />
+        </span>
+        {lencana[to] > 0 && (
+          <span className="absolute -top-[9px] left-1/2 -translate-x-1/2 rounded-lg bg-gold px-[7px] py-0.5 text-[9px] font-extrabold whitespace-nowrap text-ink">
+            {lencana[to]} {teksLencana[to] || 'menunggu'}
+          </span>
+        )}
+      </span>
+      <span className="w-full text-center text-xs font-semibold leading-tight text-ink break-words line-clamp-2">{pendek || label}</span>
+    </Link>
+  );
   const lencana: Record<string, number> = {
     '/izin': t?.izinMenunggu || 0, '/kehadiran': t?.udzurMenunggu || 0, '/saran': t?.saranBaru || 0, '/sop': t?.sopMasukanBaru || 0, '/info': jumlahInfoBaru(user.id, d.infoTerbaru),
   };
@@ -98,21 +116,7 @@ export default function BerandaApp({ d, sarpras, reload }: { d: any; sarpras: an
 
       {/* Grid menu */}
       <nav aria-label="Menu" className="grid grid-cols-4 gap-x-2.5 gap-y-[22px] px-5 pt-[26px]">
-        {menu.map(({ to, label, pendek, icon: Icon }) => (
-          <Link key={to} to={to} className="flex min-w-0 flex-col items-center gap-2">
-            <span className="relative flex h-16 w-16 items-center justify-center rounded-[20px] border border-line bg-white transition-transform active:scale-95">
-              <span className="flex h-10 w-10 items-center justify-center rounded-[13px] bg-brand-100">
-                <Icon className="h-[22px] w-[22px] text-brand-800" />
-              </span>
-              {lencana[to] > 0 && (
-                <span className="absolute -top-[9px] left-1/2 -translate-x-1/2 rounded-lg bg-gold px-[7px] py-0.5 text-[9px] font-extrabold whitespace-nowrap text-ink">
-                  {lencana[to]} {teksLencana[to] || 'menunggu'}
-                </span>
-              )}
-            </span>
-            <span className="w-full text-center text-xs font-semibold leading-tight text-ink break-words line-clamp-2">{pendek || label}</span>
-          </Link>
-        ))}
+        {menu.map(kartu)}
         {settings.sekolah.linkSarpras && (
           <a href={settings.sekolah.linkSarpras} target="_blank" rel="noreferrer" className="flex flex-col items-center gap-2">
             <span className="relative flex h-16 w-16 items-center justify-center rounded-[20px] border border-line bg-white">
@@ -124,6 +128,7 @@ export default function BerandaApp({ d, sarpras, reload }: { d: any; sarpras: an
             <span className="text-center text-xs font-semibold leading-tight text-ink">SIM Sarpras</span>
           </a>
         )}
+        {menuAdmin.map(kartu)}
       </nav>
 
       <div className="space-y-3 px-5 pt-7">

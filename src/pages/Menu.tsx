@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Boxes, ChevronRight, Download, ExternalLink, KeyRound, LayoutGrid, LogOut, Monitor, Share, Smartphone, Wand2 } from 'lucide-react';
 import { useApp } from '../lib/app';
-import { inisial, menuUntuk } from '../lib/menu';
+import { GRUP_ADMIN, inisial, menuUntuk } from '../lib/menu';
 import { useShell, useTampilan, usePasangAplikasi, type PilihanTampilan } from '../lib/tampilan';
 import { PageHeader, cn } from '../components/ui';
 
@@ -18,7 +18,10 @@ export default function MenuPage() {
   const { pilihan, setPilihan } = useTampilan();
   const pasang = usePasangAplikasi();
   const peg = user.pegawaiId ? pegawaiById.get(user.pegawaiId) : undefined;
-  const grup = menuUntuk(user, can).filter((g) => g.label !== 'Utama');
+  const semua = menuUntuk(user, can).filter((g) => g.label !== 'Utama');
+  // SIM Sarpras ditaruh sebelum grup administrasi, sama dengan beranda dan sidebar desktop.
+  const grup = semua.filter((g) => g.label !== GRUP_ADMIN);
+  const grupAdmin = semua.filter((g) => g.label === GRUP_ADMIN);
 
   return (
     <div>
@@ -66,6 +69,21 @@ export default function MenuPage() {
           </a>
         </section>
       )}
+      {grupAdmin.map((g) => (
+        <section key={g.label} className="mt-5">
+          <p className="m-0 mb-2 px-1 text-[11px] font-bold uppercase tracking-[0.08em] text-slate-500">{g.label}</p>
+          <div className="overflow-hidden rounded-[22px] border border-line bg-white divide-y divide-slate-100">
+            {g.items.map(({ to, label, icon: Icon }) => (
+              <Link key={to} to={to} className="flex items-center gap-3 px-4 py-3 active:bg-slate-50">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] bg-brand-100"><Icon className="h-5 w-5 text-brand-800" /></span>
+                <span className="flex-1 text-sm font-semibold text-ink">{label}</span>
+                <ChevronRight className="h-4 w-4 text-slate-400" />
+              </Link>
+            ))}
+          </div>
+        </section>
+      ))}
+
 
       {/* Pilihan tampilan */}
       <section className="mt-5">

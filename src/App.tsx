@@ -6,7 +6,7 @@ import {
 import { api, setUnauthorizedHandler } from './lib/api';
 import { AppProvider, useApp, type Boot } from './lib/app';
 import { ShellProvider, TampilanProvider, useShell, useTampilan } from './lib/tampilan';
-import { inisial, menuUntuk } from './lib/menu';
+import { GRUP_ADMIN, inisial, menuUntuk } from './lib/menu';
 import { sapaan } from './shared/sapaan';
 import { Button, Field, Input, Modal, Spinner, Toaster, cn, run } from './components/ui';
 import Login from './pages/Login';
@@ -205,7 +205,7 @@ function DesktopShell() {
       </div>
       <div className="px-3 py-4 flex-1 overflow-y-auto sidebar-scrollbar">
         <nav className="space-y-5">
-          {menuUntuk(user, can).map((g) => (
+          {menuUntuk(user, can).filter((g) => g.label !== GRUP_ADMIN).map((g) => (
             <div key={g.label} className="space-y-0.5">
               <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-white/40">{g.label}</p>
               {g.items.map((i) => (
@@ -226,6 +226,17 @@ function DesktopShell() {
               </a>
             </div>
           )}
+          {menuUntuk(user, can).filter((g) => g.label === GRUP_ADMIN).map((g) => (
+            <div key={g.label} className="space-y-0.5">
+              <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-white/40">{g.label}</p>
+              {g.items.map((i) => (
+                <NavLink key={i.to} to={i.to} end={i.to === '/'} className={linkCls}>
+                  <i.icon className="h-[18px] w-[18px] shrink-0 opacity-90" />
+                  <span className="truncate">{i.label}</span>
+                </NavLink>
+              ))}
+            </div>
+          ))}
         </nav>
       </div>
       <div className="mt-auto p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] border-t border-white/10 shrink-0">
