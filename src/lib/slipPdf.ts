@@ -1,6 +1,6 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { DEFAULT_SETTINGS, type Settings } from '../shared/model';
+import type { Settings } from '../shared/model';
 import type { Slip } from './types';
 import { api } from './api';
 
@@ -49,7 +49,7 @@ async function muatLogo(): Promise<string | null> {
 }
 
 export type GambarPengesahan = { w: number; h: number; data: string };
-type Pengesahan = { ttd: GambarPengesahan | null; stempel: GambarPengesahan | null };
+type Pengesahan = { ttd: GambarPengesahan | null; stempel: GambarPengesahan | null; kopKiri?: GambarPengesahan | null; kopKanan?: GambarPengesahan | null };
 async function muatPengesahan(): Promise<Pengesahan> {
   try {
     return await api<Pengesahan>('/aset/pengesahan');
@@ -61,23 +61,78 @@ async function muatPengesahan(): Promise<Pengesahan> {
 const tgl = (iso: string, opt: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric' }) =>
   new Date(`${iso}T00:00:00`).toLocaleDateString('id-ID', opt);
 
-function kop(doc: jsPDF, s: Settings, logo: string | null) {
-  const W = doc.internal.pageSize.getWidth();
-  if (logo) doc.addImage(logo, 'PNG', 14, 9, 23, 23);
-  const cx = W / 2 + 6;
-  doc.setTextColor(...BRAND).setFont('helvetica', 'bold').setFontSize(9).text('IBNUL QAYYIM ISLAMIC SCHOOL', cx, 14, { align: 'center' });
-  doc.setTextColor(20).setFontSize(16).text(s.sekolah.nama.toUpperCase(), cx, 21, { align: 'center' });
-  doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(60);
-  const alamat = s.sekolah.alamat || DEFAULT_SETTINGS.sekolah.alamat;
-  const kontak = s.sekolah.kontak || DEFAULT_SETTINGS.sekolah.kontak;
-  if (alamat) doc.text(alamat, cx, 26.5, { align: 'center', maxWidth: W - 70 });
-  if (kontak) doc.text(kontak, cx, 30.5, { align: 'center' });
-  doc.setDrawColor(...BRAND).setLineWidth(0.9).line(14, 35, W - 14, 35);
-  doc.setLineWidth(0.25).line(14, 36.3, W - 14, 36.3);
-  doc.setTextColor(0).setDrawColor(0);
+/**
+ * Huruf kop: Caladea (lisensi OFL, ukurannya sama dengan Cambria yang dipakai kop surat resmi).
+ * Hanya huruf Latin dasar agar PDF tetap kecil; bila gagal dimuat, kop memakai Times.
+ */
+type FontKop = { reg: string; bold: string } | null;
+let fontKopCache: FontKop | undefined;
+async function muatFontKop(): Promise<FontKop> {
+  if (fontKopCache !== undefined) return fontKopCache;
+  const ambil = async (f: string) => {
+    const r = await fetch(f);
+    if (!r.ok) throw new Error(f);
+    const b = new Uint8Array(await r.arrayBuffer());
+    let bin = '';
+    for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode(...b.subarray(i, i + 0x8000));
+    return btoa(bin);
+  };
+  try {
+    const [reg, bold] = await Promise.all([ambil('/fonts/Caladea-Regular-latin.ttf'), ambil('/fonts/Caladea-Bold-latin.ttf')]);
+    fontKopCache = { reg, bold };
+  } catch {
+    fontKopCache = null;
+  }
+  return fontKopCache;
+}
+function pasangFontKop(doc: jsPDF, f: FontKop): string {
+  if (!f) return 'times';
+  try {
+    doc.addFileToVFS('Caladea-Regular.ttf', f.reg);
+    doc.addFont('Caladea-Regular.ttf', 'Caladea', 'normal');
+    doc.addFileToVFS('Caladea-Bold.ttf', f.bold);
+    doc.addFont('Caladea-Bold.ttf', 'Caladea', 'bold');
+    return 'Caladea';
+  } catch {
+    return 'times';
+  }
 }
 
-function tulisSlip(doc: jsPDF, slip: Slip, s: Settings, logo: string | null, sah: Pengesahan) {
+/** Teks kop surat resmi sekolah (sama dengan kop di surat keluar SMK IT Ibnul Qayyim). */
+const KOP_RESMI = {
+  yayasan: 'YAYASAN PENDIDIKAN ISLAM IBNUL QAYYIM SUDIANG MAKASSAR',
+  sekolah: 'SMK IT IBNUL QAYYIM MAKASSAR',
+  akreditasi: 'Terakreditasi A',
+  alamat: [
+    'Jl. Goa Ria Taman Bunga 2, Laikang, Kec. Biringkanaya,',
+    'Kota Makassar, Sulawesi Selatan 90242. Telpon: 0811 4411 432.',
+    'Email : smkit@iqis.sch.id, Website: https://smkit.iqis.sch.id',
+  ],
+};
+
+/** Kop surat resmi: logo yayasan di kiri, logo SMK di kanan, teks di tengah, garis ganda hitam. */
+function kop(doc: jsPDF, logo: string | null, sah: Pengesahan, huruf: string) {
+  const W = doc.internal.pageSize.getWidth();
+  const L = 14;
+  if (sah.kopKiri) doc.addImage(sah.kopKiri.data, 'PNG', L + 6.3, 11.3, 25, (25 * sah.kopKiri.h) / sah.kopKiri.w, 'kop-kiri', 'FAST');
+  else if (logo) doc.addImage(logo, 'PNG', L + 6.3, 11.3, 25, 25, 'kop-logo', 'FAST');
+  if (sah.kopKanan) {
+    const lw = 23.8;
+    doc.addImage(sah.kopKanan.data, 'PNG', W - L - 2.8 - lw, 12.5, lw, (lw * sah.kopKanan.h) / sah.kopKanan.w, 'kop-kanan', 'FAST');
+  }
+  const cx = W / 2;
+  doc.setTextColor(0);
+  doc.setFont(huruf, 'normal').setFontSize(11).text(KOP_RESMI.yayasan, cx, 13, { align: 'center' });
+  doc.setFont(huruf, 'bold').setFontSize(16).text(KOP_RESMI.sekolah, cx, 19.2, { align: 'center' });
+  doc.setFontSize(12).text(KOP_RESMI.akreditasi, cx, 24.2, { align: 'center' });
+  doc.setFont(huruf, 'normal').setFontSize(10);
+  KOP_RESMI.alamat.forEach((b, i) => doc.text(b, cx, 28.6 + i * 4.1, { align: 'center' }));
+  doc.setDrawColor(0).setLineWidth(0.35).line(L, 38.6, W - L, 38.6);
+  doc.setLineWidth(0.53).line(L, 39.35, W - L, 39.35);
+  doc.setLineWidth(0.2);
+}
+
+function tulisSlip(doc: jsPDF, slip: Slip, s: Settings, logo: string | null, sah: Pengesahan, huruf: string) {
   const r = slip.rincian;
   const p = r.pegawai;
   const rk = r.rekap || {};
@@ -86,13 +141,13 @@ function tulisSlip(doc: jsPDF, slip: Slip, s: Settings, logo: string | null, sah
   const L = 14;
   const lebar = W - 28;
 
-  kop(doc, s, logo);
+  kop(doc, logo, sah, huruf);
 
   // Pita judul
-  doc.setFillColor(...BRAND).roundedRect(L, 41, lebar, 13, 2, 2, 'F');
-  doc.setTextColor(255).setFont('helvetica', 'bold').setFontSize(13).text('SLIP GAJI', L + 5, 49.3);
-  doc.setFontSize(10.5).text(String(r.periode.label).toUpperCase(), W - L - 5, 47.3, { align: 'right' });
-  doc.setFont('helvetica', 'normal').setFontSize(7.5).text(`Kehadiran ${r.periode.labelCutoff}`, W - L - 5, 51.3, { align: 'right' });
+  doc.setFillColor(...BRAND).roundedRect(L, 42.5, lebar, 13, 2, 2, 'F');
+  doc.setTextColor(255).setFont('helvetica', 'bold').setFontSize(13).text('SLIP GAJI', L + 5, 50.8);
+  doc.setFontSize(10.5).text(String(r.periode.label).toUpperCase(), W - L - 5, 48.8, { align: 'right' });
+  doc.setFont('helvetica', 'normal').setFontSize(7.5).text(`Kehadiran ${r.periode.labelCutoff}`, W - L - 5, 52.8, { align: 'right' });
   doc.setTextColor(0);
 
   // Identitas
@@ -100,12 +155,12 @@ function tulisSlip(doc: jsPDF, slip: Slip, s: Settings, logo: string | null, sah
   const kanan: [string, string][] = [['Status pegawai', p.statusPegawai || '-'], ['Unit kerja', s.sekolah.nama], ['Tanggal bayar', tgl(r.periode.bayar)]];
   doc.setFontSize(8.5);
   kiri.forEach(([k, v], i) => {
-    const y = 61 + i * 5;
+    const y = 62 + i * 5;
     doc.setTextColor(...ABU).setFont('helvetica', 'normal').text(k, L, y);
     doc.setTextColor(20).setFont('helvetica', i === 0 ? 'bold' : 'normal').text(`: ${v}`, L + 18, y, { maxWidth: 78 });
   });
   kanan.forEach(([k, v], i) => {
-    const y = 61 + i * 5;
+    const y = 62 + i * 5;
     doc.setTextColor(...ABU).setFont('helvetica', 'normal').text(k, 112, y);
     doc.setTextColor(20).text(`: ${v}`, 136, y, { maxWidth: 60 });
   });
@@ -119,9 +174,9 @@ function tulisSlip(doc: jsPDF, slip: Slip, s: Settings, logo: string | null, sah
   const kw = (lebar - gap * (kotak.length - 1)) / kotak.length;
   kotak.forEach(([k, v], i) => {
     const x = L + i * (kw + gap);
-    doc.setFillColor(...BRAND_MUDA).roundedRect(x, 75, kw, 12, 1.5, 1.5, 'F');
-    doc.setTextColor(...ABU).setFont('helvetica', 'normal').setFontSize(7).text(k.toUpperCase(), x + kw / 2, 79, { align: 'center' });
-    doc.setTextColor(...BRAND).setFont('helvetica', 'bold').setFontSize(9.5).text(v, x + kw / 2, 84.4, { align: 'center' });
+    doc.setFillColor(...BRAND_MUDA).roundedRect(x, 76, kw, 12, 1.5, 1.5, 'F');
+    doc.setTextColor(...ABU).setFont('helvetica', 'normal').setFontSize(7).text(k.toUpperCase(), x + kw / 2, 80, { align: 'center' });
+    doc.setTextColor(...BRAND).setFont('helvetica', 'bold').setFontSize(9.5).text(v, x + kw / 2, 85.4, { align: 'center' });
   });
   doc.setTextColor(0);
 
@@ -135,7 +190,7 @@ function tulisSlip(doc: jsPDF, slip: Slip, s: Settings, logo: string | null, sah
     alternateRowStyles: { fillColor: [248, 250, 252] as [number, number, number] },
     columnStyles: { 1: { halign: 'right' as const, cellWidth: 27 } },
   });
-  const startY = 92;
+  const startY = 93;
   autoTable(doc, {
     startY, margin: { left: L, right: W / 2 + 2 }, head: [['PENERIMAAN', '']], body: body(r.penerimaan),
     foot: [['Total penerimaan', rp(slip.totalPenerimaan)]], ...gaya(BRAND, BRAND_MUDA),
@@ -205,11 +260,12 @@ function tulisSlip(doc: jsPDF, slip: Slip, s: Settings, logo: string | null, sah
 }
 
 export async function unduhSlip(slips: Slip[], s: Settings, filename: string) {
-  const [logo, sah] = await Promise.all([muatLogo(), muatPengesahan()]);
+  const [logo, sah, fontKop] = await Promise.all([muatLogo(), muatPengesahan(), muatFontKop()]);
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const huruf = pasangFontKop(doc, fontKop);
   slips.forEach((slip, i) => {
     if (i > 0) doc.addPage();
-    tulisSlip(doc, slip, s, logo, sah);
+    tulisSlip(doc, slip, s, logo, sah, huruf);
   });
   doc.save(filename);
 }
