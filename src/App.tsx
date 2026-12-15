@@ -28,6 +28,7 @@ import InfoPage from './pages/Info';
 import KajianPage from './pages/Kajian';
 import VideoResmiPage from './pages/VideoResmi';
 import SopPage from './pages/Sop';
+import JamKhususPage from './pages/JamKhusus';
 
 export default function App() {
   return (
@@ -112,6 +113,7 @@ function Halaman() {
       {can('pegawai.view') && <Route path="/pegawai" element={<PegawaiPage />} />}
       {can('users.manage') && <Route path="/akun" element={<AkunPage />} />}
       {can('settings.manage') && <Route path="/pengaturan" element={<PengaturanPage />} />}
+      {can('settings.manage') && <Route path="/jam-khusus" element={<JamKhususPage />} />}
       {can('logs.view') && <Route path="/log" element={<LogPage />} />}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
