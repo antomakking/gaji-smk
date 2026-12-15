@@ -250,6 +250,19 @@ create table if not exists sdm_kajian_tonton (
   primary key (user_id, video_id)
 );
 
+-- Progres menu Belajar Bahasa (Arab & Inggris): satu baris per akun per bahasa per ungkapan.
+-- frasa_id = id ungkapan di src/shared/bahasa.ts; benar/salah = jawaban kuis. Hanya dibaca lewat server.
+create table if not exists sdm_bahasa_progres (
+  user_id text not null,
+  bahasa text not null,                    -- ar | en
+  frasa_id text not null,
+  hafal boolean not null default false,
+  benar integer not null default 0,
+  salah integer not null default 0,
+  updated_at timestamptz not null default now(),
+  primary key (user_id, bahasa, frasa_id)
+);
+
 -- SOP Sekolah (menu SOP): ditulis Kepala Sekolah mengikuti TEMPLATE SOP sekolah. Pegawai hanya melihat yang BERLAKU.
 -- isi: { tujuan, ruangLingkup, definisi, peran, prinsip, ketentuan }; langkah: [{ kegiatan, pelaksana, waktu, output }].
 create table if not exists sdm_sop (
@@ -305,6 +318,7 @@ alter table sdm_jadwal enable row level security;
 alter table sdm_saran enable row level security;
 alter table sdm_info enable row level security;
 alter table sdm_kajian_tonton enable row level security;
+alter table sdm_bahasa_progres enable row level security;
 alter table sdm_sop enable row level security;
 alter table sdm_sop_masukan enable row level security;
 alter table sarpras_users enable row level security;

@@ -20,6 +20,7 @@ import { daftarKajian } from './kajian';
 import { daftarVideoResmi } from './videoResmi';
 import { AMBANG_LOMPAT, gabungSegmen, jumlahPotongan, statusTonton } from '../src/shared/kajian';
 import { KATEGORI_INFO, SQL_TANPA_DIKECUALIKAN, infoOut, segarkanInfo, simpanInfo, statusInfo, type KategoriInfo } from './info';
+import { ID_FRASA, KATEGORI_BAHASA } from '../src/shared/bahasa';
 import { BAGIAN_SOP, BIDANG_SOP, STATUS_SOP, type JenisMasukan, type LangkahSop } from '../src/shared/sop';
 
 const SESSION_DAYS = 7;
@@ -1080,6 +1081,74 @@ export function createApp(db: Db) {
       pegawai: pegawai.map((p) => ({ id: p.id, nama: p.nama, jenis: p.jenis, tonton: perAkun.get(p.user_id) || {} })),
       ambangLompat: AMBANG_LOMPAT,
     });
+  }));
+
+  /* ------------------- Belajar Bahasa (Arab & Inggris untuk guru) ------------------- */
+
+  type BarisBahasa = { bahasa: string; frasa_id: string; hafal: boolean; benar: number; salah: number; updated_at: string };
+  const bahasaOk = (v: unknown) => (v === 'ar' || v === 'en' ? v : fail(400, 'Bahasa tidak dikenal.'));
+
+  /** Progres belajar akun ini: { ar: { frasaId: { hafal, benar, salah } }, en: {...} }. */
+  app.get('/api/bahasa', auth, h(async (req, res) => {
+    const { rows } = await db.query<BarisBahasa>('select bahasa, frasa_id, hafal, benar, salah from sdm_bahasa_progres where user_id = $1', [req.me!.id]);
+    const saya: Record<string, Record<string, { hafal: boolean; benar: number; salah: number }>> = { ar: {}, en: {} };
+    for (const r of rows) if (saya[r.bahasa] && ID_FRASA.has(r.frasa_id)) saya[r.bahasa][r.frasa_id] = { hafal: r.hafal, benar: r.benar, salah: r.salah };
+    res.json({ saya });
+  }));
+
+  /**
+   * Catat progres satu ungkapan. aksi: 'hafal' | 'lupa' (tandai/batalkan hafal dari kartu),
+   * 'benar' (jawaban kuis benar, sekaligus ditandai hafal) | 'salah' (jawaban kuis salah).
+   */
+  app.post('/api/bahasa/catat', auth, h(async (req, res) => {
+    const bahasa = bahasaOk(req.body?.bahasa);
+    const frasaId = String(req.body?.frasaId || '');
+    if (!ID_FRASA.has(frasaId)) fail(400, 'Ungkapan tidak dikenal.');
+    const aksi = String(req.body?.aksi || '');
+    if (!['hafal', 'lupa', 'benar', 'salah'].includes(aksi)) fail(400, 'Aksi tidak dikenal.');
+    const hafal = aksi === 'hafal' || aksi === 'benar' ? true : aksi === 'lupa' ? false : null;
+    await db.query(
+      `insert into sdm_bahasa_progres (user_id, bahasa, frasa_id, hafal, benar, salah) values ($1, $2, $3, coalesce($4, false), $5, $6)
+       on conflict (user_id, bahasa, frasa_id) do update set
+         hafal = coalesce($4, sdm_bahasa_progres.hafal),
+         benar = sdm_bahasa_progres.benar + $5,
+         salah = sdm_bahasa_progres.salah + $6,
+         updated_at = now()`,
+      [req.me!.id, bahasa, frasaId, hafal, aksi === 'benar' ? 1 : 0, aksi === 'salah' ? 1 : 0],
+    );
+    res.json({ ok: true });
+  }));
+
+  /** Ulangi dari awal: hapus tanda hafal pada satu kategori (atau semua) untuk bahasa itu. Hitungan kuis tetap. */
+  app.post('/api/bahasa/ulang', auth, h(async (req, res) => {
+    const bahasa = bahasaOk(req.body?.bahasa);
+    const kat = KATEGORI_BAHASA.find((k) => k.id === req.body?.kategori);
+    const ids = kat ? kat.frasa.map((f) => f.id) : [...ID_FRASA];
+    await db.query('update sdm_bahasa_progres set hafal = false, updated_at = now() where user_id = $1 and bahasa = $2 and frasa_id = any($3)', [req.me!.id, bahasa, ids]);
+    res.json({ ok: true });
+  }));
+
+  /** Rekap progres belajar bahasa seluruh pegawai yang punya akun (khusus Kepala Sekolah). */
+  app.get('/api/bahasa/progres', auth, need('kajian.pantau'), h(async (_req, res) => {
+    const { rows: pegawai } = await db.query(
+      `select p.id, p.nama, p.jenis, p.user_id from sdm_pegawai p where p.aktif and p.user_id is not null order by p.urutan, p.nama`,
+    );
+    const { rows } = await db.query<BarisBahasa & { user_id: string }>('select user_id, bahasa, frasa_id, hafal, benar, salah, updated_at from sdm_bahasa_progres');
+    type Rekap = { hafal: string[]; benar: number; salah: number; terakhir: string };
+    const perAkun = new Map<string, Record<string, Rekap>>();
+    for (const r of rows) {
+      if (!ID_FRASA.has(r.frasa_id)) continue;
+      const m = perAkun.get(r.user_id) || { ar: { hafal: [], benar: 0, salah: 0, terakhir: '' }, en: { hafal: [], benar: 0, salah: 0, terakhir: '' } };
+      const b = m[r.bahasa];
+      if (!b) continue;
+      if (r.hafal) b.hafal.push(r.frasa_id);
+      b.benar += r.benar;
+      b.salah += r.salah;
+      const t = new Date(r.updated_at).toISOString();
+      if (t > b.terakhir) b.terakhir = t;
+      perAkun.set(r.user_id, m);
+    }
+    res.json({ pegawai: pegawai.map((p) => ({ id: p.id, nama: p.nama, jenis: p.jenis, bahasa: perAkun.get(p.user_id) || null })) });
   }));
 
   app.post('/api/info', auth, need('info.manage'), h(async (req, res) => {

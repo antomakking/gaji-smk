@@ -26,6 +26,7 @@ import MenuPage from './pages/Menu';
 import SaranPage from './pages/Saran';
 import InfoPage from './pages/Info';
 import KajianPage from './pages/Kajian';
+import BahasaPage from './pages/Bahasa';
 import VideoResmiPage from './pages/VideoResmi';
 import SopPage from './pages/Sop';
 
@@ -107,6 +108,7 @@ function Halaman() {
       <Route path="/saran" element={<SaranPage />} />
       <Route path="/info" element={<InfoPage />} />
       <Route path="/kajian" element={<KajianPage />} />
+      <Route path="/bahasa" element={<BahasaPage />} />
       <Route path="/video-resmi" element={<VideoResmiPage />} />
       <Route path="/sop" element={<SopPage />} />
       {can('pegawai.view') && <Route path="/pegawai" element={<PegawaiPage />} />}
