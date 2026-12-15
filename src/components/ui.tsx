@@ -274,4 +274,7 @@ export const fmtWaktuDetik = (t?: string | null) => {
   const jam = d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, timeZone: 'Asia/Makassar' });
   return `${tgl} pukul ${jam} WITA`;
 };
+/** Teks langkah "Diajukan" untuk udzur terlambat: waktu pengajuan (bila tercatat) dan alasannya. */
+export const diajukanUdzur = (k: { udzurDiajukanAt?: string; alasanUdzur?: string }) =>
+  [k.udzurDiajukanAt ? fmtWaktuDetik(k.udzurDiajukanAt) : '', k.alasanUdzur ? `"${k.alasanUdzur}"` : ''].filter(Boolean).join(' · ') || undefined;
 export const fmtWaktu = (t?: string) => (t ? new Date(t).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '-');

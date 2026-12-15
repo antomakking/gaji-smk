@@ -37,6 +37,8 @@ export interface Kehadiran {
   alasanUdzur: string;
   /** Pengaju (saat DIAJUKAN) atau pemutus (saat DITERIMA/DITOLAK) */
   udzurOleh?: string;
+  /** Waktu udzur diajukan (ISO, dari log pengajuan); kosong bila tidak tercatat */
+  udzurDiajukanAt?: string;
   /** Pernyataan saat absen masuk: menggunakan seragam rapi, ID pegawai & sepatu sesuai aturan ('' = tidak diisi) */
   pakaianRapi?: '' | 'YA' | 'TIDAK';
   alasanPakaian?: string;

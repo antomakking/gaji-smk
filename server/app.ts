@@ -115,6 +115,25 @@ const hadirOut = (r: any): Kehadiran => ({
   areaRapi: r.area_rapi || '', alasanArea: r.alasan_area || '',
 });
 
+/**
+ * Waktu pengajuan udzur terlambat (sampai detik), diambil dari log "Ajukan Udzur" sehingga tidak perlu kolom baru.
+ * Bila diajukan ulang, yang dipakai pengajuan terakhir. Catatan tanpa log (udzur diisi admin dari lembar harian) tidak diberi waktu.
+ */
+async function lengkapiWaktuUdzur(db: any, list: Kehadiran[]): Promise<Kehadiran[]> {
+  const pegIds = [...new Set(list.filter((k) => k.udzur).map((k) => k.pegawaiId))];
+  if (!pegIds.length) return list;
+  const { rows } = await db.query(
+    `select target, split_part(details, ':', 1) as tanggal, max(time) as waktu from sdm_logs
+      where menu = 'Kehadiran' and action = 'Ajukan Udzur' and target = any($1) group by 1, 2`,
+    [pegIds],
+  ).catch(() => ({ rows: [] as any[] }));
+  const m = new Map<string, any>(rows.map((r: any) => [`${r.target}|${r.tanggal}`, r.waktu]));
+  return list.map((k) => {
+    const t = k.udzur ? m.get(`${k.pegawaiId}|${k.tanggal}`) : undefined;
+    return t ? { ...k, udzurDiajukanAt: new Date(t).toISOString() } : k;
+  });
+}
+
 const izinOut = (r: any) => ({
   id: r.id, pegawaiId: r.pegawai_id, jenis: r.jenis, tanggalMulai: r.tanggal_mulai, tanggalSelesai: r.tanggal_selesai,
   alasan: r.alasan, status: r.status, diputuskanOleh: r.diputuskan_oleh, diputuskanAt: r.diputuskan_at, catatan: r.catatan,
@@ -592,7 +611,7 @@ export function createApp(db: Db) {
       `select * from sdm_kehadiran where tanggal between $1 and $2 ${pegawaiId ? 'and pegawai_id = $3' : ''} order by tanggal`,
       pegawaiId ? [mulai, selesai, pegawaiId] : [mulai, selesai],
     );
-    res.json({ kehadiran: rows.map(hadirOut) });
+    res.json({ kehadiran: await lengkapiWaktuUdzur(db, rows.map(hadirOut)) });
   }));
 
   /** Simpan banyak catatan sekaligus (lembar kehadiran harian). */
@@ -735,7 +754,7 @@ export function createApp(db: Db) {
   app.get('/api/kehadiran/udzur', auth, need('izin.approve'), h(async (req, res) => {
     const status = ['DIAJUKAN', 'DITERIMA', 'DITOLAK'].includes(String(req.query.status)) ? String(req.query.status) : 'DIAJUKAN';
     const { rows } = await db.query(`select * from sdm_kehadiran where status = 'T' and udzur = $1 order by tanggal desc limit 300`, [status]);
-    res.json({ kehadiran: rows.map(hadirOut) });
+    res.json({ kehadiran: await lengkapiWaktuUdzur(db, rows.map(hadirOut)) });
   }));
 
   /** Terima / tolak udzur keterlambatan. Diterima = menit terlambat hari itu tidak dipotong. */
@@ -1656,7 +1675,7 @@ export function createApp(db: Db) {
       out.saya = {
         jadwal: jadwalSaya, tugasInfal, jpJadwal: jpEfektif(jadwalSaya, kal[tanggal], s.kaldik.hitungJpSaatUjian),
         hariIni: hariIni ? hadirOut(hariIni) : null, rekap: rk, kinerja: kin, penilaianDiri: mandiri || null,
-        slip: slip ? slipOut(slip) : null, izin: izin.map(izinOut), udzur: udzur.map(hadirOut),
+        slip: slip ? slipOut(slip) : null, izin: izin.map(izinOut), udzur: await lengkapiWaktuUdzur(db, udzur.map(hadirOut)),
       };
     }
 
