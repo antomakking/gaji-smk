@@ -1,7 +1,7 @@
 import '@fontsource/amiri/arabic-400.css';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Languages, Volume2, Square, Check, ChevronRight, ChevronLeft, Layers, RotateCcw, BarChart3, BookOpen, Trophy, Search, Users,
+  Languages, Check, GraduationCap, ChevronRight, Layers, RotateCcw, BarChart3, BookOpen, Trophy, Search, Users,
   Hand, ClipboardCheck, MessageCircleQuestion, ThumbsUp, ShieldAlert, NotebookPen, Moon, HeartHandshake, Stethoscope, MonitorCog, Flag, DoorOpen, MessagesSquare,
   type LucideIcon,
 } from 'lucide-react';
@@ -11,6 +11,11 @@ import { Card, Empty, Input, Modal, PageHeader, Select, Spinner, cn, toast } fro
 import {
   KATEGORI_BAHASA, LABEL_BAHASA, SEMUA_FRASA, teksFrasa, type Bahasa, type Frasa,
 } from '../shared/bahasa';
+import type { CatatCefr, CefrSaya } from './BahasaCefr';
+import { Batang, CatatanSuara, Kembali, TombolDengar, acak, persen, useSuara, type Suara } from './bahasaUi';
+
+/** Jenjang A1–C2 dimuat terpisah agar menu tetap ringan bagi yang hanya memakai ungkapan sekolah. */
+const BahasaCefr = lazy(() => import('./BahasaCefr'));
 
 type Catat = { hafal: boolean; benar: number; salah: number };
 type Saya = Record<Bahasa, Record<string, Catat>>;
@@ -23,58 +28,10 @@ const IKON: Record<string, LucideIcon> = {
 
 const KUNCI_KELAS = 'sim-bahasa-kelas';
 const KUNCI_BAHASA = 'sim-bahasa-pilihan';
+const KUNCI_MODE = 'sim-bahasa-mode';
+const CEFR_KOSONG = (): Record<Bahasa, CefrSaya> => ({ ar: { u: {}, x: {}, c: {} }, en: { u: {}, x: {}, c: {} } });
 const simpanLokal = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* abaikan */ } };
 const bacaLokal = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
-const persen = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
-const acak = <T,>(a: T[]) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
-
-/* ------------------------------ Suara peramban ------------------------------ */
-
-const bisaBicara = typeof window !== 'undefined' && 'speechSynthesis' in window;
-
-function useSuara() {
-  const [putar, setPutar] = useState<string | null>(null);
-  const [tanpaSuara, setTanpaSuara] = useState<Bahasa | null>(null);
-  const henti = useCallback(() => { if (bisaBicara) window.speechSynthesis.cancel(); setPutar(null); }, []);
-  const ucap = useCallback((id: string, teks: string, bahasa: Bahasa) => {
-    if (!bisaBicara) { setTanpaSuara(bahasa); return; }
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(teks.replace(/…/g, ''));
-    u.lang = bahasa === 'ar' ? 'ar-SA' : 'en-US';
-    const suara = window.speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith(bahasa));
-    const pilih = bahasa === 'ar' ? suara.find((v) => v.lang === 'ar-SA') || suara[0] : suara.find((v) => /en-(US|GB)/i.test(v.lang)) || suara[0];
-    if (pilih) u.voice = pilih;
-    else if (window.speechSynthesis.getVoices().length > 0) setTanpaSuara(bahasa);
-    u.rate = bahasa === 'ar' ? 0.8 : 0.9;
-    u.onend = () => setPutar(null);
-    u.onerror = () => setPutar(null);
-    setPutar(id);
-    window.speechSynthesis.speak(u);
-  }, []);
-  useEffect(() => () => henti(), [henti]);
-  return { putar, ucap, henti, tanpaSuara };
-}
-type Suara = ReturnType<typeof useSuara>;
-
-function TombolDengar({ id, teks, bahasa, suara, kecil }: { id: string; teks: string; bahasa: Bahasa; suara: Suara; kecil?: boolean }) {
-  const on = suara.putar === id;
-  return (
-    <button type="button" onClick={(e) => { e.stopPropagation(); if (on) suara.henti(); else suara.ucap(id, teks, bahasa); }}
-      aria-label={on ? 'Hentikan suara' : 'Dengarkan'}
-      className={cn('flex shrink-0 items-center justify-center rounded-full', kecil ? 'h-9 w-9' : 'h-10 w-10', on ? 'bg-gold text-ink' : 'bg-brand-100 text-brand-800')}>
-      {on ? <Square className="h-4 w-4" fill="currentColor" /> : <Volume2 className="h-[18px] w-[18px]" />}
-    </button>
-  );
-}
-
-function CatatanSuara({ suara }: { suara: Suara }) {
-  if (!suara.tanpaSuara) return null;
-  return (
-    <p className="m-0 mb-3 rounded-2xl bg-cream px-3.5 py-2.5 text-xs leading-snug text-ink">
-      Suara {suara.tanpaSuara === 'ar' ? 'bahasa Arab' : 'bahasa Inggris'} belum tersedia di perangkat ini. Pasang suara “{suara.tanpaSuara === 'ar' ? 'Arabic' : 'English'}” di pengaturan Text-to-speech HP.
-    </p>
-  );
-}
 
 /** Teks ungkapan dalam bahasa sasaran (Arab: huruf Arab berharakat + cara baca). */
 function TeksSasaran({ f, bahasa, putri, besar }: { f: Frasa; bahasa: Bahasa; putri: boolean; besar?: boolean }) {
@@ -85,14 +42,6 @@ function TeksSasaran({ f, bahasa, putri, besar }: { f: Frasa; bahasa: Bahasa; pu
       <p lang="ar" dir="rtl" className={cn("m-0 font-['Amiri',serif] leading-[1.9] text-ink", besar ? 'text-[28px]' : 'text-[23px]')}>{t.utama}</p>
       <p className="m-0 text-[13px] italic leading-snug text-slate-500">{t.baca}</p>
     </div>
-  );
-}
-
-function Batang({ nilai, gelap }: { nilai: number; gelap?: boolean }) {
-  return (
-    <span className={cn('block h-1.5 overflow-hidden rounded-full', gelap ? 'bg-ink-2' : 'bg-slate-100')}>
-      <span className={cn('block h-full rounded-full transition-all', gelap ? 'bg-gold' : 'bg-emerald-500')} style={{ width: `${nilai}%` }} />
-    </span>
   );
 }
 
@@ -108,15 +57,18 @@ export default function BahasaPage() {
     const s = bacaLokal(KUNCI_KELAS);
     return s ? s === 'putri' : String(user.jenisKelamin || '').toUpperCase() === 'P';
   });
+  const [mode, setModeState] = useState<'sekolah' | 'jenjang'>(() => (bacaLokal(KUNCI_MODE) === 'jenjang' ? 'jenjang' : 'sekolah'));
   const [saya, setSaya] = useState<Saya | null>(null);
+  const [cefr, setCefr] = useState<Record<Bahasa, CefrSaya>>(CEFR_KOSONG);
   const [gagal, setGagal] = useState(false);
   const [tampil, setTampil] = useState<Tampil>({ jenis: 'beranda' });
   const suara = useSuara();
 
   const setBahasa = (b: Bahasa) => { setBahasaState(b); simpanLokal(KUNCI_BAHASA, b); suara.henti(); };
+  const setMode = (m: 'sekolah' | 'jenjang') => { setModeState(m); simpanLokal(KUNCI_MODE, m); suara.henti(); };
   const setPutri = (p: boolean) => { setPutriState(p); simpanLokal(KUNCI_KELAS, p ? 'putri' : 'putra'); };
 
-  const load = useCallback(() => api<{ saya: Saya }>('/bahasa').then((r) => { setSaya(r.saya); setGagal(false); }).catch(() => setGagal(true)), []);
+  const load = useCallback(() => api<{ saya: Saya; cefr?: Record<Bahasa, CefrSaya> }>('/bahasa').then((r) => { setSaya(r.saya); setCefr(r.cefr || CEFR_KOSONG()); setGagal(false); }).catch(() => setGagal(true)), []);
   useEffect(() => { load(); }, [load]);
   useEffect(() => { window.scrollTo({ top: 0 }); }, [tampil]);
 
@@ -142,12 +94,37 @@ export default function BahasaPage() {
     } catch (e) { toast.err((e as Error).message); }
   }, [bahasa, load]);
 
+  /** Simpan progres jenjang A1–C2 (langsung tampil, lalu dikirim ke server). */
+  const catatCefr = useCallback((c: CatatCefr) => {
+    setCefr((s) => {
+      const d = s[bahasa];
+      let baru: CefrSaya = d;
+      if (c.jenis === 'materi') baru = { ...d, u: { ...d.u, [c.unit]: { m: true, q: d.u[c.unit]?.q ?? null } } };
+      else if (c.jenis === 'kuis') baru = { ...d, u: { ...d.u, [c.unit]: { m: d.u[c.unit]?.m ?? false, q: Math.max(c.nilai, d.u[c.unit]?.q ?? 0) } } };
+      else if (c.jenis === 'ujian') baru = { ...d, x: { ...d.x, [c.jenjang]: Math.max(c.nilai, d.x[c.jenjang] ?? 0) } };
+      else {
+        const lama = new Set(d.c[c.jenjang] || []);
+        if (c.centang) lama.add(c.indeks); else lama.delete(c.indeks);
+        baru = { ...d, c: { ...d.c, [c.jenjang]: [...lama] } };
+      }
+      return { ...s, [bahasa]: baru };
+    });
+    api('/bahasa/cefr', { body: { bahasa, ...c } }).catch((e) => { toast.err(e.message || 'Progres belum tersimpan.'); load(); });
+  }, [bahasa, load]);
+
+  const ulangCefr = useCallback(async (jenjang: string) => {
+    try {
+      await api('/bahasa/cefr/ulang', { body: { bahasa, jenjang } });
+      await load();
+    } catch (e) { toast.err((e as Error).message); }
+  }, [bahasa, load]);
+
   const hafal = useMemo(() => new Set(Object.entries(saya?.[bahasa] || {}).filter(([, c]) => c.hafal).map(([id]) => id)), [saya, bahasa]);
 
   return (
     <div>
       <PageHeader icon={Languages} kicker="Lainnya" title="Belajar Bahasa"
-        desc="Ungkapan bahasa Arab dan Inggris yang biasa dipakai bersama murid di sekolah. Dengarkan, latih, lalu tandai yang sudah hafal." />
+        desc="Ungkapan bahasa Arab dan Inggris untuk percakapan bersama murid di sekolah, ditambah belajar berjenjang A1 sampai C2. Dengarkan, latih, lalu pantau progresnya." />
 
       {pantau && (
         <div className="mb-4 flex rounded-2xl border border-line bg-white p-1 text-sm font-semibold">
@@ -172,7 +149,16 @@ export default function BahasaPage() {
               </button>
             ))}
           </div>
-          {bahasa === 'ar' && (
+          {/* Pilihan cara belajar */}
+          <div className="mb-3 flex rounded-2xl border border-line bg-white p-1 text-xs font-bold">
+            {([['sekolah', 'Percakapan sekolah', Languages], ['jenjang', 'Level A1–C2', GraduationCap]] as const).map(([v, l, Ikon]) => (
+              <button key={v} type="button" onClick={() => setMode(v)} aria-pressed={mode === v}
+                className={cn('flex flex-1 items-center justify-center gap-1.5 rounded-xl px-2 py-2', mode === v ? 'bg-brand-100 text-brand-800' : 'text-slate-600 hover:bg-slate-50')}>
+                <Ikon className="h-4 w-4" /> {l}
+              </button>
+            ))}
+          </div>
+          {mode === 'sekolah' && bahasa === 'ar' && (
             <div className="mb-4 flex items-center gap-2 rounded-2xl border border-line bg-white p-1 text-xs font-semibold">
               <span className="pl-2 text-slate-500">Sapaan untuk</span>
               {([[false, 'Kelas putra'], [true, 'Kelas putri']] as const).map(([v, l]) => (
@@ -186,6 +172,10 @@ export default function BahasaPage() {
 
           {!saya ? (
             <Card>{gagal ? <Empty>Progres belajar belum bisa dimuat. Periksa koneksi lalu buka lagi menu ini.</Empty> : <Spinner label="Memuat materi…" />}</Card>
+          ) : mode === 'jenjang' ? (
+            <Suspense fallback={<Card><Spinner label="Memuat materi jenjang…" /></Card>}>
+              <BahasaCefr bahasa={bahasa} data={cefr[bahasa]} catat={catatCefr} ulang={ulangCefr} suara={suara} />
+            </Suspense>
           ) : tampil.jenis === 'kategori' ? (
             <LihatKategori id={tampil.id} bahasa={bahasa} putri={putri} hafal={hafal} catat={catat} suara={suara} kembali={() => setTampil({ jenis: 'beranda' })} />
           ) : tampil.jenis === 'kartu' ? (
@@ -272,14 +262,6 @@ function Beranda({ bahasa, hafal, saya, buka }: { bahasa: Bahasa; hafal: Set<str
         </p>
       )}
     </>
-  );
-}
-
-function Kembali({ onClick, label = 'Kembali ke daftar situasi' }: { onClick: () => void; label?: string }) {
-  return (
-    <button type="button" onClick={onClick} className="mb-3 inline-flex items-center gap-1 text-sm font-bold text-brand-700">
-      <ChevronLeft className="h-4 w-4" /> {label}
-    </button>
   );
 }
 
@@ -517,20 +499,32 @@ function Kuis({ bahasa, putri, hafal, catat, suara, kembali }: Bersama) {
 /* ------------------------- Progres pegawai (Kepala Sekolah) ------------------------- */
 
 type Rekap = { hafal: string[]; benar: number; salah: number; terakhir: string };
-type PegawaiBahasa = { id: string; nama: string; jenis: string; bahasa: Record<Bahasa, Rekap> | null };
+type RekapCefr = { unit: Record<string, number>; ujian: Record<string, number>; terakhir: string };
+type PegawaiBahasa = { id: string; nama: string; jenis: string; bahasa: Record<Bahasa, Rekap> | null; cefr?: Record<Bahasa, RekapCefr> | null };
+type InfoJenjang = { id: string; code: string; name: string; unit: number };
+const NILAI_LULUS_JENJANG = 70;
+/** Ringkasan jenjang satu pegawai: unit tuntas, total unit, dan jenjang tertinggi yang ujiannya lulus. */
+function ringkasCefr(p: PegawaiBahasa, b: Bahasa, jenjang: InfoJenjang[]) {
+  const r = p.cefr?.[b];
+  const total = jenjang.reduce((a, l) => a + l.unit, 0);
+  const tuntas = r ? jenjang.reduce((a, l) => a + (r.unit[l.id] || 0), 0) : 0;
+  const lulus = r ? jenjang.filter((l) => (r.ujian[l.id] ?? -1) >= NILAI_LULUS_JENJANG).pop() : undefined;
+  return { tuntas, total, lulus: lulus?.code || '' };
+}
 const tglWita = (t: string) => new Date(t).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Makassar' });
 
 function ProgresBahasa() {
   const [data, setData] = useState<PegawaiBahasa[] | null>(null);
+  const [jenjang, setJenjang] = useState<Record<Bahasa, InfoJenjang[]>>({ ar: [], en: [] });
   const [gagal, setGagal] = useState(false);
   const [cari, setCari] = useState('');
   const [urut, setUrut] = useState<'ar' | 'en' | 'nama' | 'terakhir'>('ar');
   const [detail, setDetail] = useState<PegawaiBahasa | null>(null);
   const total = SEMUA_FRASA.length;
 
-  useEffect(() => { api<{ pegawai: PegawaiBahasa[] }>('/bahasa/progres').then((r) => setData(r.pegawai)).catch(() => setGagal(true)); }, []);
+  useEffect(() => { api<{ pegawai: PegawaiBahasa[]; jenjang?: Record<Bahasa, InfoJenjang[]> }>('/bahasa/progres').then((r) => { setData(r.pegawai); if (r.jenjang) setJenjang(r.jenjang); }).catch(() => setGagal(true)); }, []);
 
-  const terakhir = (p: PegawaiBahasa) => (p.bahasa ? [p.bahasa.ar.terakhir, p.bahasa.en.terakhir].sort().pop() || '' : '');
+  const terakhir = (p: PegawaiBahasa) => [p.bahasa?.ar.terakhir, p.bahasa?.en.terakhir, p.cefr?.ar.terakhir, p.cefr?.en.terakhir].filter(Boolean).sort().pop() || '';
   const n = (p: PegawaiBahasa, b: Bahasa) => p.bahasa?.[b].hafal.length || 0;
 
   const baris = useMemo(() => {
@@ -544,7 +538,7 @@ function ProgresBahasa() {
 
   if (!data) return <Card>{gagal ? <Empty>Progres belajar belum bisa dimuat. Coba buka lagi sebentar lagi.</Empty> : <Spinner label="Memuat progres pegawai…" />}</Card>;
 
-  const mulai = data.filter((p) => n(p, 'ar') + n(p, 'en') > 0 || (p.bahasa && p.bahasa.ar.benar + p.bahasa.ar.salah + p.bahasa.en.benar + p.bahasa.en.salah > 0)).length;
+  const mulai = data.filter((p) => !!terakhir(p)).length;
   const rata = (b: Bahasa) => persen(data.reduce((a, p) => a + n(p, b), 0), total * Math.max(1, data.length));
 
   return (
@@ -597,6 +591,7 @@ function ProgresBahasa() {
                       <div key={b}>
                         <div className="mb-1 flex justify-between text-[11px] text-slate-600"><span>{b === 'ar' ? 'Arab' : 'Inggris'}</span><b className="num">{persen(n(p, b), total)}%</b></div>
                         <Batang nilai={persen(n(p, b), total)} />
+                        {(() => { const c = ringkasCefr(p, b, jenjang[b]); return c.tuntas > 0 || c.lulus ? <p className="m-0 mt-1 text-[11px] text-slate-500">A1–C2: {c.tuntas}/{c.total} unit{c.lulus ? ` · lulus ${c.lulus}` : ''}</p> : null; })()}
                       </div>
                     ))}
                   </div>
@@ -619,6 +614,7 @@ function ProgresBahasa() {
                   <p className="m-0 mb-2 text-[11px] text-slate-500">
                     {r && r.benar + r.salah > 0 ? `Kuis: ${r.benar} benar, ${r.salah} salah` : 'Belum mengerjakan kuis'}{r?.terakhir ? ` · ${tglWita(r.terakhir)}` : ''}
                   </p>
+                  <p className="m-0 mb-1 text-xs font-bold text-slate-600">Percakapan sekolah</p>
                   <ul className="divide-y divide-slate-100 rounded-xl border border-slate-100">
                     {KATEGORI_BAHASA.map((k) => {
                       const x = k.frasa.filter((f) => set.has(f.id)).length;
@@ -626,6 +622,25 @@ function ProgresBahasa() {
                         <li key={k.id} className="px-3 py-2">
                           <div className="mb-1 flex justify-between gap-2 text-xs"><span className="text-slate-700">{k.judul}</span><b className="num text-ink">{x}/{k.frasa.length}</b></div>
                           <Batang nilai={persen(x, k.frasa.length)} />
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <p className="m-0 mb-1 mt-3 text-xs font-bold text-slate-600">
+                    Level A1–C2{detail.cefr?.[b]?.terakhir ? ` · ${tglWita(detail.cefr[b].terakhir)}` : ''}
+                  </p>
+                  <ul className="divide-y divide-slate-100 rounded-xl border border-slate-100">
+                    {jenjang[b].map((l) => {
+                      const c = detail.cefr?.[b];
+                      const x = c?.unit[l.id] || 0;
+                      const u = c?.ujian[l.id];
+                      return (
+                        <li key={l.id} className="px-3 py-2">
+                          <div className="mb-1 flex justify-between gap-2 text-xs">
+                            <span className="text-slate-700">{l.code} {l.name}{u != null ? ` · ujian ${u}${u >= NILAI_LULUS_JENJANG ? ' (lulus)' : ''}` : ''}</span>
+                            <b className="num text-ink">{x}/{l.unit}</b>
+                          </div>
+                          <Batang nilai={persen(x, l.unit)} />
                         </li>
                       );
                     })}
