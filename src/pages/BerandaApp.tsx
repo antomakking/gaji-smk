@@ -186,7 +186,6 @@ export default function BerandaApp({ d, sarpras, reload }: { d: any; sarpras: an
               {s.slip ? (
                 <>
                   <span className="relative text-[11px] text-slate-500">{s.slip.rincian?.periode?.label}</span>
-                  <span className="relative mt-1 text-base font-extrabold text-ink num">{formatRp(s.slip.gajiBersih)}</span>
                   <span className="relative mt-1"><Badge color={s.slip.status === 'DITRANSFER' ? 'green' : 'sky'}>{STATUS_SLIP[s.slip.status as keyof typeof STATUS_SLIP]}</Badge></span>
                 </>
               ) : <span className="relative mt-1 text-xs text-slate-500">Belum ada slip yang disetujui.</span>}

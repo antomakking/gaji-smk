@@ -51,7 +51,6 @@ export default function Dashboard() {
                   <div key={s.status} className="rounded-lg bg-slate-50 p-3">
                     <div className="text-[11px] text-slate-500">{STATUS_SLIP[s.status as keyof typeof STATUS_SLIP] ?? s.status}</div>
                     <div className="font-semibold num">{s.n} slip</div>
-                    <div className="text-xs text-slate-600 num">{formatRp(s.total)}</div>
                   </div>
                 ))}
               </div>
@@ -169,8 +168,7 @@ function Pribadi({ d, reload, sarpras }: { d: any; reload: () => void; sarpras: 
         {s.slip ? (
           <div className="mt-3">
             <div className="text-xs text-slate-500">{s.slip.rincian?.periode?.label}</div>
-            <div className="text-2xl font-bold num mt-0.5">{formatRp(s.slip.gajiBersih)}</div>
-            <Badge color={s.slip.status === 'DITRANSFER' ? 'green' : 'sky'}>{STATUS_SLIP[s.slip.status as keyof typeof STATUS_SLIP]}</Badge>
+            <div className="mt-1.5"><Badge color={s.slip.status === 'DITRANSFER' ? 'green' : 'sky'}>{STATUS_SLIP[s.slip.status as keyof typeof STATUS_SLIP]}</Badge></div>
           </div>
         ) : <p className="mt-3 text-sm text-slate-500">Belum ada slip yang disetujui.</p>}
       </Card>
