@@ -5,7 +5,7 @@ import {
 import { cn } from '../components/ui';
 import { LABEL_BAHASA, type Bahasa } from '../shared/bahasa';
 import {
-  JENJANG, NILAI_LULUS, cariJenjang, cariUnit, levelExam, unitQuestions,
+  JENJANG, NILAI_LULUS, cariJenjang, cariUnit, jenjangSebelum, jenjangTerbuka, levelExam, unitQuestions,
   type Level, type Question, type Unit, type Vocab,
 } from '../shared/cefr';
 import { Batang, Kembali, TombolDengar, acak, persen, type Suara } from './bahasaUi';
@@ -59,9 +59,10 @@ export default function BahasaCefr(p: Props) {
   useEffect(() => { setTampil({ jenis: 'daftar' }); }, [p.bahasa]);
   useEffect(() => { window.scrollTo({ top: 0 }); p.suara.henti(); }, [tampil]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const terbuka = (id: string) => jenjangTerbuka(p.bahasa, id, p.data.x);
   if (tampil.jenis === 'jenjang' || tampil.jenis === 'ujian') {
     const l = cariJenjang(p.bahasa, tampil.id);
-    if (l) {
+    if (l && terbuka(l.id)) {
       return tampil.jenis === 'ujian'
         ? <UjianJenjang {...p} level={l} kembali={() => setTampil({ jenis: 'jenjang', id: l.id })} />
         : <LihatJenjang {...p} level={l} buka={setTampil} kembali={() => setTampil({ jenis: 'daftar' })} />;
@@ -70,7 +71,7 @@ export default function BahasaCefr(p: Props) {
   if (tampil.jenis === 'unit') {
     const l = cariJenjang(p.bahasa, tampil.jenjang);
     const u = l && cariUnit(l, tampil.unit);
-    if (l && u) {
+    if (l && u && terbuka(l.id)) {
       return <LihatUnit {...p} level={l} unit={u} tab={tampil.tab} setTab={(tab) => setTampil({ ...tampil, tab })}
         kembali={() => setTampil({ jenis: 'jenjang', id: l.id })} />;
     }
@@ -98,7 +99,7 @@ function DaftarJenjang({ bahasa, data, buka }: Props & { buka: (t: Tampil) => vo
           <p className="m-0 text-right text-xs text-sub">{tuntas} dari {semua.length} unit tuntas<br />{tertinggi ? `Lulus ujian sampai ${tertinggi.code}` : 'Belum ada ujian jenjang yang lulus'}</p>
         </div>
         <div className="mt-3"><Batang nilai={persen(tuntas, semua.length)} gelap /></div>
-        <p className="m-0 mt-2 text-[11px] text-sub">Unit tuntas bila nilai kuisnya {NILAI_LULUS} ke atas. Jenjang lulus bila nilai ujian jenjangnya {NILAI_LULUS} ke atas.</p>
+        <p className="m-0 mt-2 text-[11px] text-sub">Mulai dari A1. Unit tuntas bila nilai kuisnya {NILAI_LULUS} ke atas. Jenjang berikutnya terbuka setelah ujian jenjang ini lulus dengan nilai {NILAI_LULUS} ke atas.</p>
       </div>
 
       <ul className="grid gap-2.5 md:grid-cols-2">
@@ -106,6 +107,22 @@ function DaftarJenjang({ bahasa, data, buka }: Props & { buka: (t: Tampil) => vo
           const n = l.units.filter((u) => unitLulus(data, u)).length;
           const ujian = data.x[l.id];
           const ok = (ujian ?? -1) >= NILAI_LULUS;
+          const buka_ = jenjangTerbuka(bahasa, l.id, data.x);
+          const sebelum = jenjangSebelum(bahasa, l.id);
+          if (!buka_) {
+            return (
+              <li key={l.id}>
+                <div aria-disabled="true" className="flex w-full items-center gap-3 rounded-[18px] border border-line bg-slate-50 p-3.5 text-left opacity-70">
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-slate-200 text-base font-extrabold text-slate-500">{l.code}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-bold text-slate-600">{l.name}</span>
+                    <span className="mt-0.5 block text-xs text-slate-500">Terkunci. Lulus ujian {sebelum?.code} dulu (nilai {NILAI_LULUS} ke atas).</span>
+                  </span>
+                  <Lock className="h-5 w-5 shrink-0 text-slate-400" aria-label="Terkunci" />
+                </div>
+              </li>
+            );
+          }
           return (
             <li key={l.id}>
               <button type="button" onClick={() => buka({ jenis: 'jenjang', id: l.id })}
@@ -219,7 +236,10 @@ function LihatJenjang({ bahasa, data, catat, ulang, level, buka, kembali }: Prop
       </ul>
 
       {adaProgres && (
-        <button type="button" onClick={() => { if (window.confirm(`Hapus semua progres jenjang ${level.code} (materi, nilai kuis, ujian, centang) dan mulai dari awal?`)) ulang(level.id); }}
+        <button type="button" onClick={() => {
+          const lanjut = (ujian ?? -1) >= NILAI_LULUS && level.id !== 'c2' ? ' Jenjang sesudahnya akan terkunci lagi sampai ujian ini lulus kembali.' : '';
+          if (window.confirm(`Hapus semua progres jenjang ${level.code} (materi, nilai kuis, ujian, centang) dan mulai dari awal?${lanjut}`)) ulang(level.id);
+        }}
           className="flex w-full items-center justify-center gap-1.5 py-2 text-sm font-bold text-slate-500">
           <RotateCcw className="h-4 w-4" /> Ulangi jenjang ini dari awal
         </button>
@@ -462,16 +482,18 @@ function UjianJenjang({ bahasa, data, catat, suara, level, kembali }: Props & { 
       <Kembali onClick={kembali} label={`Kembali ke jenjang ${level.code}`} />
       <KuisSoal key={kunci} soal={soal} bahasa={bahasa} suara={suara} judul={`Ujian jenjang ${level.code} · ${soal.length} soal`} terbaik={data.x[level.id]}
         selesai={(nilai) => catat({ jenis: 'ujian', jenjang: level.id, nilai })}
-        ulangi={() => setKunci((k) => k + 1)} kembali={kembali} labelKembali={`Kembali ke jenjang ${level.code}`} ujian />
+        ulangi={() => setKunci((k) => k + 1)} kembali={kembali} labelKembali={`Kembali ke jenjang ${level.code}`} ujian
+        pesanLulus={(() => { const i = JENJANG[bahasa].findIndex((l) => l.id === level.id); const n = JENJANG[bahasa][i + 1];
+          return n ? `Lulus jenjang ${level.code}, bārakallāhu fīk! Jenjang ${n.code} sudah terbuka.` : `Lulus jenjang ${level.code}, jenjang tertinggi. Bārakallāhu fīk!`; })()} />
     </div>
   );
 }
 
 /* -------------------------------------- Kuis -------------------------------------- */
 
-function KuisSoal({ soal, bahasa, suara, judul, terbaik, selesai, ulangi, kembali, labelKembali, ujian }: {
+function KuisSoal({ soal, bahasa, suara, judul, terbaik, selesai, ulangi, kembali, labelKembali, ujian, pesanLulus }: {
   soal: Question[]; bahasa: Bahasa; suara: Suara; judul: string; terbaik?: number | null;
-  selesai: (nilai: number) => void; ulangi: () => void; kembali: () => void; labelKembali: string; ujian?: boolean;
+  selesai: (nilai: number) => void; ulangi: () => void; kembali: () => void; labelKembali: string; ujian?: boolean; pesanLulus?: string;
 }) {
   const daftar = useMemo(() => soal.map((s) => ({ ...s, pilihan: acak(s.opts), benar: s.opts[0] })), [soal]);
   const [no, setNo] = useState(0);
@@ -500,7 +522,7 @@ function KuisSoal({ soal, bahasa, suara, judul, terbaik, selesai, ulangi, kembal
         </span>
         <p className="m-0 text-3xl font-extrabold text-ink num">{nilai}</p>
         <p className="m-0 text-sm text-slate-600">{skor} dari {daftar.length} benar. {lulus
-          ? (ujian ? 'Lulus jenjang ini, bārakallāhu fīk!' : 'Unit tuntas, bārakallāhu fīk!')
+          ? (ujian ? (pesanLulus || 'Lulus jenjang ini, bārakallāhu fīk!') : 'Unit tuntas, bārakallāhu fīk!')
           : `Belum mencapai ${NILAI_LULUS}. Baca lagi materinya lalu coba sekali lagi.`}</p>
         <p className="m-0 text-xs text-slate-500">Nilai terbaik: {Math.max(nilai, terbaik ?? 0)}</p>
         <div className="flex gap-2">

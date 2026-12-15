@@ -21,7 +21,7 @@ import { daftarVideoResmi } from './videoResmi';
 import { AMBANG_LOMPAT, gabungSegmen, jumlahPotongan, statusTonton } from '../src/shared/kajian';
 import { KATEGORI_INFO, SQL_TANPA_DIKECUALIKAN, infoOut, segarkanInfo, simpanInfo, statusInfo, type KategoriInfo } from './info';
 import { ID_FRASA, KATEGORI_BAHASA } from '../src/shared/bahasa';
-import { JENJANG, NILAI_LULUS } from '../src/shared/cefr';
+import { JENJANG, NILAI_LULUS, jenjangSebelum } from '../src/shared/cefr';
 import { BAGIAN_SOP, BIDANG_SOP, STATUS_SOP, type JenisMasukan, type LangkahSop } from '../src/shared/sop';
 
 const SESSION_DAYS = 7;
@@ -1125,23 +1125,36 @@ export function createApp(db: Db) {
     const jenis = String(req.body?.jenis || '');
     const nilai = Math.max(0, Math.min(100, Math.round(Number(req.body?.nilai) || 0)));
     let kunci: string;
+    let jenjangId: string;
     let hafal: boolean | null = null;
     let skor: number | null = null;
     if (jenis === 'materi' || jenis === 'kuis') {
       const unit = String(req.body?.unit || '');
       if (!CEFR_UNIT.has(`${bahasa}:${unit}`)) fail(400, 'Unit tidak dikenal.');
       kunci = `cefr:u:${unit}`;
+      jenjangId = CEFR_UNIT.get(`${bahasa}:${unit}`)!;
       if (jenis === 'materi') hafal = true; else skor = nilai;
     } else if (jenis === 'ujian') {
-      kunci = `cefr:x:${cefrJenjang(bahasa, req.body?.jenjang).id}`;
+      jenjangId = cefrJenjang(bahasa, req.body?.jenjang).id;
+      kunci = `cefr:x:${jenjangId}`;
       skor = nilai;
     } else if (jenis === 'bisa') {
       const l = cefrJenjang(bahasa, req.body?.jenjang);
       const i = Number(req.body?.indeks);
       if (!Number.isInteger(i) || i < 0 || i >= l.canDo.length) fail(400, 'Butir tidak dikenal.');
       kunci = `cefr:c:${l.id}:${i}`;
+      jenjangId = l.id;
       hafal = !!req.body?.centang;
     } else return fail(400, 'Jenis catatan tidak dikenal.');
+    // Jenjang dibuka berurutan: catatan untuk jenjang yang masih terkunci ditolak.
+    const sebelum = jenjangSebelum(bahasa, jenjangId!);
+    if (sebelum) {
+      const { rows } = await db.query<{ benar: number }>(
+        'select benar from sdm_bahasa_progres where user_id = $1 and bahasa = $2 and frasa_id = $3 and salah > 0',
+        [req.me!.id, bahasa, `cefr:x:${sebelum.id}`],
+      );
+      if ((rows[0]?.benar ?? -1) < NILAI_LULUS) fail(403, `Jenjang ini masih terkunci. Lulus ujian ${sebelum.code} dulu (nilai ${NILAI_LULUS} ke atas).`);
+    }
     await db.query(
       `insert into sdm_bahasa_progres (user_id, bahasa, frasa_id, hafal, benar, salah) values ($1, $2, $3, coalesce($4, false), coalesce($5, 0), $6)
        on conflict (user_id, bahasa, frasa_id) do update set
