@@ -2,6 +2,7 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { DEFAULT_SETTINGS, type Settings } from '../shared/model';
 import type { Slip } from './types';
+import { api } from './api';
 
 const rp = (n: number) => `Rp ${Math.round(Number(n) || 0).toLocaleString('id-ID')}`;
 
@@ -47,6 +48,16 @@ async function muatLogo(): Promise<string | null> {
   return logoCache;
 }
 
+export type GambarPengesahan = { w: number; h: number; data: string };
+type Pengesahan = { ttd: GambarPengesahan | null; stempel: GambarPengesahan | null };
+async function muatPengesahan(): Promise<Pengesahan> {
+  try {
+    return await api<Pengesahan>('/aset/pengesahan');
+  } catch {
+    return { ttd: null, stempel: null };
+  }
+}
+
 const tgl = (iso: string, opt: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric' }) =>
   new Date(`${iso}T00:00:00`).toLocaleDateString('id-ID', opt);
 
@@ -66,7 +77,7 @@ function kop(doc: jsPDF, s: Settings, logo: string | null) {
   doc.setTextColor(0).setDrawColor(0);
 }
 
-function tulisSlip(doc: jsPDF, slip: Slip, s: Settings, logo: string | null) {
+function tulisSlip(doc: jsPDF, slip: Slip, s: Settings, logo: string | null, sah: Pengesahan) {
   const r = slip.rincian;
   const p = r.pegawai;
   const rk = r.rekap || {};
@@ -148,16 +159,31 @@ function tulisSlip(doc: jsPDF, slip: Slip, s: Settings, logo: string | null) {
   if (rekening) doc.setFont('helvetica', 'normal').setTextColor(20).text(rekening, L + 7, y + 19.5, { maxWidth: lebar - 14 });
   y += tinggi + 7;
 
-  // Tanda tangan Kepala Sekolah
+  // Tanda tangan Kepala Sekolah + stempel sekolah (stempel menumpuk di sisi kiri tanda tangan, seperti surat resmi)
   const tx = W - L - 55;
+  const ruang = sah.ttd || sah.stempel ? 24 : 16; // jarak dari "Kepala Sekolah," ke nama
   doc.setTextColor(20).setFont('helvetica', 'normal').setFontSize(8.5);
   doc.text(`${s.sekolah.kota}, ${tgl(r.periode.bayar)}`, tx, y);
   doc.text('Kepala Sekolah,', tx, y + 5);
-  doc.setFont('helvetica', 'bold').text(s.sekolah.kepsek || '(......................)', tx, y + 21);
+  if (sah.ttd) {
+    const tw = 29;
+    const th = (tw * sah.ttd.h) / sah.ttd.w;
+    doc.addImage(sah.ttd.data, 'PNG', tx + 9, y + 5 + ruang / 2 - th / 2, tw, th, 'ttd-kepsek', 'FAST');
+  }
+  if (sah.stempel) {
+    const sd = 26;
+    const sh = (sd * sah.stempel.h) / sah.stempel.w;
+    const GS = (doc as any).GState;
+    if (GS) doc.setGState(new GS({ opacity: 0.92 }));
+    doc.addImage(sah.stempel.data, 'PNG', tx - 12, y + 5 + ruang / 2 - sh / 2 + 0.5, sd, sh, 'stempel-sekolah', 'FAST');
+    if (GS) doc.setGState(new GS({ opacity: 1 }));
+  }
+  const yNama = y + 5 + ruang;
+  doc.setFont('helvetica', 'bold').text(s.sekolah.kepsek || '(......................)', tx, yNama);
   const nw = Math.min(doc.getTextWidth(s.sekolah.kepsek || '(......................)'), 55);
-  doc.setLineWidth(0.25).line(tx, y + 22, tx + nw, y + 22);
-  if (s.sekolah.kepsekNiy) doc.setFont('helvetica', 'normal').setFontSize(7.5).text(`NIY. ${s.sekolah.kepsekNiy}`, tx, y + 26);
-  y += 31;
+  doc.setLineWidth(0.25).line(tx, yNama + 1, tx + nw, yNama + 1);
+  if (s.sekolah.kepsekNiy) doc.setFont('helvetica', 'normal').setFontSize(7.5).text(`NIY. ${s.sekolah.kepsekNiy}`, tx, yNama + 5);
+  y = yNama + 10;
 
   // Catatan
   doc.setFontSize(7.6).setFont('helvetica', 'normal');
@@ -179,11 +205,11 @@ function tulisSlip(doc: jsPDF, slip: Slip, s: Settings, logo: string | null) {
 }
 
 export async function unduhSlip(slips: Slip[], s: Settings, filename: string) {
-  const logo = await muatLogo();
+  const [logo, sah] = await Promise.all([muatLogo(), muatPengesahan()]);
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   slips.forEach((slip, i) => {
     if (i > 0) doc.addPage();
-    tulisSlip(doc, slip, s, logo);
+    tulisSlip(doc, slip, s, logo, sah);
   });
   doc.save(filename);
 }

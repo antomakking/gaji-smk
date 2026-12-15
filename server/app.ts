@@ -371,6 +371,44 @@ export function createApp(db: Db) {
     res.json({ ok: true });
   }));
 
+  /* ------------------- Tanda tangan Kepala Sekolah & stempel ------------------ */
+  // Disimpan di database (sdm_settings key 'pengesahan'), bukan di repo/folder public,
+  // dan hanya disajikan untuk pengguna yang login (dipakai di PDF slip gaji).
+  type Gambar = { w: number; h: number; data: string };
+  async function bacaPengesahan(): Promise<{ ttd: Gambar | null; stempel: Gambar | null }> {
+    const v = (await db.query(`select value from sdm_settings where key = 'pengesahan'`)).rows[0]?.value || {};
+    return { ttd: v.ttd || null, stempel: v.stempel || null };
+  }
+
+  app.get('/api/aset/pengesahan', auth, h(async (_req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json(await bacaPengesahan());
+  }));
+
+  app.put('/api/aset/pengesahan', auth, need('settings.manage'), h(async (req, res) => {
+    const jenis = req.body?.jenis;
+    if (jenis !== 'ttd' && jenis !== 'stempel') fail(400, 'Jenis gambar tidak dikenal.');
+    const g = req.body?.gambar;
+    let gambar: Gambar | null = null;
+    if (g) {
+      const w = Math.round(Number(g.w)), hh = Math.round(Number(g.h)), data = String(g.data || '');
+      if (!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(data)) fail(400, 'Gambar harus berformat PNG.');
+      if (data.length > 1_500_000) fail(400, 'Ukuran gambar terlalu besar (maksimal sekitar 1 MB).');
+      if (!(w > 0 && w <= 3000 && hh > 0 && hh <= 3000)) fail(400, 'Ukuran gambar tidak valid.');
+      gambar = { w, h: hh, data };
+    }
+    const kini = await bacaPengesahan();
+    const baru = { ...kini, [jenis]: gambar };
+    await db.query(
+      `insert into sdm_settings (key, value, updated_by) values ('pengesahan', $1, $2)
+       on conflict (key) do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = now()`,
+      [JSON.stringify(baru), req.me!.name],
+    );
+    const nama = jenis === 'ttd' ? 'Tanda tangan Kepala Sekolah' : 'Stempel sekolah';
+    await log(req.me, 'Pengaturan', gambar ? 'Unggah' : 'Hapus', nama);
+    res.json(baru);
+  }));
+
   /** Data awal setelah login. */
   app.get('/api/bootstrap', auth, h(async (req, res) => {
     const me = req.me!;
