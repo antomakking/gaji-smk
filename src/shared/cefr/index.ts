@@ -69,3 +69,19 @@ export function levelExam(bahasa: Bahasa, level: Level): Question[] {
 
 /** Unit tuntas bila nilai kuis terbaik ≥ nilai lulus; jenjang lulus bila nilai ujian ≥ nilai lulus. */
 export const NILAI_LULUS = 70;
+
+/**
+ * Jenjang dibuka berurutan: A1 selalu terbuka, jenjang berikutnya terbuka setelah
+ * ujian jenjang sebelumnya lulus (nilai terbaik ≥ NILAI_LULUS).
+ */
+export function jenjangTerbuka(bahasa: Bahasa, id: string, ujian: Record<string, number>): boolean {
+  const i = JENJANG[bahasa].findIndex((l) => l.id === id);
+  if (i <= 0) return i === 0;
+  return (ujian[JENJANG[bahasa][i - 1].id] ?? -1) >= NILAI_LULUS;
+}
+
+/** Jenjang sebelum `id`, atau undefined untuk A1. */
+export function jenjangSebelum(bahasa: Bahasa, id: string): Level | undefined {
+  const i = JENJANG[bahasa].findIndex((l) => l.id === id);
+  return i > 0 ? JENJANG[bahasa][i - 1] : undefined;
+}
