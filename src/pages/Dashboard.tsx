@@ -6,7 +6,7 @@ import {
 import { api } from '../lib/api';
 import { useApp } from '../lib/app';
 import { sapaan, sapaanNama } from '../shared/sapaan';
-import { Badge, Button, Card, Empty, PageHeader, Progres, Spinner, Stat, fmtTanggal, fmtWaktuDetik, cn } from '../components/ui';
+import { Badge, Button, Card, Empty, PageHeader, Progres, Spinner, Stat, fmtTanggal, fmtWaktuDetik, diajukanUdzur, cn } from '../components/ui';
 import { formatRp, HARI } from '../shared/model';
 import { STATUS_SLIP } from '../shared/model';
 import { AbsenKartu } from '../components/Absen';
@@ -103,7 +103,7 @@ function Pribadi({ d, reload, sarpras }: { d: any; reload: () => void; sarpras: 
               {(s.udzur || []).map((k: any) => (
                 <li key={k.id} className="py-2.5">
                   <div className="text-sm"><b>Udzur terlambat</b> <span className="text-slate-600">{fmtTanggal(k.tanggal)} · {k.menitTerlambat} menit</span></div>
-                  <Progres status={k.udzur === 'DIAJUKAN' ? 'MENUNGGU' : k.udzur === 'DITERIMA' ? 'SETUJU' : 'TOLAK'} diajukan={k.alasanUdzur}
+                  <Progres status={k.udzur === 'DIAJUKAN' ? 'MENUNGGU' : k.udzur === 'DITERIMA' ? 'SETUJU' : 'TOLAK'} diajukan={diajukanUdzur(k)}
                     oleh={k.udzur !== 'DIAJUKAN' ? k.udzurOleh : undefined} labelSetuju="Diterima, tidak dipotong" />
                 </li>
               ))}

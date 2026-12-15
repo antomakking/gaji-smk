@@ -7,7 +7,7 @@ import { AturJamTanggal } from '../components/JamKhusus';
 import { RekapPernyataan } from '../components/RekapPernyataan';
 import { HARI, STATUS_HADIR, STATUS_HADIR_KEYS, UDZUR_LABEL, formatRp, hitungTerlambat, jamKerjaHari, keteranganLibur, periodeDariTanggal, periodeInfo, type Kehadiran, type RekapHadir, type StatusHadir, type UdzurStatus } from '../shared/model';
 import { useSearchParams } from 'react-router-dom';
-import { Field, Modal, Progres, Textarea } from '../components/ui';
+import { Field, Modal, Progres, Textarea, diajukanUdzur, fmtWaktuDetik } from '../components/ui';
 
 const shiftDate = (t: string, n: number) => {
   const d = new Date(`${t}T00:00:00Z`);
@@ -52,7 +52,7 @@ export function Tab({ on, children, onClick }: { on: boolean; children: React.Re
   );
 }
 
-type Row = { status: StatusHadir | ''; jamMasuk: string; jamPulang: string; jpMengajar: string; jamLembur: string; keterangan: string; udzur?: UdzurStatus; alasanUdzur?: string; metode?: string; pakaianRapi?: string; alasanPakaian?: string; tadarus?: string; tadarusJumlah?: number; tadarusSatuan?: string; alasanTadarus?: string; areaRapi?: string; alasanArea?: string; dirty?: boolean };
+type Row = { status: StatusHadir | ''; jamMasuk: string; jamPulang: string; jpMengajar: string; jamLembur: string; keterangan: string; udzur?: UdzurStatus; alasanUdzur?: string; udzurDiajukanAt?: string; metode?: string; pakaianRapi?: string; alasanPakaian?: string; tadarus?: string; tadarusJumlah?: number; tadarusSatuan?: string; alasanTadarus?: string; areaRapi?: string; alasanArea?: string; dirty?: boolean };
 
 function LembarHarian() {
   const { pegawai, now, settings, can, kaldik } = useApp();
@@ -72,7 +72,7 @@ function LembarHarian() {
     const r = await run(() => api<{ kehadiran: Kehadiran[] }>(`/kehadiran?mulai=${tanggal}&selesai=${tanggal}`));
     const m: Record<string, Row> = {};
     for (const k of r?.kehadiran || []) {
-      m[k.pegawaiId] = { status: k.status, jamMasuk: k.jamMasuk, jamPulang: k.jamPulang, jpMengajar: String(k.jpMengajar || ''), jamLembur: String(k.jamLembur || ''), keterangan: k.keterangan, udzur: k.udzur, alasanUdzur: k.alasanUdzur, metode: k.metode, pakaianRapi: k.pakaianRapi, alasanPakaian: k.alasanPakaian, tadarus: k.tadarus, tadarusJumlah: k.tadarusJumlah, tadarusSatuan: k.tadarusSatuan, alasanTadarus: k.alasanTadarus, areaRapi: k.areaRapi, alasanArea: k.alasanArea };
+      m[k.pegawaiId] = { status: k.status, jamMasuk: k.jamMasuk, jamPulang: k.jamPulang, jpMengajar: String(k.jpMengajar || ''), jamLembur: String(k.jamLembur || ''), keterangan: k.keterangan, udzur: k.udzur, alasanUdzur: k.alasanUdzur, udzurDiajukanAt: k.udzurDiajukanAt, metode: k.metode, pakaianRapi: k.pakaianRapi, alasanPakaian: k.alasanPakaian, tadarus: k.tadarus, tadarusJumlah: k.tadarusJumlah, tadarusSatuan: k.tadarusSatuan, alasanTadarus: k.alasanTadarus, areaRapi: k.areaRapi, alasanArea: k.alasanArea };
     }
     setRows(m);
     setLoading(false);
@@ -177,7 +177,7 @@ function LembarHarian() {
                             <option value="DITERIMA">Udzur diterima</option>
                             <option value="DITOLAK">Udzur ditolak</option>
                           </Select>
-                          {r?.alasanUdzur && <span className="text-[11px] text-slate-500 truncate max-w-40" title={r.alasanUdzur}>{r.alasanUdzur}</span>}
+                          {r?.alasanUdzur && <span className="text-[11px] text-slate-500 truncate max-w-40" title={[r.alasanUdzur, r.udzurDiajukanAt && `Diajukan ${fmtWaktuDetik(r.udzurDiajukanAt)}`].filter(Boolean).join(' · ')}>{r.alasanUdzur}</span>}
                         </div>
                       )}
                     </td>
@@ -307,7 +307,7 @@ function Saya() {
               {k.areaRapi === 'TIDAK' && <span className="text-xs text-rose-700">Area kerja belum rapi: {k.alasanArea}</span>}
               {k.status === 'T' && k.udzur && (
                 <div className="basis-full pl-0 sm:pl-[9.75rem]">
-                  <Progres status={k.udzur === 'DIAJUKAN' ? 'MENUNGGU' : k.udzur === 'DITERIMA' ? 'SETUJU' : 'TOLAK'} diajukan={k.alasanUdzur}
+                  <Progres status={k.udzur === 'DIAJUKAN' ? 'MENUNGGU' : k.udzur === 'DITERIMA' ? 'SETUJU' : 'TOLAK'} diajukan={diajukanUdzur(k)}
                     oleh={k.udzur !== 'DIAJUKAN' ? k.udzurOleh : undefined} labelSetuju="Diterima, tidak dipotong" />
                 </div>
               )}
@@ -349,6 +349,7 @@ function Udzur() {
                 <div className="font-medium">{namaPegawai(k.pegawaiId)}</div>
                 <div className="text-sm text-slate-600">{fmtTanggal(k.tanggal, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })} · masuk {k.jamMasuk} · terlambat <b>{k.menitTerlambat} menit</b> ({formatRp(k.menitTerlambat * settings.tarif.potonganTerlambatPerMenit)})</div>
                 <div className="text-sm mt-1">Alasan: <span className="text-slate-700">{k.alasanUdzur || '-'}</span></div>
+                <div className="text-xs text-slate-500 mt-1">Diajukan {k.udzurDiajukanAt ? fmtWaktuDetik(k.udzurDiajukanAt) : '(waktu tidak tercatat)'}</div>
               </div>
               <div className="flex gap-2">
                 {k.udzur !== 'DITERIMA' && <Button size="sm" variant="success" onClick={() => putuskan(k, 'DITERIMA')}>Terima udzur</Button>}

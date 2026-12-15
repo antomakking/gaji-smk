@@ -10,7 +10,7 @@ import { jumlahInfoBaru } from '../lib/info';
 import { sapaan, sapaanNama } from '../shared/sapaan';
 import { HARI, STATUS_SLIP, formatRp } from '../shared/model';
 import { AbsenKartu } from '../components/Absen';
-import { Badge, Progres, cn, fmtTanggal, fmtWaktuDetik } from '../components/ui';
+import { Badge, Progres, cn, fmtTanggal, fmtWaktuDetik, diajukanUdzur } from '../components/ui';
 
 /**
  * Beranda tampilan app (HP). Tata letak terinspirasi Haramain Life:
@@ -234,7 +234,7 @@ export default function BerandaApp({ d, sarpras, reload }: { d: any; sarpras: an
               {(s.udzur || []).slice(0, 2).map((k: any) => (
                 <li key={k.id} className="py-2.5">
                   <div className="text-sm"><b>Udzur terlambat</b> <span className="text-slate-600">{fmtTanggal(k.tanggal)} · {k.menitTerlambat} menit</span></div>
-                  <Progres status={k.udzur === 'DIAJUKAN' ? 'MENUNGGU' : k.udzur === 'DITERIMA' ? 'SETUJU' : 'TOLAK'} diajukan={k.alasanUdzur}
+                  <Progres status={k.udzur === 'DIAJUKAN' ? 'MENUNGGU' : k.udzur === 'DITERIMA' ? 'SETUJU' : 'TOLAK'} diajukan={diajukanUdzur(k)}
                     oleh={k.udzur !== 'DIAJUKAN' ? k.udzurOleh : undefined} labelSetuju="Diterima, tidak dipotong" />
                 </li>
               ))}
