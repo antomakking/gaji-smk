@@ -26,7 +26,7 @@ export default function BerandaApp({ d, sarpras, reload }: { d: any; sarpras: an
   const menunggu = t ? t.izinMenunggu + (t.udzurMenunggu || 0) : 0;
   const grupMenu = menuUntuk(user, can);
   // Urutan kartu: menu harian & informasi, lalu SIM Sarpras, lalu menu administrasi (kepsek/admin) di akhir.
-  // Penggajian tidak ditaruh di grid ikon (sudah ada kartu Slip gaji di bawah) agar jumlah ikon pas.
+  // Penggajian dan Kinerja tidak ditaruh di grid ikon (sudah ada kartu Slip gaji dan Kinerja di bawah) agar jumlah ikon pas.
   const menu = grupMenu.filter((g) => g.label !== GRUP_ADMIN).flatMap((g) => g.items).filter((i) => i.to !== '/' && !i.sembunyiDiBeranda);
   const menuAdmin = grupMenu.filter((g) => g.label === GRUP_ADMIN).flatMap((g) => g.items);
   const kartu = ({ to, label, pendek, icon: Icon }: NavItem) => (
