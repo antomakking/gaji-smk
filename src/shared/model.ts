@@ -333,7 +333,12 @@ export function keteranganLibur(s: Settings, tanggal: string, kaldik?: KalenderK
   return kaldik?.[tanggal]?.liburGuru || '';
 }
 
-export type JamKhusus = { tanggal: string; masuk: string; pulang: string; keterangan: string };
+/**
+ * Jam kerja khusus per tanggal. Bila fleksibel, tanggal itu tetap hari kerja tetapi tidak terikat jam:
+ * absen masuk & pulang hanya dicatat (tanpa status terlambat, absen masuk tidak ditutup oleh jam).
+ * masuk/pulang tetap disimpan (jam biasa hari itu) agar data lama dan tampilan lain tetap utuh.
+ */
+export type JamKhusus = { tanggal: string; masuk: string; pulang: string; keterangan: string; fleksibel?: boolean };
 
 /** Jam kerja khusus yang diatur untuk tanggal itu, bila ada. */
 export const jamKhususPada = (s: Settings, tanggal: string) => (s.jamKhusus || []).find((j) => j.tanggal === tanggal);
@@ -347,15 +352,22 @@ export function jamKerjaHari(s: Settings, tanggalAtauHari: string | number) {
   const j = s.jamKerja?.[String(hari)];
   const biasa = { masuk: j?.masuk || s.jamMasuk, pulang: j?.pulang || s.jamPulang };
   const k = typeof tanggalAtauHari === 'string' ? jamKhususPada(s, tanggalAtauHari) : undefined;
+  const fleksibel = !!k?.fleksibel;
   return {
-    masuk: k?.masuk || biasa.masuk,
-    pulang: k?.pulang || biasa.pulang,
+    masuk: fleksibel ? biasa.masuk : k?.masuk || biasa.masuk,
+    pulang: fleksibel ? biasa.pulang : k?.pulang || biasa.pulang,
     hariKerja: s.hariKerja.includes(hari),
     /** Keterangan jam kerja khusus hari itu; '' bila jam biasa */
-    khusus: k ? k.keterangan || 'Jam khusus' : '',
+    khusus: k ? k.keterangan || (fleksibel ? 'Jam fleksibel' : 'Jam khusus') : '',
+    /** true = hari itu jam fleksibel: kehadiran hanya dicatat, tanpa terlambat dan tanpa batas jam absen */
+    fleksibel,
     biasa,
   };
 }
+
+/** Label tampilan hari jam fleksibel, mis. "Jam fleksibel" atau "Jam fleksibel (Classmeeting)". */
+export const labelFleksibel = (keterangan: string) =>
+  !keterangan || keterangan.trim().toLowerCase() === 'jam fleksibel' ? 'Jam fleksibel' : `Jam fleksibel (${keterangan})`;
 
 /** Tanggal & jam saat ini di Makassar (WITA, UTC+8). */
 export function nowWita() {

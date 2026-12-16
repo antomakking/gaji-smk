@@ -5,7 +5,7 @@ import { useApp } from '../lib/app';
 import { Badge, Button, Card, Empty, Input, PageHeader, Select, Spinner, cn, fmtTanggal, run } from '../components/ui';
 import { AturJamTanggal } from '../components/JamKhusus';
 import { RekapPernyataan } from '../components/RekapPernyataan';
-import { HARI, STATUS_HADIR, STATUS_HADIR_KEYS, UDZUR_LABEL, formatRp, hitungTerlambat, jamKerjaHari, keteranganLibur, periodeDariTanggal, periodeInfo, type Kehadiran, type RekapHadir, type StatusHadir, type UdzurStatus } from '../shared/model';
+import { HARI, STATUS_HADIR, STATUS_HADIR_KEYS, UDZUR_LABEL, formatRp, hitungTerlambat, jamKerjaHari, keteranganLibur, labelFleksibel, periodeDariTanggal, periodeInfo, type Kehadiran, type RekapHadir, type StatusHadir, type UdzurStatus } from '../shared/model';
 import { useSearchParams } from 'react-router-dom';
 import { Field, Modal, Progres, Textarea, diajukanUdzur, fmtWaktuDetik } from '../components/ui';
 
@@ -92,7 +92,7 @@ function LembarHarian() {
       r.status === '' ? { pegawaiId, tanggal, hapus: true } : {
         pegawaiId, tanggal, status: r.status, jamMasuk: r.jamMasuk, jamPulang: r.jamPulang, jpMengajar: Number(r.jpMengajar) || 0,
         jamLembur: Number(r.jamLembur) || 0, keterangan: r.keterangan, udzur: r.udzur || '', alasanUdzur: r.alasanUdzur || '',
-        menitTerlambat: r.status === 'H' || r.status === 'T' ? hitungTerlambat(r.jamMasuk, jk.masuk, settings.toleransiMenit) : 0,
+        menitTerlambat: !jk.fleksibel && (r.status === 'H' || r.status === 'T') ? hitungTerlambat(r.jamMasuk, jk.masuk, settings.toleransiMenit) : 0,
       });
     setBusy(true);
     const ok = await run(() => api('/kehadiran', { method: 'PUT', body: { items } }), `${items.length} catatan tersimpan.`);
@@ -112,8 +112,8 @@ function LembarHarian() {
         <Button variant="secondary" size="sm" onClick={() => setTanggal(shiftDate(tanggal, -1))} aria-label="Sebelumnya"><ChevronLeft className="w-4 h-4" /></Button>
         <Input type="date" value={tanggal} onChange={(e) => e.target.value && setTanggal(e.target.value)} className="w-40" />
         <Button variant="secondary" size="sm" onClick={() => setTanggal(shiftDate(tanggal, 1))} aria-label="Berikutnya"><ChevronRight className="w-4 h-4" /></Button>
-        <span className="text-sm text-slate-600">{HARI[new Date(`${tanggal}T00:00:00Z`).getUTCDay()]}{jk.hariKerja && !libur && ` · jam kerja ${jk.masuk}–${jk.pulang}`}</span>
-        {jk.hariKerja && !libur && jk.khusus && <Badge color="sky">Jam khusus: {jk.khusus}</Badge>}
+        <span className="text-sm text-slate-600">{HARI[new Date(`${tanggal}T00:00:00Z`).getUTCDay()]}{jk.hariKerja && !libur && (jk.fleksibel ? ' · jam fleksibel' : ` · jam kerja ${jk.masuk}–${jk.pulang}`)}</span>
+        {jk.hariKerja && !libur && jk.khusus && <Badge color={jk.fleksibel ? 'green' : 'sky'}>{jk.fleksibel ? labelFleksibel(jk.khusus) : `Jam khusus: ${jk.khusus}`}</Badge>}
         {(libur || bukanHariKerja) && <Badge color="amber">{libur ? `Libur: ${libur}` : 'Bukan hari kerja'}</Badge>}
         {infoKaldik.length > 0 && <Badge color="sky" className="max-w-full whitespace-normal">Kaldik: {infoKaldik.join(' · ')}</Badge>}
         <div className="flex-1" />
@@ -142,7 +142,7 @@ function LembarHarian() {
             <tbody className="divide-y divide-slate-100">
               {aktif.map((p) => {
                 const r = rows[p.id];
-                const telat = r && (r.status === 'H' || r.status === 'T') ? hitungTerlambat(r.jamMasuk, jk.masuk, settings.toleransiMenit) : 0;
+                const telat = r && !jk.fleksibel && (r.status === 'H' || r.status === 'T') ? hitungTerlambat(r.jamMasuk, jk.masuk, settings.toleransiMenit) : 0;
                 const hadir = r?.status && STATUS_HADIR[r.status as StatusHadir].hadir;
                 return (
                   <tr key={p.id} className={cn(r?.dirty && 'bg-amber-50/50')}>
@@ -189,7 +189,7 @@ function LembarHarian() {
           {aktif.length === 0 && <Empty>Belum ada data pegawai aktif.</Empty>}
         </div>
       )}
-      <p className="px-4 py-3 text-[11px] text-slate-500 border-t border-slate-100">Status "Hadir" otomatis menjadi "Terlambat" bila jam masuk melewati {jk.masuk}{settings.toleransiMenit ? ` (+${settings.toleransiMenit} menit toleransi)` : ''}. Terlambat tanpa udzur syar'i dipotong {formatRp(settings.tarif.potonganTerlambatPerMenit)}/menit; pilih "Udzur syar'i diterima" agar tidak dipotong. Hari yang dikosongkan dihapus dari catatan.</p>
+      <p className="px-4 py-3 text-[11px] text-slate-500 border-t border-slate-100">{jk.fleksibel ? <>Tanggal ini berjam fleksibel: jam masuk dan pulang hanya dicatat, tanpa status terlambat dan tanpa potongan keterlambatan. </> : null}Status "Hadir" otomatis menjadi "Terlambat" bila jam masuk melewati {jk.masuk}{settings.toleransiMenit ? ` (+${settings.toleransiMenit} menit toleransi)` : ''}. Terlambat tanpa udzur syar'i dipotong {formatRp(settings.tarif.potonganTerlambatPerMenit)}/menit; pilih "Udzur syar'i diterima" agar tidak dipotong. Hari yang dikosongkan dihapus dari catatan.</p>
     </Card>
   );
 }

@@ -79,9 +79,9 @@ export default function BerandaApp({ d, sarpras, reload }: { d: any; sarpras: an
             <div className="py-3 pr-3">
               <p className="m-0 text-[11px] font-semibold text-sub">{hariStr}</p>
               <p className="m-0 mt-1 text-[22px] font-extrabold tracking-tight text-white num">
-                {d.hariKerjaHariIni ? `${d.jamKerja?.masuk}–${d.jamKerja?.pulang}` : 'Libur'}
+                {d.hariKerjaHariIni ? (d.jamKerja?.fleksibel ? 'Fleksibel' : `${d.jamKerja?.masuk}–${d.jamKerja?.pulang}`) : 'Libur'}
               </p>
-              <p className="m-0 text-[11px] text-sub">{d.hariKerjaHariIni ? 'jam kerja WITA' : (d.liburHariIni || 'bukan hari kerja')}</p>
+              <p className="m-0 text-[11px] text-sub">{d.hariKerjaHariIni ? (d.jamKerja?.fleksibel ? 'jam kerja, cukup absen masuk & pulang' : 'jam kerja WITA') : (d.liburHariIni || 'bukan hari kerja')}</p>
             </div>
             <Link to="/kehadiran" className="block border-l border-ink-line py-3 pl-4">
               <p className="m-0 text-[11px] font-semibold text-sub">Kehadiran {d.periodeInfo?.label ?? 'periode ini'}</p>

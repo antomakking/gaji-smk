@@ -7,7 +7,7 @@ import { api } from '../lib/api';
 import { useApp } from '../lib/app';
 import { sapaan, sapaanNama } from '../shared/sapaan';
 import { Badge, Button, Card, Empty, PageHeader, Progres, Spinner, Stat, fmtTanggal, fmtWaktuDetik, diajukanUdzur, cn } from '../components/ui';
-import { formatRp, HARI } from '../shared/model';
+import { formatRp, HARI, labelFleksibel } from '../shared/model';
 import { STATUS_SLIP } from '../shared/model';
 import { AbsenKartu } from '../components/Absen';
 import { useTampilan } from '../lib/tampilan';
@@ -59,7 +59,7 @@ export default function Dashboard() {
         </Card>
       )}
       <p className="text-xs text-slate-400">
-        {d.hariKerjaHariIni ? `Jam kerja hari ini ${d.jamKerja?.masuk}–${d.jamKerja?.pulang} WITA${d.jamKerja?.khusus ? ` (${d.jamKerja.khusus})` : ""}.` : d.liburHariIni ? `Hari ini libur: ${d.liburHariIni}.` : 'Hari ini bukan hari kerja.'}
+        {d.hariKerjaHariIni ? (d.jamKerja?.fleksibel ? `Hari ini: ${labelFleksibel(d.jamKerja.khusus)}. Absen masuk dan pulang tetap dicatat, tanpa terikat jam kerja.` : `Jam kerja hari ini ${d.jamKerja?.masuk}–${d.jamKerja?.pulang} WITA${d.jamKerja?.khusus ? ` (${d.jamKerja.khusus})` : ""}.`) : d.liburHariIni ? `Hari ini libur: ${d.liburHariIni}.` : 'Hari ini bukan hari kerja.'}
         {d.hariKerjaHariIni && d.kaldikHariIni?.keterangan?.length ? ` Kalender pendidikan: ${d.kaldikHariIni.keterangan.join(' · ')}.` : ''} Terlambat tanpa udzur syar'i dipotong {formatRp(settings.tarif.potonganTerlambatPerMenit)}/menit.
       </p>
     </div>

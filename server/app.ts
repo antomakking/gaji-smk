@@ -452,11 +452,13 @@ export function createApp(db: Db) {
       s.jamKhusus = (Array.isArray(s.jamKhusus) ? s.jamKhusus : []).filter((x) => isDate(x?.tanggal) && !libur.has(x.tanggal))
         .map((x) => {
           const biasa = jamKerjaHari({ ...s, jamKhusus: [] }, x.tanggal);
+          // Jam fleksibel: jam masuk/pulang tidak dipakai, disimpan sebagai jam biasa hari itu.
+          if (x.fleksibel === true) return { tanggal: x.tanggal, masuk: biasa.masuk, pulang: biasa.pulang, keterangan: str(x.keterangan, 120), fleksibel: true };
           return { tanggal: x.tanggal, masuk: jam(x.masuk, biasa.masuk), pulang: jam(x.pulang, biasa.pulang), keterangan: str(x.keterangan, 120) };
         })
         .filter((x) => !seen.has(x.tanggal) && seen.add(x.tanggal))
         .sort((a, b) => a.tanggal.localeCompare(b.tanggal));
-      for (const x of s.jamKhusus) if (x.pulang <= x.masuk) fail(400, `Jam pulang tanggal ${x.tanggal} harus setelah jam masuk.`);
+      for (const x of s.jamKhusus) if (!x.fleksibel && x.pulang <= x.masuk) fail(400, `Jam pulang tanggal ${x.tanggal} harus setelah jam masuk.`);
     }
     {
       const url = str(s.kaldik.url, 300) || mergeSettings({}).kaldik.url;
@@ -675,8 +677,10 @@ export function createApp(db: Db) {
         const status = (it.status in STATUS_HADIR ? it.status : 'H') as StatusHadir;
         const jamMasuk = /^\d{1,2}:\d{2}$/.test(it.jamMasuk || '') ? it.jamMasuk : '';
         let menit = num(it.menitTerlambat);
-        const batas = jamKerjaHari(s, it.tanggal).masuk;
-        if (jamMasuk && (status === 'H' || status === 'T') && it.menitTerlambat === undefined) menit = hitungTerlambat(jamMasuk, batas, s.toleransiMenit);
+        const jkTgl = jamKerjaHari(s, it.tanggal);
+        if (jamMasuk && (status === 'H' || status === 'T') && it.menitTerlambat === undefined) menit = hitungTerlambat(jamMasuk, jkTgl.masuk, s.toleransiMenit);
+        // Hari jam fleksibel: tidak ada keterlambatan, kehadiran hanya dicatat.
+        if (jkTgl.fleksibel) menit = 0;
         const finalStatus: StatusHadir = status === 'H' && menit > 0 ? 'T' : status === 'T' && menit <= 0 ? 'H' : status;
         await c.query(
           `insert into sdm_kehadiran (id, pegawai_id, tanggal, status, jam_masuk, jam_pulang, menit_terlambat, jp_mengajar, jam_lembur, metode, keterangan, dicatat_oleh, udzur, alasan_udzur, udzur_oleh)
@@ -767,8 +771,9 @@ export function createApp(db: Db) {
     if (rapi === 'TIDAK' && !alasanPakaian) fail(400, 'Tuliskan alasan seragam, ID pegawai atau sepatu belum sesuai aturan.');
     if (cur && !STATUS_HADIR[cur.status as StatusHadir]?.hadir) fail(400, `Hari ini tercatat ${STATUS_HADIR[cur.status as StatusHadir]?.label}. Hubungi Kepala Sekolah bila keliru.`);
     const jk = jamKerjaHari(s, tanggal);
-    if (jam >= jk.pulang) fail(400, `Absen masuk ditutup setelah pukul ${jk.pulang}. Hubungi Kepala Sekolah.`);
-    const menit = hitungTerlambat(jam, jk.masuk, s.toleransiMenit);
+    // Hari jam fleksibel: absen masuk tidak ditutup oleh jam dan tidak ada status terlambat.
+    if (!jk.fleksibel && jam >= jk.pulang) fail(400, `Absen masuk ditutup setelah pukul ${jk.pulang}. Hubungi Kepala Sekolah.`);
+    const menit = jk.fleksibel ? 0 : hitungTerlambat(jam, jk.masuk, s.toleransiMenit);
     await db.query(
       `insert into sdm_kehadiran (id, pegawai_id, tanggal, status, jam_masuk, menit_terlambat, metode, keterangan, dicatat_oleh, pakaian_rapi, alasan_pakaian)
        values ($1,$2,$3,$4,$5,$6,'mandiri',$7,$8,$9,$10)
