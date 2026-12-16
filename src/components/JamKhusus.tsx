@@ -23,7 +23,7 @@ export function JamKhususRingkas({ onKelola }: { onKelola: () => void }) {
         <div className="text-xs font-medium text-slate-600">Jam kerja khusus per tanggal</div>
         <div className="text-[11px] text-slate-500">
           {berikut
-            ? `${datang.length} tanggal akan datang. Berikutnya ${HARI[dayOfWeek(berikut.tanggal)]}, ${fmtTanggal(berikut.tanggal)}, ${jamTampil(berikut.masuk)}–${jamTampil(berikut.pulang)}.`
+            ? `${datang.length} tanggal akan datang. Berikutnya ${HARI[dayOfWeek(berikut.tanggal)]}, ${fmtTanggal(berikut.tanggal)}, ${berikut.fleksibel ? 'jam fleksibel' : `${jamTampil(berikut.masuk)}–${jamTampil(berikut.pulang)}`}.`
             : 'Belum ada jam khusus yang akan datang.'}
         </div>
       </div>
@@ -32,7 +32,7 @@ export function JamKhususRingkas({ onKelola }: { onKelola: () => void }) {
   );
 }
 
-type Pilihan = 'biasa' | 'khusus' | 'libur';
+type Pilihan = 'biasa' | 'khusus' | 'fleksibel' | 'libur';
 
 /**
  * Tombol "Ubah jam hari ini" di Lembar harian Kehadiran: Kepala Sekolah bisa langsung menetapkan
@@ -46,17 +46,17 @@ export function AturJamTanggal({ tanggal }: { tanggal: string }) {
   const manualLibur = settings.hariLibur.find((h) => h.tanggal === tanggal);
   const kaldikLibur = !manualLibur ? keteranganLibur(settings, tanggal, kaldik) : '';
   const khusus = settings.jamKhusus.find((j) => j.tanggal === tanggal);
-  const awal: Pilihan = manualLibur ? 'libur' : khusus ? 'khusus' : 'biasa';
+  const awal: Pilihan = manualLibur ? 'libur' : khusus?.fleksibel ? 'fleksibel' : khusus ? 'khusus' : 'biasa';
   const [pilih, setPilih] = useState<Pilihan>(awal);
-  const [masuk, setMasuk] = useState(khusus?.masuk || biasa.masuk);
-  const [pulang, setPulang] = useState(khusus?.pulang || biasa.pulang);
+  const [masuk, setMasuk] = useState((!khusus?.fleksibel && khusus?.masuk) || biasa.masuk);
+  const [pulang, setPulang] = useState((!khusus?.fleksibel && khusus?.pulang) || biasa.pulang);
   const [ket, setKet] = useState(khusus?.keterangan || manualLibur?.keterangan || '');
   if (!can('settings.manage') || kaldikLibur || !biasa.hariKerja) return null;
 
   const buka = () => {
     setPilih(awal);
-    setMasuk(khusus?.masuk || biasa.masuk);
-    setPulang(khusus?.pulang || biasa.pulang);
+    setMasuk((!khusus?.fleksibel && khusus?.masuk) || biasa.masuk);
+    setPulang((!khusus?.fleksibel && khusus?.pulang) || biasa.pulang);
     setKet(khusus?.keterangan || manualLibur?.keterangan || '');
     setOpen(true);
   };
@@ -65,10 +65,11 @@ export function AturJamTanggal({ tanggal }: { tanggal: string }) {
     const jamKhusus = settings.jamKhusus.filter((j) => j.tanggal !== tanggal);
     if (pilih === 'libur') hariLibur.push({ tanggal, keterangan: ket.trim() || 'Libur' });
     if (pilih === 'khusus') jamKhusus.push({ tanggal, masuk, pulang, keterangan: ket.trim() || 'Pulang lebih awal' });
+    if (pilih === 'fleksibel') jamKhusus.push({ tanggal, masuk: biasa.masuk, pulang: biasa.pulang, keterangan: ket.trim() || 'Jam fleksibel', fleksibel: true });
     hariLibur.sort((a, b) => a.tanggal.localeCompare(b.tanggal));
     setBusy(true);
     const r = await run(() => api<{ settings: Settings }>('/settings', { method: 'PUT', body: { ...settings, hariLibur, jamKhusus } }),
-      pilih === 'libur' ? 'Tanggal ini dicatat libur.' : pilih === 'khusus' ? 'Jam kerja khusus tersimpan.' : 'Kembali ke jam kerja biasa.');
+      pilih === 'libur' ? 'Tanggal ini dicatat libur.' : pilih === 'khusus' ? 'Jam kerja khusus tersimpan.' : pilih === 'fleksibel' ? 'Tanggal ini memakai jam fleksibel.' : 'Kembali ke jam kerja biasa.');
     setBusy(false);
     if (r) { setSettings(r.settings); setOpen(false); reload(); }
   };
@@ -76,6 +77,7 @@ export function AturJamTanggal({ tanggal }: { tanggal: string }) {
   const opsi: { v: Pilihan; judul: string; sub: string }[] = [
     { v: 'biasa', judul: 'Jam kerja biasa', sub: biasa.hariKerja ? `${jamTampil(biasa.masuk)}–${jamTampil(biasa.pulang)}` : 'Bukan hari kerja' },
     { v: 'khusus', judul: 'Jam khusus', sub: 'Mis. pulang lebih awal' },
+    { v: 'fleksibel', judul: 'Jam fleksibel', sub: 'Cukup absen masuk & pulang' },
     { v: 'libur', judul: 'Libur', sub: 'Tidak dihitung hari kerja' },
   ];
   return (
@@ -83,7 +85,7 @@ export function AturJamTanggal({ tanggal }: { tanggal: string }) {
       <Button variant="secondary" size="sm" onClick={buka}><CalendarClock className="w-4 h-4" /> Ubah jam hari ini</Button>
       <Modal open={open} onClose={() => setOpen(false)} title={`Jam kerja ${HARI[dayOfWeek(tanggal)]}, ${fmtTanggal(tanggal, { day: 'numeric', month: 'long', year: 'numeric' })}`}
         footer={<><Button variant="secondary" onClick={() => setOpen(false)}>Batal</Button><Button onClick={simpan} loading={busy}>Simpan</Button></>}>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {opsi.map((o) => (
             <button key={o.v} type="button" onClick={() => setPilih(o.v)}
               className={cn('rounded-xl border p-2.5 text-left transition-colors', pilih === o.v ? 'border-brand-600 bg-brand-50 ring-1 ring-brand-600' : 'border-slate-200 hover:border-slate-300')}>
@@ -100,7 +102,7 @@ export function AturJamTanggal({ tanggal }: { tanggal: string }) {
         )}
         {pilih !== 'biasa' && (
           <Field label="Keterangan" className="mt-3">
-            <Input placeholder={pilih === 'libur' ? 'mis. Libur Sabtu' : 'mis. Pulang lebih awal, rapat guru'} value={ket} onChange={(e) => setKet(e.target.value)} />
+            <Input placeholder={pilih === 'libur' ? 'mis. Libur Sabtu' : pilih === 'fleksibel' ? 'mis. Classmeeting, kegiatan luar kelas' : 'mis. Pulang lebih awal, rapat guru'} value={ket} onChange={(e) => setKet(e.target.value)} />
           </Field>
         )}
         <p className="text-[11px] text-slate-500 mt-3">
@@ -108,7 +110,9 @@ export function AturJamTanggal({ tanggal }: { tanggal: string }) {
             ? 'Guru tidak perlu absen dan tanggal ini tidak dihitung hari kerja. Catatan kehadiran yang sudah ada tidak dihapus.'
             : pilih === 'khusus'
               ? 'Keterlambatan dihitung dari jam masuk ini, dan absen masuk ditutup pada jam pulang ini. Hanya berlaku untuk tanggal ini.'
-              : 'Tanggal ini mengikuti jam kerja mingguan di Pengaturan.'}
+              : pilih === 'fleksibel'
+                ? 'Guru tetap absen masuk dan pulang di titik sekolah, tanpa status terlambat dan tanpa batas jam absen. Tetap dihitung hari kerja. Hanya berlaku untuk tanggal ini.'
+                : 'Tanggal ini mengikuti jam kerja mingguan di Pengaturan.'}
         </p>
       </Modal>
     </>

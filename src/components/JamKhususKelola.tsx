@@ -10,7 +10,7 @@ const namaBulan = (ym: string) => fmtTanggal(`${ym}-01`, { month: 'long', year: 
 /** Rentang "sampai tanggal" paling panjang saat menambah beberapa tanggal sekaligus. */
 const MAKS_HARI_RENTANG = 62;
 
-type Form = { asal?: string; tanggal: string; sampai: string; masuk: string; pulang: string; keterangan: string; jamDiubah: boolean };
+type Form = { asal?: string; tanggal: string; sampai: string; masuk: string; pulang: string; keterangan: string; jamDiubah: boolean; fleksibel: boolean };
 
 /** Kelompokkan daftar jam khusus per bulan (YYYY-MM), urutan mengikuti daftar masukan. */
 function perBulan(list: JamKhusus[]) {
@@ -61,10 +61,10 @@ export function JamKhususKelola() {
       if (biasaPada(c).hariKerja && !keteranganLibur(settings, c, kaldik) && !semua.some((x) => x.tanggal === c)) { t = c; break; }
     }
     const b = biasaPada(t);
-    setForm({ tanggal: t, sampai: '', masuk: b.masuk, pulang: b.pulang, keterangan: '', jamDiubah: false });
+    setForm({ tanggal: t, sampai: '', masuk: b.masuk, pulang: b.pulang, keterangan: '', jamDiubah: false, fleksibel: false });
   };
   const bukaUbah = (x: JamKhusus) =>
-    setForm({ asal: x.tanggal, tanggal: x.tanggal, sampai: '', masuk: x.masuk, pulang: x.pulang, keterangan: x.keterangan, jamDiubah: true });
+    setForm({ asal: x.tanggal, tanggal: x.tanggal, sampai: '', masuk: x.masuk, pulang: x.pulang, keterangan: x.keterangan, jamDiubah: !x.fleksibel, fleksibel: !!x.fleksibel });
 
   const hapus = async (x: JamKhusus) => {
     if (!confirm(`Hapus jam khusus ${HARI[dayOfWeek(x.tanggal)]}, ${fmtTanggal(x.tanggal, { day: 'numeric', month: 'long', year: 'numeric' })}? Tanggal itu kembali memakai jam kerja biasa.`)) return;
@@ -76,7 +76,8 @@ export function JamKhususKelola() {
       <div className="max-w-3xl">
         <p className="mb-3 text-xs text-slate-500">
           Jam masuk dan pulang khusus pada tanggal tertentu, misalnya Sabtu pulang lebih awal atau hari ujian. Pada tanggal itu keterlambatan
-          dihitung dari jam masuknya, dan absen masuk ditutup pada jam pulangnya. Setiap perubahan di sini langsung tersimpan.
+          dihitung dari jam masuknya, dan absen masuk ditutup pada jam pulangnya. Pilih <b>Jam fleksibel</b> bila hari itu tidak terikat jam:
+          guru tetap absen masuk dan pulang, tanpa status terlambat. Setiap perubahan di sini langsung tersimpan.
         </p>
         <div className="mb-3 flex items-center gap-2">
           <div className="flex flex-1 rounded-xl bg-slate-100 p-1 text-xs font-semibold">
@@ -94,7 +95,7 @@ export function JamKhususKelola() {
           <Card>
             <Empty>
               {tab === 'datang'
-                ? <>Belum ada jam khusus yang akan datang.<br />Ketuk <b>Tambah</b> bila suatu hari pulang lebih awal atau masuk lebih siang.</>
+                ? <>Belum ada jam khusus yang akan datang.<br />Ketuk <b>Tambah</b> bila suatu hari pulang lebih awal, masuk lebih siang, atau berjam fleksibel.</>
                 : 'Belum ada jam khusus yang sudah lewat.'}
             </Empty>
           </Card>
@@ -134,7 +135,7 @@ export function JamKhususKelola() {
 function Baris({ x, hariIni, biasa, libur, busy, onUbah, onHapus }: {
   x: JamKhusus; hariIni: string; biasa: ReturnType<typeof jamKerjaHari>; libur: string; busy: boolean; onUbah: () => void; onHapus: () => void;
 }) {
-  const beda = biasa.hariKerja && (biasa.biasa.masuk !== x.masuk || biasa.biasa.pulang !== x.pulang);
+  const beda = !x.fleksibel && biasa.hariKerja && (biasa.biasa.masuk !== x.masuk || biasa.biasa.pulang !== x.pulang);
   const lewat = x.tanggal < hariIni;
   return (
     <li className={cn('flex items-center gap-3 px-4 py-3', lewat && 'opacity-70')}>
@@ -144,11 +145,13 @@ function Baris({ x, hariIni, biasa, libur, busy, onUbah, onHapus }: {
       </div>
       <button type="button" onClick={onUbah} className="min-w-0 flex-1 text-left">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="text-sm font-semibold text-slate-800 num">{jamTampil(x.masuk)}–{jamTampil(x.pulang)}</span>
+          {x.fleksibel
+            ? <Badge color="green">Jam fleksibel</Badge>
+            : <span className="text-sm font-semibold text-slate-800 num">{jamTampil(x.masuk)}–{jamTampil(x.pulang)}</span>}
           {x.tanggal === hariIni && <Badge color="amber">Hari ini</Badge>}
           {libur && <Badge color="rose">Libur</Badge>}
         </div>
-        <div className="truncate text-xs text-slate-600">{x.keterangan || 'Jam khusus'}</div>
+        <div className="truncate text-xs text-slate-600">{x.fleksibel ? (x.keterangan && x.keterangan !== 'Jam fleksibel' ? x.keterangan : 'Absen masuk & pulang dicatat, tanpa terlambat') : x.keterangan || 'Jam khusus'}</div>
         {beda && <div className="text-[11px] text-slate-400">Biasanya {jamTampil(biasa.biasa.masuk)}–{jamTampil(biasa.biasa.pulang)}</div>}
       </button>
       <div className="flex shrink-0 items-center">
@@ -182,7 +185,7 @@ function FormJamKhusus({ form, setForm, semua, busy, onTutup, onSimpan }: {
     : form.sampai && form.sampai < form.tanggal && !ubah ? '"Sampai tanggal" harus sesudah tanggal mulai.'
     : terlaluPanjang ? `Rentang paling panjang ${MAKS_HARI_RENTANG} hari.`
     : tanggal.length === 0 ? 'Tidak ada hari kerja dalam rentang itu.'
-    : form.pulang <= form.masuk ? 'Jam pulang harus setelah jam masuk.'
+    : !form.fleksibel && form.pulang <= form.masuk ? 'Jam pulang harus setelah jam masuk.'
     : !rentang && liburManual ? 'Tanggal ini tercatat sebagai hari libur di Pengaturan, jadi jam khusus tidak bisa dipasang.'
     : '';
 
@@ -193,8 +196,11 @@ function FormJamKhusus({ form, setForm, semua, busy, onTutup, onSimpan }: {
   const simpan = () => {
     if (salah) return;
     const ganti = new Set([...tanggal, ...(form.asal ? [form.asal] : [])]);
-    const keterangan = form.keterangan.trim() || 'Pulang lebih awal';
-    const baru = tanggal.map((t) => ({ tanggal: t, masuk: form.masuk, pulang: form.pulang, keterangan }));
+    const keterangan = form.keterangan.trim() || (form.fleksibel ? 'Jam fleksibel' : 'Pulang lebih awal');
+    // Jam fleksibel: jam masuk/pulang tidak dipakai; disimpan sebagai jam biasa tanggal itu.
+    const baru: JamKhusus[] = tanggal.map((t) => form.fleksibel
+      ? { tanggal: t, masuk: biasa(t).masuk, pulang: biasa(t).pulang, keterangan, fleksibel: true }
+      : { tanggal: t, masuk: form.masuk, pulang: form.pulang, keterangan });
     const daftar = [...semua.filter((x) => !ganti.has(x.tanggal)), ...baru].sort((a, c) => a.tanggal.localeCompare(c.tanggal));
     onSimpan(daftar, ubah ? 'Jam khusus diperbarui.' : tanggal.length > 1 ? `Jam khusus untuk ${tanggal.length} tanggal tersimpan.` : 'Jam khusus tersimpan.');
   };
@@ -218,10 +224,28 @@ function FormJamKhusus({ form, setForm, semua, busy, onTutup, onSimpan }: {
             : b && b.hariKerja ? `${HARI[dayOfWeek(form.tanggal)]}: jam biasa ${jamTampil(b.masuk)}–${jamTampil(b.pulang)}.`
             : `${HARI[dayOfWeek(form.tanggal)]} bukan hari kerja.`}
         </p>
-        <Field label="Jam masuk"><Input type="time" value={form.masuk} onChange={(e) => setForm({ ...form, masuk: e.target.value, jamDiubah: true })} /></Field>
-        <Field label="Jam pulang"><Input type="time" value={form.pulang} onChange={(e) => setForm({ ...form, pulang: e.target.value, jamDiubah: true })} /></Field>
+        <div className="col-span-2 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Jenis jam">
+          {([[false, 'Jam tertentu', 'Atur jam masuk & pulang'], [true, 'Jam fleksibel', 'Cukup absen masuk & pulang']] as const).map(([v, judul, sub]) => (
+            <button key={judul} type="button" role="radio" aria-checked={form.fleksibel === v} onClick={() => setForm({ ...form, fleksibel: v })}
+              className={cn('rounded-xl border p-2.5 text-left transition-colors', form.fleksibel === v ? 'border-brand-600 bg-brand-50 ring-1 ring-brand-600' : 'border-slate-200 hover:border-slate-300')}>
+              <div className="text-sm font-semibold text-slate-800">{judul}</div>
+              <div className="text-[11px] text-slate-500">{sub}</div>
+            </button>
+          ))}
+        </div>
+        {form.fleksibel ? (
+          <p className="col-span-2 rounded-lg border border-emerald-200 bg-emerald-50 p-2.5 text-xs text-emerald-800">
+            Pada tanggal ini guru tetap absen masuk dan pulang di titik sekolah, tetapi tidak terikat jam kerja: tidak ada status terlambat,
+            tidak ada potongan keterlambatan, dan absen masuk tidak ditutup oleh jam. Tanggal ini tetap dihitung hari kerja.
+          </p>
+        ) : (
+          <>
+            <Field label="Jam masuk"><Input type="time" value={form.masuk} onChange={(e) => setForm({ ...form, masuk: e.target.value, jamDiubah: true })} /></Field>
+            <Field label="Jam pulang"><Input type="time" value={form.pulang} onChange={(e) => setForm({ ...form, pulang: e.target.value, jamDiubah: true })} /></Field>
+          </>
+        )}
         <Field label="Keterangan" className="col-span-2">
-          <Input placeholder="mis. Pulang lebih awal, rapat guru, persiapan ujian" value={form.keterangan} maxLength={120} onChange={(e) => setForm({ ...form, keterangan: e.target.value })} />
+          <Input placeholder={form.fleksibel ? 'mis. Classmeeting, kegiatan luar kelas, rapat kerja' : 'mis. Pulang lebih awal, rapat guru, persiapan ujian'} value={form.keterangan} maxLength={120} onChange={(e) => setForm({ ...form, keterangan: e.target.value })} />
         </Field>
       </div>
       {sudahAda.length > 0 && !salah && (

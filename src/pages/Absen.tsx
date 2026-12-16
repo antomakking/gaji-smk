@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { CalendarClock, Fingerprint, Repeat } from 'lucide-react';
 import { api } from '../lib/api';
 import { useApp } from '../lib/app';
-import { HARI } from '../shared/model';
+import { HARI, labelFleksibel } from '../shared/model';
 import { AbsenKartu } from '../components/Absen';
 import { useTampilan } from '../lib/tampilan';
 import { Card, PageHeader, Spinner, cn, fmtTanggal } from '../components/ui';
@@ -24,7 +24,7 @@ export default function AbsenPage() {
   return (
     <div>
       <PageHeader icon={Fingerprint} kicker={hariStr} title="Absen"
-        desc={d.hariKerjaHariIni ? `Jam kerja hari ini ${d.jamKerja?.masuk}–${d.jamKerja?.pulang} WITA${d.jamKerja?.khusus ? ` (${d.jamKerja.khusus})` : ""}.` : d.liburHariIni ? `Hari ini libur: ${d.liburHariIni}.` : 'Hari ini bukan hari kerja.'} />
+        desc={d.hariKerjaHariIni ? (d.jamKerja?.fleksibel ? `Hari ini: ${labelFleksibel(d.jamKerja.khusus)}. Absen masuk dan pulang tetap dicatat, tanpa terikat jam kerja.` : `Jam kerja hari ini ${d.jamKerja?.masuk}–${d.jamKerja?.pulang} WITA${d.jamKerja?.khusus ? ` (${d.jamKerja.khusus})` : ""}.`) : d.liburHariIni ? `Hari ini libur: ${d.liburHariIni}.` : 'Hari ini bukan hari kerja.'} />
       {!s ? (
         <Card className="p-5 text-sm text-slate-600">
           Akun ini belum ditautkan ke data pegawai, jadi tidak bisa absen.
