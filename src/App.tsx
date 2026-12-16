@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import {
   CalendarCheck, ClipboardList, LogOut, Menu, KeyRound, ExternalLink, X, Lock, Boxes, Home, Fingerprint, LayoutGrid, Smartphone,
@@ -29,6 +29,8 @@ import KajianPage from './pages/Kajian';
 import BahasaPage from './pages/Bahasa';
 import VideoResmiPage from './pages/VideoResmi';
 import SopPage from './pages/Sop';
+/** Materi Belajar Guru cukup besar, jadi dimuat hanya saat menu dibuka. */
+const BelajarGuruPage = lazy(() => import('./pages/BelajarGuru'));
 
 export default function App() {
   return (
@@ -108,6 +110,7 @@ function Halaman() {
       <Route path="/saran" element={<SaranPage />} />
       <Route path="/info" element={<InfoPage />} />
       <Route path="/kajian" element={<KajianPage />} />
+      <Route path="/belajar-guru" element={<Suspense fallback={<Spinner label="Memuat materi…" />}><BelajarGuruPage /></Suspense>} />
       <Route path="/bahasa" element={<BahasaPage />} />
       <Route path="/video-resmi" element={<VideoResmiPage />} />
       <Route path="/sop" element={<SopPage />} />
