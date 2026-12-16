@@ -22,6 +22,9 @@ import { AMBANG_LOMPAT, gabungSegmen, jumlahPotongan, statusTonton } from '../sr
 import { KATEGORI_INFO, SQL_TANPA_DIKECUALIKAN, infoOut, segarkanInfo, simpanInfo, statusInfo, type KategoriInfo } from './info';
 import { ID_FRASA, KATEGORI_BAHASA } from '../src/shared/bahasa';
 import { JENJANG, NILAI_LULUS, jenjangSebelum } from '../src/shared/cefr';
+import {
+  MIN_JAWABAN, NILAI_LULUS_PPG, cariTopik, sesiTerbuka, tesTerbuka, topikDariSesi, topikLulus, type ProgresPpg,
+} from '../src/shared/ppg';
 import { BAGIAN_SOP, BIDANG_SOP, STATUS_SOP, type JenisMasukan, type LangkahSop } from '../src/shared/sop';
 
 const SESSION_DAYS = 7;
@@ -1256,6 +1259,98 @@ export function createApp(db: Db) {
       pegawai: pegawai.map((p) => ({ id: p.id, nama: p.nama, jenis: p.jenis, bahasa: perAkun.get(p.user_id) || null, cefr: rekapCefr(p.user_id) })),
       jenjang: Object.fromEntries((['ar', 'en'] as const).map((b) => [b, JENJANG[b].map((l) => ({ id: l.id, code: l.code, name: l.name, unit: l.units.length }))])),
     });
+  }));
+
+  /* ------------------------- Belajar Guru (model PPG) ------------------------- *
+   * Satu baris per akun per kunci: 's:<sesi>' (tuntas + jawaban tugas) | 't:<topik>' (nilai tes terbaik + percobaan).
+   * Urutan dicek juga di server: sesi berikutnya terbuka setelah sesi sebelumnya tuntas, topik berikutnya
+   * setelah tes topik sebelumnya ≥ NILAI_LULUS_PPG. */
+  type BarisPpg = { user_id: string; kunci: string; selesai: boolean; nilai: number; percobaan: number; jawaban: unknown; updated_at: string };
+  function ppgDariBaris(rows: Omit<BarisPpg, 'user_id'>[]): ProgresPpg {
+    const out: ProgresPpg = { s: {}, t: {} };
+    for (const r of rows) {
+      const at = new Date(r.updated_at).toISOString();
+      if (r.kunci.startsWith('s:')) {
+        const id = r.kunci.slice(2);
+        if (topikDariSesi(id)) out.s[id] = { ok: r.selesai, j: Array.isArray(r.jawaban) ? r.jawaban.map((x) => String(x ?? '')) : [], at };
+      } else if (r.kunci.startsWith('t:')) {
+        const id = r.kunci.slice(2);
+        if (cariTopik(id)) out.t[id] = { n: r.nilai, x: r.percobaan, at };
+      }
+    }
+    return out;
+  }
+  const ppgSaya = async (userId: string) => ppgDariBaris(
+    (await db.query<BarisPpg>('select kunci, selesai, nilai, percobaan, jawaban, updated_at from sdm_ppg_progres where user_id = $1', [userId])).rows,
+  );
+
+  app.get('/api/ppg', auth, h(async (req, res) => {
+    res.json(await ppgSaya(req.me!.id));
+  }));
+
+  /** Simpan jawaban tugas satu sesi (draf), atau tuntaskan sesi (selesai = true). */
+  app.post('/api/ppg/sesi', auth, h(async (req, res) => {
+    const sesiId = String(req.body?.sesi || '');
+    const topik = topikDariSesi(sesiId) || fail(400, 'Sesi tidak dikenal.');
+    const sesi = topik.sesi.find((s) => s.id === sesiId)!;
+    const d = await ppgSaya(req.me!.id);
+    if (!sesiTerbuka(d, sesiId)) fail(400, 'Sesi ini belum terbuka. Tuntaskan sesi sebelumnya dulu.');
+    const n = sesi.tugas?.isian.length || 0;
+    const masuk: unknown[] = Array.isArray(req.body?.jawaban) ? req.body.jawaban : [];
+    const jawaban = Array.from({ length: n }, (_, i) => String(masuk[i] ?? '').slice(0, 4000));
+    const selesai = req.body?.selesai === true;
+    if (selesai && jawaban.some((j) => j.trim().length < MIN_JAWABAN)) fail(400, `Isi setiap jawaban tugas minimal ${MIN_JAWABAN} huruf.`);
+    await db.query(
+      `insert into sdm_ppg_progres (user_id, kunci, selesai, jawaban) values ($1, $2, $3, $4::jsonb)
+       on conflict (user_id, kunci) do update set selesai = sdm_ppg_progres.selesai or $3, jawaban = $4::jsonb, updated_at = now()`,
+      [req.me!.id, `s:${sesiId}`, selesai, JSON.stringify(jawaban)],
+    );
+    res.json({ ok: true });
+  }));
+
+  /** Catat nilai tes akhir topik (disimpan nilai terbaik dan jumlah percobaan). */
+  app.post('/api/ppg/tes', auth, h(async (req, res) => {
+    const topik = cariTopik(req.body?.topik) || fail(400, 'Topik tidak dikenal.');
+    const nilai = Math.round(Number(req.body?.nilai));
+    if (!Number.isFinite(nilai) || nilai < 0 || nilai > 100) fail(400, 'Nilai tidak valid.');
+    const d = await ppgSaya(req.me!.id);
+    if (!tesTerbuka(d, topik)) fail(400, 'Tes akhir terbuka setelah ketujuh sesi topik ini tuntas.');
+    await db.query(
+      `insert into sdm_ppg_progres (user_id, kunci, nilai, percobaan) values ($1, $2, $3, 1)
+       on conflict (user_id, kunci) do update set nilai = greatest(sdm_ppg_progres.nilai, $3), percobaan = sdm_ppg_progres.percobaan + 1, updated_at = now()`,
+      [req.me!.id, `t:${topik.id}`, nilai],
+    );
+    if (nilai >= NILAI_LULUS_PPG && !topikLulus(d, topik.id)) await log(req.me, 'Belajar Guru', 'Lulus topik', topik.judul, `Nilai ${nilai}`);
+    res.json({ ok: true });
+  }));
+
+  /** Rekap progres Belajar Guru seluruh pegawai (khusus Kepala Sekolah). */
+  app.get('/api/ppg/progres', auth, need('kajian.pantau'), h(async (_req, res) => {
+    const { rows: pegawai } = await db.query(
+      `select p.id, p.nama, p.jenis, p.user_id from sdm_pegawai p where p.aktif and p.user_id is not null order by p.urutan, p.nama`,
+    );
+    const { rows } = await db.query<BarisPpg>('select user_id, kunci, selesai, nilai, percobaan, updated_at, \'[]\'::jsonb as jawaban from sdm_ppg_progres');
+    const perAkun = new Map<string, Omit<BarisPpg, 'user_id'>[]>();
+    for (const r of rows) { const a = perAkun.get(r.user_id) || []; a.push(r); perAkun.set(r.user_id, a); }
+    res.json({
+      pegawai: pegawai.map((p) => {
+        const r = perAkun.get(p.user_id) || [];
+        const d = ppgDariBaris(r);
+        const terakhir = r.map((x) => new Date(x.updated_at).toISOString()).sort().pop() || '';
+        return {
+          id: p.id, nama: p.nama, jenis: p.jenis, terakhir,
+          sesi: Object.keys(d.s).filter((k) => d.s[k].ok),
+          tes: Object.fromEntries(Object.entries(d.t).map(([k, v]) => [k, { n: v.n, x: v.x }])),
+        };
+      }),
+    });
+  }));
+
+  /** Jawaban tugas satu pegawai (khusus Kepala Sekolah), untuk membaca refleksi dan rencana aksi nyata. */
+  app.get('/api/ppg/progres/:pegawaiId', auth, need('kajian.pantau'), h(async (req, res) => {
+    const { rows } = await db.query('select user_id, nama from sdm_pegawai where id = $1', [req.params.pegawaiId]);
+    if (!rows.length || !rows[0].user_id) fail(404, 'Pegawai tidak ditemukan atau belum punya akun.');
+    res.json(await ppgSaya(rows[0].user_id));
   }));
 
   app.post('/api/info', auth, need('info.manage'), h(async (req, res) => {

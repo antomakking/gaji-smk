@@ -263,6 +263,20 @@ create table if not exists sdm_bahasa_progres (
   primary key (user_id, bahasa, frasa_id)
 );
 
+-- Progres menu Belajar Guru (model PPG): satu baris per akun per sesi/tes. Hanya dibaca lewat server.
+-- kunci: 's:<id sesi>' (selesai = sesi tuntas, jawaban = isian tugas) | 't:<id topik>' (nilai = tes terbaik, percobaan).
+-- id sesi/topik = src/shared/ppg.
+create table if not exists sdm_ppg_progres (
+  user_id text not null,
+  kunci text not null,
+  selesai boolean not null default false,
+  nilai integer not null default 0,
+  percobaan integer not null default 0,
+  jawaban jsonb not null default '[]'::jsonb,
+  updated_at timestamptz not null default now(),
+  primary key (user_id, kunci)
+);
+
 -- SOP Sekolah (menu SOP): ditulis Kepala Sekolah mengikuti TEMPLATE SOP sekolah. Pegawai hanya melihat yang BERLAKU.
 -- isi: { tujuan, ruangLingkup, definisi, peran, prinsip, ketentuan }; langkah: [{ kegiatan, pelaksana, waktu, output }].
 create table if not exists sdm_sop (
@@ -319,6 +333,7 @@ alter table sdm_saran enable row level security;
 alter table sdm_info enable row level security;
 alter table sdm_kajian_tonton enable row level security;
 alter table sdm_bahasa_progres enable row level security;
+alter table sdm_ppg_progres enable row level security;
 alter table sdm_sop enable row level security;
 alter table sdm_sop_masukan enable row level security;
 alter table sarpras_users enable row level security;

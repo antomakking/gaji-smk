@@ -1,6 +1,6 @@
 import type React from 'react';
 import {
-  LayoutDashboard, CalendarCheck, ClipboardList, Users, Wallet, Award, Settings, History, UserCog, Repeat, CalendarClock, MessageSquarePlus, Newspaper, MonitorPlay, Clapperboard, ScrollText, Languages,
+  LayoutDashboard, CalendarCheck, ClipboardList, Users, Wallet, Award, Settings, History, UserCog, Repeat, CalendarClock, MessageSquarePlus, Newspaper, MonitorPlay, Clapperboard, ScrollText, Languages, GraduationCap,
 } from 'lucide-react';
 import type { Permission } from '../shared/roles';
 import type { User } from './types';
@@ -38,6 +38,7 @@ export const NAV: { label: string; items: NavItem[] }[] = [
       { to: '/video-resmi', label: 'Video Resmi', icon: Clapperboard },
       { to: '/sop', label: 'SOP Sekolah', pendek: 'SOP', icon: ScrollText },
       { to: '/kajian', label: 'Kajian IQIS TV', pendek: 'Kajian', icon: MonitorPlay },
+      { to: '/belajar-guru', label: 'Belajar Guru (PPG)', pendek: 'Belajar Guru', icon: GraduationCap, mengajar: true },
       { to: '/bahasa', label: 'Belajar Bahasa', pendek: 'Bahasa', icon: Languages },
       { to: '/saran', label: 'Saran & Masukan', icon: MessageSquarePlus },
     ],
