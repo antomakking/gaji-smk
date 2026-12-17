@@ -31,6 +31,7 @@ import VideoResmiPage from './pages/VideoResmi';
 import SopPage from './pages/Sop';
 /** Materi Belajar Guru cukup besar, jadi dimuat hanya saat menu dibuka. */
 const BelajarGuruPage = lazy(() => import('./pages/BelajarGuru'));
+const DataPtkPage = lazy(() => import('./pages/DataPtk'));
 
 export default function App() {
   return (
@@ -106,6 +107,7 @@ function Halaman() {
       <Route path="/izin" element={<IzinPage />} />
       <Route path="/infal" element={<InfalPage />} />
       <Route path="/kinerja" element={<KinerjaPage />} />
+      <Route path="/data-ptk" element={<Suspense fallback={<Spinner label="Memuat Data PTK…" />}><DataPtkPage /></Suspense>} />
       <Route path="/gaji" element={<GajiPage />} />
       <Route path="/saran" element={<SaranPage />} />
       <Route path="/info" element={<InfoPage />} />

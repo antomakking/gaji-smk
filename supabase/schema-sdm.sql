@@ -314,6 +314,21 @@ create table if not exists sdm_sop_masukan (
 );
 create index if not exists sdm_sop_masukan_sop_idx on sdm_sop_masukan (sop_id, created_at desc);
 
+-- Data PTK (menu Data PTK): satu baris per pegawai. data = { isian: {...}, riwayat: { pendidikan: [...], ... } } (src/shared/ptk.ts).
+-- NIK, NUPTK, NIP, jenis kelamin, tempat/tanggal lahir, HP, NPWP tetap di kolom sdm_pegawai. Hanya dibaca lewat server:
+-- pegawai itu sendiri, Kepala Sekolah, dan Admin SDM. terkunci = dikunci Kepala Sekolah (pegawai hanya bisa melihat).
+create table if not exists sdm_ptk (
+  pegawai_id text primary key references sdm_pegawai(id) on delete cascade,
+  data jsonb not null default '{}'::jsonb,
+  foto text not null default '',           -- pas foto (data URL JPEG kecil)
+  terkunci boolean not null default false,
+  dikunci_oleh text not null default '',
+  dikunci_at timestamptz,
+  diubah_oleh text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
 -- Ringkasan pegawai untuk dibaca SIM Sarpras (tanpa data gaji & data pribadi sensitif).
 create or replace view sdm_v_pegawai_ringkas with (security_invoker = true) as
   select p.id, p.user_id, p.nama, p.jenis, p.status_pegawai, p.jabatan, p.tugas_tambahan, p.niy, p.email, p.no_hp, p.aktif
@@ -336,5 +351,6 @@ alter table sdm_bahasa_progres enable row level security;
 alter table sdm_ppg_progres enable row level security;
 alter table sdm_sop enable row level security;
 alter table sdm_sop_masukan enable row level security;
+alter table sdm_ptk enable row level security;
 alter table sarpras_users enable row level security;
 alter table sarpras_stores enable row level security;

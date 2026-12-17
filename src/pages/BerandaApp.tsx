@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowRight, Award, BookOpen, Boxes, CalendarCheck, CalendarClock, Clock, ExternalLink, Repeat, Target, Users, Wallet, Wrench,
+  ArrowRight, Award, BookOpen, Boxes, CalendarCheck, CalendarClock, Clock, ExternalLink, IdCard, Repeat, Target, Users, Wallet, Wrench,
 } from 'lucide-react';
 import { useApp } from '../lib/app';
 import { GRUP_ADMIN, inisial, menuUntuk, type NavItem } from '../lib/menu';
@@ -220,6 +220,18 @@ export default function BerandaApp({ d, sarpras, reload }: { d: any; sarpras: an
               <span className="block text-xs leading-snug text-slate-500">
                 {s.rekap.jpMengajar} JP mengajar · {s.rekap.terlambat}× terlambat · sakit {s.rekap.sakit}, izin {s.rekap.izin + s.rekap.cuti}, alpa {s.rekap.alpa}
               </span>
+            </span>
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-700"><ArrowRight className="h-4 w-4" /></span>
+          </Link>
+        )}
+
+        {/* Data PTK */}
+        {s && (
+          <Link to="/data-ptk" className="flex items-center gap-3.5 rounded-[22px] border border-line bg-white p-4">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[16px] bg-gold/20 text-ink"><IdCard className="h-6 w-6" /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[14px] font-extrabold text-ink">Data PTK saya</span>
+              <span className="block text-xs leading-snug text-slate-500">Biodata, kepegawaian, riwayat pendidikan & sertifikasi. Unduh sebagai PDF riwayat hidup.</span>
             </span>
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-700"><ArrowRight className="h-4 w-4" /></span>
           </Link>

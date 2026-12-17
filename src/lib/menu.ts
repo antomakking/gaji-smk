@@ -1,6 +1,6 @@
 import type React from 'react';
 import {
-  LayoutDashboard, CalendarCheck, ClipboardList, Users, Wallet, Award, Settings, History, UserCog, Repeat, CalendarClock, MessageSquarePlus, Newspaper, MonitorPlay, Clapperboard, ScrollText, Languages, GraduationCap,
+  LayoutDashboard, CalendarCheck, ClipboardList, Users, Wallet, Award, Settings, History, UserCog, Repeat, CalendarClock, MessageSquarePlus, Newspaper, MonitorPlay, Clapperboard, ScrollText, Languages, GraduationCap, IdCard,
 } from 'lucide-react';
 import type { Permission } from '../shared/roles';
 import type { User } from './types';
@@ -29,6 +29,7 @@ export const NAV: { label: string; items: NavItem[] }[] = [
       { to: '/infal', label: 'Guru Pengganti', icon: Repeat },
       { to: '/kinerja', label: 'Kinerja', icon: Award, sembunyiDiBeranda: true },
       { to: '/gaji', label: 'Penggajian', icon: Wallet, sembunyiDiBeranda: true },
+      { to: '/data-ptk', label: 'Data PTK', icon: IdCard, sembunyiDiBeranda: true },
     ],
   },
   {
