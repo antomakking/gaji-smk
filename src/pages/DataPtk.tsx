@@ -120,7 +120,7 @@ function DaftarPtk({ onPilih }: { onPilih: (id: string) => void }) {
                 <button onClick={() => onPilih(r.pegawaiId)} className="min-w-0 flex-1 text-left">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-medium text-sm text-slate-800">{r.nama}</span>
-                    {kunci ? <Badge color="slate"><Lock className="w-3 h-3" /> {r.terkunci ? 'terkunci' : 'terkunci (semua)'}</Badge> : <Badge color="sky">bisa diubah</Badge>}
+                    {kunci ? <Badge color="slate"><Lock className="w-3 h-3" /> Terkunci</Badge> : <Badge color="sky">bisa diubah</Badge>}
                     {!r.tertaut && <Badge color="zinc">akun belum tertaut</Badge>}
                   </div>
                   <div className="text-[11px] text-slate-500 truncate">{r.jabatan || (r.jenis === 'tendik' ? 'Tenaga kependidikan' : 'Guru')}{r.updatedAt ? ` · diperbarui ${fmtWaktu(r.updatedAt)}` : ' · belum pernah diisi'}</div>
@@ -255,7 +255,7 @@ function PtkEditor({ pegawaiId, onBack }: { pegawaiId: string; onBack?: () => vo
             <p className="text-xs text-slate-500 mt-0.5">{p.inti.jabatan || (jenis === 'tendik' ? 'Tenaga kependidikan' : 'Guru')}{p.inti.niy ? ` · NIY ${p.inti.niy}` : ''}</p>
             <div className="mt-2 flex flex-wrap gap-1.5">
               <Badge color="brand">{p.inti.statusPegawai}</Badge>
-              {kunci ? <Badge color="slate"><Lock className="w-3 h-3" /> Terkunci{p.terkunci && p.dikunciOleh ? ` oleh ${p.dikunciOleh}` : ''}</Badge> : <Badge color="sky">Bisa diperbarui</Badge>}
+              {kunci ? <Badge color="slate"><Lock className="w-3 h-3" /> Terkunci</Badge> : <Badge color="sky">Bisa diperbarui</Badge>}
             </div>
             <div className="mt-3">
               <div className="flex items-center justify-between text-[11px] text-slate-500 mb-1"><span>Kelengkapan</span><span className="font-semibold text-slate-700 num">{lengkap.persen}%</span></div>
@@ -266,7 +266,7 @@ function PtkEditor({ pegawaiId, onBack }: { pegawaiId: string; onBack?: () => vo
             </div>
           </div>
         </div>
-        {ro && <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600"><Lock className="inline w-3.5 h-3.5 mr-1 -mt-0.5" />Data ini sedang dikunci Kepala Sekolah. Isian hanya bisa dilihat dan diunduh.</p>}
+        {ro && <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600"><Lock className="inline w-3.5 h-3.5 mr-1 -mt-0.5" />Data ini terkunci. Isian hanya bisa dilihat dan diunduh.</p>}
         <div className="mt-3 flex flex-wrap gap-2">
           <Button variant="secondary" size="sm" loading={busy === 'cv'} onClick={() => unduh('cv')}><FileDown className="w-4 h-4" /> PDF riwayat hidup</Button>
           <Button variant="secondary" size="sm" loading={busy === 'gtk'} onClick={() => unduh('gtk')}><FileText className="w-4 h-4" /> PDF ringkasan Info GTK</Button>
