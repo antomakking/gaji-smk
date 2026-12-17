@@ -26,6 +26,9 @@ import {
   MIN_JAWABAN, NILAI_LULUS_PPG, cariTopik, sesiTerbuka, tesTerbuka, topikDariSesi, topikLulus, type ProgresPpg,
 } from '../src/shared/ppg';
 import { BAGIAN_SOP, BIDANG_SOP, STATUS_SOP, type JenisMasukan, type LangkahSop } from '../src/shared/sop';
+import {
+  KOLOM_PEGAWAI, bersihkanData, kelengkapan, periksaIsian, type DataPtk, type IntiPtk, type PembelajaranPtk, type PtkLengkap,
+} from '../src/shared/ptk';
 
 const SESSION_DAYS = 7;
 const COOKIE = 'sdm_sid';
@@ -1512,6 +1515,153 @@ export function createApp(db: Db) {
     await db.query('delete from sdm_sop_masukan where sop_id = $1', [req.params.id]);
     await log(req.me!, 'SOP Sekolah', 'Hapus SOP', rows[0].judul);
     res.json({ ok: true });
+  }));
+
+  /* -------------------------------- Data PTK -------------------------------- */
+  // Data lengkap pendidik & tenaga kependidikan (mengacu Dapodik/Info GTK). Diperbarui mandiri oleh pegawai,
+  // dapat dikunci Kepala Sekolah per pegawai atau semuanya. Hanya pegawai itu sendiri, Kepala Sekolah, dan Admin SDM yang bisa membaca.
+
+  async function kunciSemuaPtk(): Promise<boolean> {
+    const v = (await db.query(`select value from sdm_settings where key = 'ptk'`)).rows[0]?.value;
+    return !!v?.kunciSemua;
+  }
+
+  function intiPtk(r: any): IntiPtk {
+    return {
+      nama: r.nama, jenis: r.jenis === 'tendik' ? 'tendik' : 'guru', niy: r.niy, statusPegawai: r.status_pegawai, statusInduk: r.status_induk,
+      jabatan: r.jabatan, tugasTambahan: r.tugas_tambahan, tmt: r.tmt, email: r.email, pendidikan: r.pendidikan, jurusan: r.jurusan,
+      bank: r.bank, noRekening: r.no_rekening, atasNamaRekening: r.atas_nama_rekening,
+    };
+  }
+
+  /** Gabungkan isian jsonb dengan kolom sdm_pegawai (NIK, NUPTK, dst. bersumber dari kolom). */
+  function dataPtkDari(peg: any, raw: any): DataPtk {
+    const d = bersihkanData(raw || {});
+    for (const [key, kolom] of Object.entries(KOLOM_PEGAWAI)) {
+      const v = peg[kolom];
+      if (v) d.isian[key] = String(v);
+      else delete d.isian[key];
+    }
+    return d;
+  }
+
+  async function bacaPtk(me: Me, pegawaiId: string): Promise<PtkLengkap> {
+    const { rows } = await db.query(
+      `select p.*, t.data as ptk_data, t.foto as ptk_foto, t.terkunci, t.dikunci_oleh, t.dikunci_at, t.diubah_oleh as ptk_oleh, t.updated_at as ptk_at
+         from sdm_pegawai p left join sdm_ptk t on t.pegawai_id = p.id where p.id = $1`,
+      [pegawaiId],
+    );
+    const r = rows[0];
+    if (!r) fail(404, 'Pegawai tidak ditemukan.');
+    const jp = await db.query(
+      `select mapel, kelas, count(*)::int as jp from sdm_jadwal where pegawai_id = $1 and jam_ke <> '' and mapel <> '' group by 1, 2 order by 1, 2`,
+      [pegawaiId],
+    );
+    const perMapel = new Map<string, PembelajaranPtk>();
+    for (const j of jp.rows) {
+      const m = perMapel.get(j.mapel) || ({ mapel: j.mapel, kelas: [] as string[], jp: 0 } as PembelajaranPtk);
+      m.kelas.push(j.kelas);
+      m.jp += j.jp;
+      perMapel.set(j.mapel, m);
+    }
+    const kunciSemua = await kunciSemuaPtk();
+    const terkunci = !!r.terkunci;
+    return {
+      pegawaiId, inti: intiPtk(r), data: dataPtkDari(r, r.ptk_data), foto: r.ptk_foto || '', terkunci, kunciSemua,
+      dikunciOleh: r.dikunci_oleh || '', dikunciAt: r.dikunci_at, diubahOleh: r.ptk_oleh || '', updatedAt: r.ptk_at,
+      bolehUbah: can(me.role, 'pegawai.edit') || (!terkunci && !kunciSemua),
+      pembelajaran: [...perMapel.values()],
+    };
+  }
+
+  /** Daftar kelengkapan Data PTK seluruh pegawai aktif (Kepala Sekolah). */
+  app.get('/api/ptk', auth, need('pegawai.view'), h(async (_req, res) => {
+    const { rows } = await db.query(
+      `select p.*, t.data as ptk_data, (t.foto <> '') as ada_foto, t.terkunci, t.diubah_oleh as ptk_oleh, t.updated_at as ptk_at
+         from sdm_pegawai p left join sdm_ptk t on t.pegawai_id = p.id where p.aktif order by p.urutan, p.nama`,
+    );
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json({
+      kunciSemua: await kunciSemuaPtk(),
+      daftar: rows.map((r) => {
+        const d = dataPtkDari(r, r.ptk_data);
+        const k = kelengkapan(d, r.jenis === 'tendik' ? 'tendik' : 'guru', !!r.ada_foto);
+        return {
+          pegawaiId: r.id, nama: r.nama, jenis: r.jenis, jabatan: r.jabatan, tertaut: !!r.user_id, persen: k.persen, kurang: k.kurang,
+          terkunci: !!r.terkunci, diubahOleh: r.ptk_oleh || '', updatedAt: r.ptk_at,
+        };
+      }),
+    });
+  }));
+
+  app.post('/api/ptk/kunci-semua', auth, need('pegawai.edit'), h(async (req, res) => {
+    const kunci = !!req.body?.kunci;
+    await db.query(
+      `insert into sdm_settings (key, value, updated_by) values ('ptk', $1, $2)
+       on conflict (key) do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = now()`,
+      [JSON.stringify({ kunciSemua: kunci }), req.me!.name],
+    );
+    await log(req.me, 'Data PTK', kunci ? 'Kunci Semua' : 'Buka Semua', 'Data PTK seluruh pegawai');
+    res.json({ kunciSemua: kunci });
+  }));
+
+  app.get('/api/ptk/:pegawaiId', auth, h(async (req, res) => {
+    const me = req.me!;
+    const pid = String(req.params.pegawaiId);
+    ownOr(me, pid, 'pegawai.view');
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json(await bacaPtk(me, pid));
+  }));
+
+  app.put('/api/ptk/:pegawaiId', auth, h(async (req, res) => {
+    const me = req.me!;
+    const pid = String(req.params.pegawaiId);
+    ownOr(me, pid, 'pegawai.edit');
+    const kini = await bacaPtk(me, pid);
+    if (!kini.bolehUbah) fail(403, `Data PTK sedang dikunci Kepala Sekolah. ${sapaan(me.jenisKelamin)} hanya dapat melihat dan mengunduhnya.`);
+    const data = bersihkanData(req.body?.data);
+    const salah = periksaIsian(data);
+    if (salah.length) fail(400, salah.join(' '));
+    let foto: string | undefined;
+    if (req.body?.foto !== undefined) {
+      foto = String(req.body.foto || '');
+      if (foto && !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(foto)) fail(400, 'Pas foto harus berupa gambar JPEG.');
+      if (foto.length > 400_000) fail(400, 'Ukuran pas foto terlalu besar.');
+    }
+    const isianJson = { ...data.isian };
+    for (const key of Object.keys(KOLOM_PEGAWAI)) delete isianJson[key];
+    await tx(db, async (c) => {
+      const kolom = Object.entries(KOLOM_PEGAWAI);
+      const sets = kolom.map(([, k], i) => `${k} = $${i + 2}`).join(', ');
+      const vals = kolom.map(([key, k]) => {
+        const v = data.isian[key] || '';
+        if (k === 'tanggal_lahir') return v || null;
+        if (k === 'jenis_kelamin') return v.slice(0, 1);
+        return v.slice(0, 60);
+      });
+      await c.query(`update sdm_pegawai set ${sets}, updated_at = now() where id = $1`, [pid, ...vals]);
+      await c.query(
+        `insert into sdm_ptk (pegawai_id, data, foto, diubah_oleh) values ($1, $2, coalesce($3, ''), $4)
+         on conflict (pegawai_id) do update set data = excluded.data, foto = coalesce($3, sdm_ptk.foto), diubah_oleh = excluded.diubah_oleh, updated_at = now()`,
+        [pid, JSON.stringify({ isian: isianJson, riwayat: data.riwayat }), foto ?? null, me.name],
+      );
+    });
+    await log(me, 'Data PTK', 'Perbarui', kini.inti.nama, me.pegawaiId === pid ? 'Diperbarui sendiri' : '');
+    res.json(await bacaPtk(me, pid));
+  }));
+
+  app.post('/api/ptk/:pegawaiId/kunci', auth, need('pegawai.edit'), h(async (req, res) => {
+    const pid = String(req.params.pegawaiId);
+    const kunci = !!req.body?.kunci;
+    const { rows } = await db.query('select nama from sdm_pegawai where id = $1', [pid]);
+    if (!rows[0]) fail(404, 'Pegawai tidak ditemukan.');
+    await db.query(
+      `insert into sdm_ptk (pegawai_id, terkunci, dikunci_oleh, dikunci_at) values ($1, $2, $3, case when $2 then now() end)
+       on conflict (pegawai_id) do update set terkunci = $2, dikunci_oleh = $3, dikunci_at = case when $2 then now() end`,
+      [pid, kunci, kunci ? req.me!.name : ''],
+    );
+    await log(req.me, 'Data PTK', kunci ? 'Kunci' : 'Buka Kunci', rows[0].nama);
+    res.json(await bacaPtk(req.me!, pid));
   }));
 
   /* ---------------------------------- Infal --------------------------------- */

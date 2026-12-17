@@ -32,7 +32,7 @@ const CATATAN = [
 ];
 
 let logoCache: string | null | undefined;
-async function muatLogo(): Promise<string | null> {
+export async function muatLogo(): Promise<string | null> {
   if (logoCache !== undefined) return logoCache;
   try {
     const blob = await (await fetch('/logo.png')).blob();
@@ -49,8 +49,8 @@ async function muatLogo(): Promise<string | null> {
 }
 
 export type GambarPengesahan = { w: number; h: number; data: string };
-type Pengesahan = { ttd: GambarPengesahan | null; stempel: GambarPengesahan | null; kopKiri?: GambarPengesahan | null; kopKanan?: GambarPengesahan | null };
-async function muatPengesahan(): Promise<Pengesahan> {
+export type Pengesahan = { ttd: GambarPengesahan | null; stempel: GambarPengesahan | null; kopKiri?: GambarPengesahan | null; kopKanan?: GambarPengesahan | null };
+export async function muatPengesahan(): Promise<Pengesahan> {
   try {
     return await api<Pengesahan>('/aset/pengesahan');
   } catch {
@@ -67,7 +67,7 @@ const tgl = (iso: string, opt: Intl.DateTimeFormatOptions = { day: 'numeric', mo
  */
 type FontKop = { reg: string; bold: string } | null;
 let fontKopCache: FontKop | undefined;
-async function muatFontKop(): Promise<FontKop> {
+export async function muatFontKop(): Promise<FontKop> {
   if (fontKopCache !== undefined) return fontKopCache;
   const ambil = async (f: string) => {
     const r = await fetch(f);
@@ -85,7 +85,7 @@ async function muatFontKop(): Promise<FontKop> {
   }
   return fontKopCache;
 }
-function pasangFontKop(doc: jsPDF, f: FontKop): string {
+export function pasangFontKop(doc: jsPDF, f: FontKop): string {
   if (!f) return 'times';
   try {
     doc.addFileToVFS('Caladea-Regular.ttf', f.reg);
@@ -111,7 +111,7 @@ const KOP_RESMI = {
 };
 
 /** Kop surat resmi: logo yayasan di kiri, logo SMK di kanan, teks di tengah, garis ganda hitam. */
-function kop(doc: jsPDF, logo: string | null, sah: Pengesahan, huruf: string) {
+export function kop(doc: jsPDF, logo: string | null, sah: Pengesahan, huruf: string) {
   const W = doc.internal.pageSize.getWidth();
   const L = 14;
   if (sah.kopKiri) doc.addImage(sah.kopKiri.data, 'PNG', L + 6.3, 11.3, 25, (25 * sah.kopKiri.h) / sah.kopKiri.w, 'kop-kiri', 'FAST');
