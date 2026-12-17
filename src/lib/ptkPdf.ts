@@ -149,7 +149,7 @@ function kaki(doc: jsPDF, teks: string) {
 
 function statusData(p: PtkLengkap) {
   const kunci = p.terkunci || p.kunciSemua;
-  return kunci ? `Data telah dikunci${p.terkunci && p.dikunciOleh ? ` oleh ${p.dikunciOleh}` : ' Kepala Sekolah'}.` : 'Data belum dikunci (masih dapat diperbarui pegawai).';
+  return kunci ? 'Data terkunci.' : 'Data belum dikunci (masih dapat diperbarui pegawai).';
 }
 
 /** PDF Daftar Riwayat Hidup lengkap (seluruh isian Data PTK + riwayat + pembelajaran). */
