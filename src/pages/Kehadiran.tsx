@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarCheck, ChevronLeft, ChevronRight, Save, Download, CheckCircle2 } from 'lucide-react';
+import { AlarmClock, CalendarCheck, CalendarDays, ChevronLeft, ChevronRight, CircleDashed, Clock, FileText, HeartPulse, Save, Search, Download, CheckCircle2, Smartphone, Sparkles, UserCheck, UserX, X } from 'lucide-react';
 import { api } from '../lib/api';
 import { useApp } from '../lib/app';
 import { Badge, Button, Card, Empty, Input, PageHeader, Select, Spinner, cn, fmtTanggal, run } from '../components/ui';
@@ -62,6 +62,29 @@ const WARNA_STATUS: Record<string, string> = {
   zinc: 'bg-zinc-50 border-zinc-200 text-zinc-500',
 };
 
+const AKSEN_STATUS: Record<string, string> = {
+  green: 'bg-emerald-500', amber: 'bg-amber-400', sky: 'bg-sky-500', violet: 'bg-violet-500', rose: 'bg-rose-500', slate: 'bg-slate-400', zinc: 'bg-zinc-300',
+};
+const WARNA_AVATAR: Record<string, string> = {
+  green: 'bg-emerald-50 text-emerald-700 ring-emerald-300',
+  amber: 'bg-amber-50 text-amber-700 ring-amber-300',
+  sky: 'bg-sky-50 text-sky-700 ring-sky-300',
+  violet: 'bg-violet-50 text-violet-700 ring-violet-300',
+  rose: 'bg-rose-50 text-rose-700 ring-rose-300',
+  slate: 'bg-slate-100 text-slate-600 ring-slate-300',
+  zinc: 'bg-zinc-50 text-zinc-500 ring-zinc-200',
+};
+const RINGKASAN = [
+  { id: 'hadir', label: 'Hadir', keys: ['H', 'DL'], icon: UserCheck, text: 'text-emerald-600', bar: 'bg-emerald-500', ring: 'ring-emerald-400' },
+  { id: 'telat', label: 'Terlambat', keys: ['T'], icon: AlarmClock, text: 'text-amber-600', bar: 'bg-amber-400', ring: 'ring-amber-400' },
+  { id: 'sakit', label: 'Sakit', keys: ['S'], icon: HeartPulse, text: 'text-violet-600', bar: 'bg-violet-500', ring: 'ring-violet-400' },
+  { id: 'izin', label: 'Izin / Cuti', keys: ['I', 'C', 'L'], icon: FileText, text: 'text-sky-600', bar: 'bg-sky-500', ring: 'ring-sky-400' },
+  { id: 'alpa', label: 'Alpa', keys: ['A'], icon: UserX, text: 'text-rose-600', bar: 'bg-rose-500', ring: 'ring-rose-400' },
+  { id: 'belum', label: 'Belum diisi', keys: ['-'], icon: CircleDashed, text: 'text-slate-500', bar: 'bg-slate-300', ring: 'ring-slate-400' },
+] as const;
+const BULAN_PENDEK = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const inisial = (nama: string) => nama.split(',')[0].trim().split(/\s+/).filter((w) => /^[A-Za-z]/.test(w)).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
+
 type Row = { status: StatusHadir | ''; jamMasuk: string; jamPulang: string; jpMengajar: string; jamLembur: string; keterangan: string; udzur?: UdzurStatus; alasanUdzur?: string; udzurDiajukanAt?: string; metode?: string; pakaianRapi?: string; alasanPakaian?: string; tadarus?: string; tadarusJumlah?: number; tadarusSatuan?: string; alasanTadarus?: string; areaRapi?: string; alasanArea?: string; dirty?: boolean };
 
 function LembarHarian() {
@@ -115,31 +138,86 @@ function LembarHarian() {
     for (const p of aktif) { const s = rows[p.id]?.status || '-'; c[s] = (c[s] || 0) + 1; }
     return c;
   }, [rows, aktif]);
+  const tercatat = aktif.length - (hit['-'] || 0);
+  const persenTercatat = aktif.length ? Math.round((tercatat / aktif.length) * 100) : 0;
+  const [cari, setCari] = useState('');
+  const [filter, setFilter] = useState('');
+  const tampil = aktif.filter((p) => {
+    const q = cari.trim().toLowerCase();
+    if (q && !`${p.nama} ${p.jabatan}`.toLowerCase().includes(q)) return false;
+    if (filter) return RINGKASAN.find((g) => g.id === filter)!.keys.includes((rows[p.id]?.status || '-') as never);
+    return true;
+  });
 
   return (
-    <Card>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-4 pb-3">
-        <div className="flex items-center gap-1.5">
-          <Button variant="secondary" size="sm" onClick={() => setTanggal(shiftDate(tanggal, -1))} aria-label="Sebelumnya"><ChevronLeft className="w-4 h-4" /></Button>
-          <Input type="date" value={tanggal} onChange={(e) => e.target.value && setTanggal(e.target.value)} className="w-40" />
-          <Button variant="secondary" size="sm" onClick={() => setTanggal(shiftDate(tanggal, 1))} aria-label="Berikutnya"><ChevronRight className="w-4 h-4" /></Button>
+    <Card className="overflow-hidden">
+      <div className="relative overflow-hidden bg-ink text-white px-4 sm:px-6 pt-5 pb-5">
+        <div aria-hidden className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-gold/15 blur-3xl" />
+        <div aria-hidden className="pointer-events-none absolute right-32 -bottom-24 h-48 w-48 rounded-full bg-brand-400/20 blur-3xl" />
+        <div className="relative flex flex-wrap items-center gap-x-6 gap-y-4">
+          <div className="flex items-center gap-4 min-w-0">
+            <div className="grid place-items-center w-16 h-16 rounded-2xl bg-white/10 ring-1 ring-white/15 shrink-0">
+              <div className="text-[10px] font-semibold uppercase tracking-widest text-gold leading-none">{BULAN_PENDEK[Number(tanggal.slice(5, 7)) - 1]}</div>
+              <div className="text-2xl font-bold leading-none -mt-3">{Number(tanggal.slice(8, 10))}</div>
+            </div>
+            <div className="min-w-0">
+              <div className="text-xl font-bold tracking-tight">{HARI[new Date(`${tanggal}T00:00:00Z`).getUTCDay()]}, {fmtTanggal(tanggal, { day: 'numeric', month: 'long', year: 'numeric' })}</div>
+              <div className="mt-0.5 flex items-center gap-1.5 text-sm text-sub">
+                <Clock className="w-3.5 h-3.5" />
+                {libur ? `Libur: ${libur}` : bukanHariKerja ? 'Bukan hari kerja' : jk.fleksibel ? 'Jam fleksibel' : <>Jam kerja <b className="font-semibold text-white">{jk.masuk}–{jk.pulang}</b></>}
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button type="button" onClick={() => setTanggal(shiftDate(tanggal, -1))} aria-label="Sebelumnya" className="grid place-items-center w-9 h-9 rounded-lg bg-white/10 hover:bg-white/20 ring-1 ring-white/15 transition-colors"><ChevronLeft className="w-4 h-4" /></button>
+            <input type="date" value={tanggal} onChange={(e) => e.target.value && setTanggal(e.target.value)} className="h-9 w-40 rounded-lg bg-white/10 ring-1 ring-white/15 px-3 text-sm text-white [color-scheme:dark] focus:outline-none focus:ring-gold" />
+            <button type="button" onClick={() => setTanggal(shiftDate(tanggal, 1))} aria-label="Berikutnya" className="grid place-items-center w-9 h-9 rounded-lg bg-white/10 hover:bg-white/20 ring-1 ring-white/15 transition-colors"><ChevronRight className="w-4 h-4" /></button>
+            {tanggal !== now.tanggal && <button type="button" onClick={() => setTanggal(now.tanggal)} className="h-9 px-3 rounded-lg text-xs font-semibold text-gold hover:bg-white/10 transition-colors">Hari ini</button>}
+          </div>
+          <div className="flex items-center gap-3 sm:ml-auto">
+            <div className="relative w-14 h-14 shrink-0">
+              <svg viewBox="0 0 36 36" className="w-14 h-14 -rotate-90">
+                <circle cx="18" cy="18" r="15.5" fill="none" stroke="currentColor" strokeWidth="3.5" className="text-white/10" />
+                <circle cx="18" cy="18" r="15.5" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" className="text-gold transition-all duration-500" strokeDasharray={`${persenTercatat * 0.974} 100`} />
+              </svg>
+              <div className="absolute inset-0 grid place-items-center text-xs font-bold">{persenTercatat}%</div>
+            </div>
+            <div className="text-sm leading-tight">
+              <div className="font-semibold">{tercatat} dari {aktif.length}</div>
+              <div className="text-sub text-xs">pegawai tercatat</div>
+            </div>
+          </div>
         </div>
-        <div className="min-w-0">
-          <div className="text-sm font-semibold text-slate-800">{HARI[new Date(`${tanggal}T00:00:00Z`).getUTCDay()]}, {fmtTanggal(tanggal)}</div>
-          {jk.hariKerja && !libur && <div className="text-xs text-slate-500">{jk.fleksibel ? 'Jam fleksibel' : `Jam kerja ${jk.masuk}–${jk.pulang}`}</div>}
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto sm:flex-1">
-          {jk.hariKerja && !libur && jk.khusus && <Badge color={jk.fleksibel ? 'green' : 'sky'}>{jk.fleksibel ? labelFleksibel(jk.khusus) : `Jam khusus: ${jk.khusus}`}</Badge>}
-          {(libur || bukanHariKerja) && <Badge color="amber">{libur ? `Libur: ${libur}` : 'Bukan hari kerja'}</Badge>}
-          {infoKaldik.length > 0 && <Badge color="sky" className="max-w-full whitespace-normal">Kaldik: {infoKaldik.join(' · ')}</Badge>}
-        </div>
+        {(jk.khusus && jk.hariKerja && !libur) || infoKaldik.length > 0 ? (
+          <div className="relative mt-4 flex flex-wrap gap-1.5">
+            {jk.hariKerja && !libur && jk.khusus && <span className="inline-flex items-center gap-1.5 rounded-full bg-gold/15 px-2.5 py-1 text-[11px] font-semibold text-gold ring-1 ring-inset ring-gold/30"><Sparkles className="w-3 h-3" />{jk.fleksibel ? labelFleksibel(jk.khusus) : `Jam khusus: ${jk.khusus}`}</span>}
+            {infoKaldik.length > 0 && <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white/90 ring-1 ring-inset ring-white/15"><CalendarDays className="w-3 h-3" />Kaldik: {infoKaldik.join(' · ')}</span>}
+          </div>
+        ) : null}
       </div>
-      <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 bg-slate-50/70 border-y border-slate-100">
-        <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          <span className="text-slate-500 mr-0.5">{aktif.length} pegawai:</span>
-          {STATUS_HADIR_KEYS.filter((k) => hit[k]).map((k) => <Badge key={k} color={STATUS_HADIR[k].color}><span title={STATUS_HADIR[k].label}>{STATUS_HADIR[k].label.split(' (')[0]} {hit[k]}</span></Badge>)}
-          {hit['-'] ? <Badge color="zinc">Belum diisi {hit['-']}</Badge> : null}
+      <div className="grid grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3 p-4 sm:px-6 bg-slate-50/60 border-b border-slate-100">
+        {RINGKASAN.map((g) => {
+          const n = g.keys.reduce((a, k) => a + (hit[k] || 0), 0);
+          const on = filter === g.id;
+          return (
+            <button key={g.id} type="button" onClick={() => setFilter(on ? '' : g.id)} aria-pressed={on}
+              className={cn('group relative overflow-hidden rounded-xl bg-white px-3 sm:px-3.5 py-2.5 sm:py-3 text-left ring-1 transition-all hover:-translate-y-0.5 hover:shadow-lg', on ? 'ring-2 ' + g.ring : 'ring-slate-200/80 shadow-sm')}>
+              <span className={cn('absolute inset-y-0 left-0 w-1', g.bar)} />
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide text-slate-500 truncate">{g.label}</span>
+                <g.icon className={cn('hidden sm:block w-4 h-4 shrink-0', g.text)} />
+              </div>
+              <div className={cn('mt-1 text-2xl font-bold tracking-tight', n ? g.text : 'text-slate-300')}>{n}</div>
+            </button>
+          );
+        })}
+      </div>
+      <div className="flex flex-wrap items-center gap-2 px-4 sm:px-6 py-3 border-b border-slate-100">
+        <div className="relative w-full sm:w-64">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+          <Input value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Cari nama atau jabatan…" className="pl-9" />
         </div>
+        {filter && <button type="button" onClick={() => setFilter('')} className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-200"><X className="w-3 h-3" />{RINGKASAN.find((g) => g.id === filter)?.label}</button>}
         <div className="flex-1" />
         <div className="flex flex-wrap items-center gap-2">
           <AturJamTanggal key={tanggal} tanggal={tanggal} />
@@ -150,7 +228,7 @@ function LembarHarian() {
       {loading ? <Spinner /> : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1000px] text-sm">
-            <thead className="text-[11px] uppercase tracking-wide text-slate-500 border-b border-slate-200">
+            <thead className="text-[11px] uppercase tracking-wider whitespace-nowrap text-slate-400 border-b border-slate-200">
               <tr>
                 <th className="sticky left-0 z-10 bg-white text-left font-semibold px-4 py-2.5 min-w-40 sm:min-w-60">Pegawai</th>
                 <th className="text-left font-semibold px-2 py-2.5 w-44">Status</th>
@@ -162,7 +240,7 @@ function LembarHarian() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {aktif.map((p) => {
+              {tampil.map((p) => {
                 const r = rows[p.id];
                 const telat = r && !jk.fleksibel && (r.status === 'H' || r.status === 'T') ? hitungTerlambat(r.jamMasuk, jk.masuk, settings.toleransiMenit) : 0;
                 const hadir = r?.status && STATUS_HADIR[r.status as StatusHadir].hadir;
@@ -176,11 +254,17 @@ function LembarHarian() {
                 return (
                   <tr key={p.id} className={cn('group align-top', r?.dirty ? 'bg-amber-50/60' : 'hover:bg-slate-50/70')}>
                     <td className={cn('sticky left-0 z-[5] min-w-40 sm:min-w-60 max-w-48 sm:max-w-72 px-3 sm:px-4 py-2.5 shadow-[inset_-1px_0_0_var(--color-slate-100)]', r?.dirty ? 'bg-amber-50' : 'bg-white group-hover:bg-slate-50')}>
-                      <div className="font-medium text-slate-800 leading-snug">{p.nama}</div>
-                      <div className="mt-0.5 text-[11px] text-slate-500 leading-snug">
-                        {p.jabatan}
-                        {r?.metode === 'mandiri' && <span className="ml-1.5 inline-block rounded bg-brand-50 px-1.5 text-[10px] font-medium text-brand-700">absen mandiri</span>}
-                        {r?.metode === 'izin' && <span className="ml-1.5 inline-block rounded bg-slate-100 px-1.5 text-[10px] font-medium text-slate-600">dari izin</span>}
+                      <span className={cn('absolute inset-y-0 left-0 w-1', r?.status ? AKSEN_STATUS[STATUS_HADIR[r.status as StatusHadir].color] : 'bg-transparent')} />
+                      <div className="flex items-start gap-3">
+                        <div className={cn('hidden sm:grid place-items-center w-9 h-9 rounded-full text-xs font-bold shrink-0 ring-2 ring-offset-1', r?.status ? WARNA_AVATAR[STATUS_HADIR[r.status as StatusHadir].color] : 'bg-slate-100 text-slate-400 ring-slate-200')}>{inisial(p.nama)}</div>
+                        <div className="min-w-0">
+                          <div className="font-semibold text-slate-800 leading-snug">{p.nama}</div>
+                          <div className="mt-0.5 text-[11px] text-slate-500 leading-snug">
+                            {p.jabatan}
+                            {r?.metode === 'mandiri' && <span className="ml-1.5 inline-flex items-center gap-0.5 rounded-full bg-brand-50 px-1.5 text-[10px] font-medium text-brand-700 ring-1 ring-inset ring-brand-200"><Smartphone className="w-2.5 h-2.5" />mandiri</span>}
+                            {r?.metode === 'izin' && <span className="ml-1.5 inline-block rounded-full bg-slate-100 px-1.5 text-[10px] font-medium text-slate-600">dari izin</span>}
+                          </div>
+                        </div>
                       </div>
                     </td>
                     <td className="px-2 py-2.5">
@@ -227,7 +311,7 @@ function LembarHarian() {
               })}
             </tbody>
           </table>
-          {aktif.length === 0 && <Empty>Belum ada data pegawai aktif.</Empty>}
+          {aktif.length === 0 ? <Empty>Belum ada data pegawai aktif.</Empty> : tampil.length === 0 && <Empty>Tidak ada pegawai yang cocok dengan pencarian/filter.</Empty>}
         </div>
       )}
       <p className="px-4 py-3 text-[11px] text-slate-500 border-t border-slate-100">{jk.fleksibel ? <>Tanggal ini berjam fleksibel: jam masuk dan pulang hanya dicatat, tanpa status terlambat dan tanpa potongan keterlambatan. </> : null}Status "Hadir" otomatis menjadi "Terlambat" bila jam masuk melewati {jk.masuk}{settings.toleransiMenit ? ` (+${settings.toleransiMenit} menit toleransi)` : ''}. Terlambat tanpa udzur syar'i dipotong {formatRp(settings.tarif.potonganTerlambatPerMenit)}/menit; pilih "Udzur syar'i diterima" agar tidak dipotong. Hari yang dikosongkan dihapus dari catatan.</p>
