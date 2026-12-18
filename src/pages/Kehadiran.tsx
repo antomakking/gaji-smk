@@ -253,7 +253,7 @@ function LembarHarian() {
                 ].filter(Boolean) as { tone: string; teks: string }[];
                 return (
                   <tr key={p.id} className={cn('group align-top', r?.dirty ? 'bg-amber-50/60' : 'hover:bg-slate-50/70')}>
-                    <td className={cn('relative sticky left-0 z-[5] min-w-40 sm:min-w-60 max-w-48 sm:max-w-72 px-3 sm:px-4 py-2.5 shadow-[inset_-1px_0_0_var(--color-slate-100)]', r?.dirty ? 'bg-amber-50' : 'bg-white group-hover:bg-slate-50')}>
+                    <td className={cn('sticky left-0 z-[5] min-w-40 sm:min-w-60 max-w-48 sm:max-w-72 px-3 sm:px-4 py-2.5 shadow-[inset_-1px_0_0_var(--color-slate-100)]', r?.dirty ? 'bg-amber-50' : 'bg-white group-hover:bg-slate-50')}>
                       <span className={cn('absolute inset-y-0 left-0 w-1', r?.status ? AKSEN_STATUS[STATUS_HADIR[r.status as StatusHadir].color] : 'bg-transparent')} />
                       <div className="flex items-start gap-3">
                         <div className={cn('hidden sm:grid place-items-center w-9 h-9 rounded-full text-xs font-bold shrink-0 ring-2 ring-offset-1', r?.status ? WARNA_AVATAR[STATUS_HADIR[r.status as StatusHadir].color] : 'bg-slate-100 text-slate-400 ring-slate-200')}>{inisial(p.nama)}</div>
