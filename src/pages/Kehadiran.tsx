@@ -52,6 +52,16 @@ export function Tab({ on, children, onClick }: { on: boolean; children: React.Re
   );
 }
 
+const WARNA_STATUS: Record<string, string> = {
+  green: 'bg-emerald-50 border-emerald-200 text-emerald-800',
+  amber: 'bg-amber-50 border-amber-200 text-amber-800',
+  sky: 'bg-sky-50 border-sky-200 text-sky-800',
+  violet: 'bg-violet-50 border-violet-200 text-violet-800',
+  rose: 'bg-rose-50 border-rose-200 text-rose-700',
+  slate: 'bg-slate-100 border-slate-200 text-slate-700',
+  zinc: 'bg-zinc-50 border-zinc-200 text-zinc-500',
+};
+
 type Row = { status: StatusHadir | ''; jamMasuk: string; jamPulang: string; jpMengajar: string; jamLembur: string; keterangan: string; udzur?: UdzurStatus; alasanUdzur?: string; udzurDiajukanAt?: string; metode?: string; pakaianRapi?: string; alasanPakaian?: string; tadarus?: string; tadarusJumlah?: number; tadarusSatuan?: string; alasanTadarus?: string; areaRapi?: string; alasanArea?: string; dirty?: boolean };
 
 function LembarHarian() {
@@ -108,35 +118,47 @@ function LembarHarian() {
 
   return (
     <Card>
-      <div className="flex flex-wrap items-center gap-2 p-4 border-b border-slate-100">
-        <Button variant="secondary" size="sm" onClick={() => setTanggal(shiftDate(tanggal, -1))} aria-label="Sebelumnya"><ChevronLeft className="w-4 h-4" /></Button>
-        <Input type="date" value={tanggal} onChange={(e) => e.target.value && setTanggal(e.target.value)} className="w-40" />
-        <Button variant="secondary" size="sm" onClick={() => setTanggal(shiftDate(tanggal, 1))} aria-label="Berikutnya"><ChevronRight className="w-4 h-4" /></Button>
-        <span className="text-sm text-slate-600">{HARI[new Date(`${tanggal}T00:00:00Z`).getUTCDay()]}{jk.hariKerja && !libur && (jk.fleksibel ? ' · jam fleksibel' : ` · jam kerja ${jk.masuk}–${jk.pulang}`)}</span>
-        {jk.hariKerja && !libur && jk.khusus && <Badge color={jk.fleksibel ? 'green' : 'sky'}>{jk.fleksibel ? labelFleksibel(jk.khusus) : `Jam khusus: ${jk.khusus}`}</Badge>}
-        {(libur || bukanHariKerja) && <Badge color="amber">{libur ? `Libur: ${libur}` : 'Bukan hari kerja'}</Badge>}
-        {infoKaldik.length > 0 && <Badge color="sky" className="max-w-full whitespace-normal">Kaldik: {infoKaldik.join(' · ')}</Badge>}
-        <div className="flex-1" />
-        <div className="hidden md:flex gap-1.5 text-xs">
-          {STATUS_HADIR_KEYS.filter((k) => hit[k]).map((k) => <Badge key={k} color={STATUS_HADIR[k].color}>{k}: {hit[k]}</Badge>)}
-          {hit['-'] ? <Badge color="zinc">Belum: {hit['-']}</Badge> : null}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-4 pb-3">
+        <div className="flex items-center gap-1.5">
+          <Button variant="secondary" size="sm" onClick={() => setTanggal(shiftDate(tanggal, -1))} aria-label="Sebelumnya"><ChevronLeft className="w-4 h-4" /></Button>
+          <Input type="date" value={tanggal} onChange={(e) => e.target.value && setTanggal(e.target.value)} className="w-40" />
+          <Button variant="secondary" size="sm" onClick={() => setTanggal(shiftDate(tanggal, 1))} aria-label="Berikutnya"><ChevronRight className="w-4 h-4" /></Button>
         </div>
-        <AturJamTanggal key={tanggal} tanggal={tanggal} />
-        {editable && <Button variant="secondary" size="sm" onClick={isiHadir}><CheckCircle2 className="w-4 h-4" /> Isi "Hadir" yang kosong</Button>}
-        {editable && <Button size="sm" onClick={simpan} loading={busy} disabled={!dirty}><Save className="w-4 h-4" /> Simpan {dirty ? `(${dirty})` : ''}</Button>}
+        <div className="min-w-0">
+          <div className="text-sm font-semibold text-slate-800">{HARI[new Date(`${tanggal}T00:00:00Z`).getUTCDay()]}, {fmtTanggal(tanggal)}</div>
+          {jk.hariKerja && !libur && <div className="text-xs text-slate-500">{jk.fleksibel ? 'Jam fleksibel' : `Jam kerja ${jk.masuk}–${jk.pulang}`}</div>}
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto sm:flex-1">
+          {jk.hariKerja && !libur && jk.khusus && <Badge color={jk.fleksibel ? 'green' : 'sky'}>{jk.fleksibel ? labelFleksibel(jk.khusus) : `Jam khusus: ${jk.khusus}`}</Badge>}
+          {(libur || bukanHariKerja) && <Badge color="amber">{libur ? `Libur: ${libur}` : 'Bukan hari kerja'}</Badge>}
+          {infoKaldik.length > 0 && <Badge color="sky" className="max-w-full whitespace-normal">Kaldik: {infoKaldik.join(' · ')}</Badge>}
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 bg-slate-50/70 border-y border-slate-100">
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <span className="text-slate-500 mr-0.5">{aktif.length} pegawai:</span>
+          {STATUS_HADIR_KEYS.filter((k) => hit[k]).map((k) => <Badge key={k} color={STATUS_HADIR[k].color}><span title={STATUS_HADIR[k].label}>{STATUS_HADIR[k].label.split(' (')[0]} {hit[k]}</span></Badge>)}
+          {hit['-'] ? <Badge color="zinc">Belum diisi {hit['-']}</Badge> : null}
+        </div>
+        <div className="flex-1" />
+        <div className="flex flex-wrap items-center gap-2">
+          <AturJamTanggal key={tanggal} tanggal={tanggal} />
+          {editable && <Button variant="secondary" size="sm" onClick={isiHadir} disabled={!hit['-']}><CheckCircle2 className="w-4 h-4" /> Isi "Hadir" yang kosong</Button>}
+          {editable && <Button size="sm" onClick={simpan} loading={busy} disabled={!dirty}><Save className="w-4 h-4" /> Simpan {dirty ? `(${dirty})` : ''}</Button>}
+        </div>
       </div>
       {loading ? <Spinner /> : (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-xs text-slate-500">
+          <table className="w-full min-w-[1000px] text-sm">
+            <thead className="text-[11px] uppercase tracking-wide text-slate-500 border-b border-slate-200">
               <tr>
-                <th className="text-left font-medium px-4 py-2 min-w-48">Pegawai</th>
-                <th className="text-left font-medium px-2 py-2">Status</th>
-                <th className="text-left font-medium px-2 py-2">Masuk</th>
-                <th className="text-left font-medium px-2 py-2">Pulang</th>
-                <th className="text-left font-medium px-2 py-2">JP</th>
-                <th className="text-left font-medium px-2 py-2">Lembur (jam)</th>
-                <th className="text-left font-medium px-2 py-2 min-w-40">Keterangan</th>
+                <th className="sticky left-0 z-10 bg-white text-left font-semibold px-4 py-2.5 min-w-40 sm:min-w-60">Pegawai</th>
+                <th className="text-left font-semibold px-2 py-2.5 w-44">Status</th>
+                <th className="text-left font-semibold px-2 py-2.5 w-36">Masuk</th>
+                <th className="text-left font-semibold px-2 py-2.5 w-36">Pulang</th>
+                <th className="text-center font-semibold px-2 py-2.5 w-20">JP</th>
+                <th className="text-center font-semibold px-2 py-2.5 w-24">Lembur (jam)</th>
+                <th className="text-left font-semibold px-2 pr-4 py-2.5">Keterangan</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -144,41 +166,60 @@ function LembarHarian() {
                 const r = rows[p.id];
                 const telat = r && !jk.fleksibel && (r.status === 'H' || r.status === 'T') ? hitungTerlambat(r.jamMasuk, jk.masuk, settings.toleransiMenit) : 0;
                 const hadir = r?.status && STATUS_HADIR[r.status as StatusHadir].hadir;
+                const kosong = <span className="block px-3 text-slate-300">—</span>;
+                const catatan = [
+                  r?.pakaianRapi === 'TIDAK' && { tone: 'rose', teks: `Seragam/ID/sepatu tidak sesuai: ${r.alasanPakaian}` },
+                  r?.tadarus === 'YA' && { tone: 'green', teks: `Tadarus ${r.tadarusJumlah} ${r.tadarusSatuan === 'LEMBAR' ? 'lembar' : 'halaman'}` },
+                  r?.tadarus === 'TIDAK' && { tone: 'rose', teks: `Belum tadarus: ${r.alasanTadarus}` },
+                  r?.areaRapi === 'TIDAK' && { tone: 'rose', teks: `Area kerja belum rapi: ${r.alasanArea}` },
+                ].filter(Boolean) as { tone: string; teks: string }[];
                 return (
-                  <tr key={p.id} className={cn(r?.dirty && 'bg-amber-50/50')}>
-                    <td className="px-4 py-1.5">
-                      <div className="font-medium text-slate-800">{p.nama}</div>
-                      <div className="text-[11px] text-slate-500">{p.jabatan}{r?.metode === 'mandiri' ? ' · absen mandiri' : r?.metode === 'izin' ? ' · dari izin' : ''}</div>
+                  <tr key={p.id} className={cn('group align-top', r?.dirty ? 'bg-amber-50/60' : 'hover:bg-slate-50/70')}>
+                    <td className={cn('sticky left-0 z-[5] min-w-40 sm:min-w-60 max-w-48 sm:max-w-72 px-3 sm:px-4 py-2.5 shadow-[inset_-1px_0_0_var(--color-slate-100)]', r?.dirty ? 'bg-amber-50' : 'bg-white group-hover:bg-slate-50')}>
+                      <div className="font-medium text-slate-800 leading-snug">{p.nama}</div>
+                      <div className="mt-0.5 text-[11px] text-slate-500 leading-snug">
+                        {p.jabatan}
+                        {r?.metode === 'mandiri' && <span className="ml-1.5 inline-block rounded bg-brand-50 px-1.5 text-[10px] font-medium text-brand-700">absen mandiri</span>}
+                        {r?.metode === 'izin' && <span className="ml-1.5 inline-block rounded bg-slate-100 px-1.5 text-[10px] font-medium text-slate-600">dari izin</span>}
+                      </div>
                     </td>
-                    <td className="px-2 py-1.5">
-                      <Select disabled={!editable} value={r?.status || ''} onChange={(e) => set(p.id, { status: e.target.value as StatusHadir, ...(e.target.value === 'H' && !r?.jamMasuk ? { jamMasuk: jk.masuk } : {}) })} className="w-36 h-8">
+                    <td className="px-2 py-2.5">
+                      <Select disabled={!editable} value={r?.status || ''} onChange={(e) => set(p.id, { status: e.target.value as StatusHadir, ...(e.target.value === 'H' && !r?.jamMasuk ? { jamMasuk: jk.masuk } : {}) })} className={cn('w-40 h-8 font-medium disabled:opacity-100', r?.status ? WARNA_STATUS[STATUS_HADIR[r.status as StatusHadir].color] : 'text-slate-400')}>
                         <option value="">— belum —</option>
                         {STATUS_HADIR_KEYS.map((k) => <option key={k} value={k}>{k} · {STATUS_HADIR[k].label}</option>)}
                       </Select>
                     </td>
-                    <td className="px-2 py-1.5">
-                      <Input disabled={!editable || !hadir} type="time" value={r?.jamMasuk || ''} onChange={(e) => set(p.id, { jamMasuk: e.target.value })} className="w-28 h-8" />
-                      {telat > 0 && <div className="text-[11px] text-amber-700">+{telat} mnt</div>}
+                    <td className="px-2 py-2.5">
+                      {hadir ? <>
+                        <Input disabled={!editable} type="time" value={r?.jamMasuk || ''} onChange={(e) => set(p.id, { jamMasuk: e.target.value })} className={cn('w-32 h-8 tabular-nums', telat > 0 && 'border-amber-300')} />
+                        {telat > 0 && <div className="mt-1 text-[11px] font-medium text-amber-700">terlambat {telat} mnt</div>}
+                      </> : kosong}
                     </td>
-                    <td className="px-2 py-1.5"><Input disabled={!editable || !hadir} type="time" value={r?.jamPulang || ''} onChange={(e) => set(p.id, { jamPulang: e.target.value })} className="w-28 h-8" /></td>
-                    <td className="px-2 py-1.5"><Input disabled={!editable || !hadir} type="number" min={0} max={16} value={r?.jpMengajar || ''} onChange={(e) => set(p.id, { jpMengajar: e.target.value })} className="w-16 h-8" /></td>
-                    <td className="px-2 py-1.5"><Input disabled={!editable || !hadir} type="number" min={0} max={12} step={0.5} value={r?.jamLembur || ''} onChange={(e) => set(p.id, { jamLembur: e.target.value })} className="w-20 h-8" /></td>
-                    <td className="px-2 py-1.5">
-                      <Input disabled={!editable} value={r?.keterangan || ''} onChange={(e) => set(p.id, { keterangan: e.target.value })} className="h-8" />
-                      {r?.pakaianRapi === 'TIDAK' && <div className="mt-1 text-[11px] text-rose-700 truncate max-w-64" title={r.alasanPakaian}>Seragam/ID/sepatu tidak sesuai: {r.alasanPakaian}</div>}
-                      {r?.tadarus === 'YA' && <div className="mt-1 text-[11px] text-emerald-700">Tadarus {r.tadarusJumlah} {r.tadarusSatuan === 'LEMBAR' ? 'lembar' : 'halaman'}</div>}
-                      {r?.tadarus === 'TIDAK' && <div className="mt-1 text-[11px] text-rose-700 truncate max-w-64" title={r.alasanTadarus}>Belum tadarus: {r.alasanTadarus}</div>}
-                      {r?.areaRapi === 'TIDAK' && <div className="mt-1 text-[11px] text-rose-700 truncate max-w-64" title={r.alasanArea}>Area kerja belum rapi: {r.alasanArea}</div>}
+                    <td className="px-2 py-2.5">{hadir ? <Input disabled={!editable} type="time" value={r?.jamPulang || ''} onChange={(e) => set(p.id, { jamPulang: e.target.value })} className="w-32 h-8 tabular-nums" /> : kosong}</td>
+                    <td className="px-2 py-2.5">{hadir ? <Input disabled={!editable} type="number" min={0} max={16} value={r?.jpMengajar || ''} onChange={(e) => set(p.id, { jpMengajar: e.target.value })} className="block w-16 h-8 mx-auto px-2 text-center tabular-nums" /> : <span className="block text-center text-slate-300">—</span>}</td>
+                    <td className="px-2 py-2.5">{hadir ? <Input disabled={!editable} type="number" min={0} max={12} step={0.5} value={r?.jamLembur || ''} onChange={(e) => set(p.id, { jamLembur: e.target.value })} className="block w-20 h-8 mx-auto px-2 text-center tabular-nums" /> : <span className="block text-center text-slate-300">—</span>}</td>
+                    <td className="px-2 pr-4 py-2.5 min-w-64">
+                      <Input disabled={!editable} value={r?.keterangan || ''} placeholder={editable ? 'Tambah keterangan…' : ''} onChange={(e) => set(p.id, { keterangan: e.target.value })} className="h-8" />
                       {telat > 0 && (
-                        <div className="mt-1 flex items-center gap-1">
-                          <Select disabled={!editable} value={r?.udzur || ''} onChange={(e) => set(p.id, { udzur: e.target.value as UdzurStatus })} className={cn('h-7 text-[11px] w-44 shrink-0', r?.udzur === 'DITERIMA' ? 'border-emerald-400' : r?.udzur === 'DIAJUKAN' ? 'border-amber-400' : '')}>
+                        <div className="mt-1.5 flex items-center gap-2">
+                          <Select disabled={!editable} value={r?.udzur || ''} onChange={(e) => set(p.id, { udzur: e.target.value as UdzurStatus })} className={cn('h-7 text-xs w-48 shrink-0', r?.udzur === 'DITERIMA' ? 'border-emerald-400 text-emerald-800' : r?.udzur === 'DIAJUKAN' ? 'border-amber-400 text-amber-800' : r?.udzur === 'DITOLAK' ? 'border-rose-300 text-rose-700' : 'text-slate-600')}>
                             <option value="">Tanpa udzur · dipotong</option>
                             <option value="DIAJUKAN">Udzur diajukan</option>
                             <option value="DITERIMA">Udzur diterima</option>
                             <option value="DITOLAK">Udzur ditolak</option>
                           </Select>
-                          {r?.alasanUdzur && <span className="text-[11px] text-slate-500 truncate max-w-40" title={[r.alasanUdzur, r.udzurDiajukanAt && `Diajukan ${fmtWaktuDetik(r.udzurDiajukanAt)}`].filter(Boolean).join(' · ')}>{r.alasanUdzur}</span>}
+                          {r?.alasanUdzur && <span className="min-w-0 text-[11px] text-slate-500 truncate" title={[r.alasanUdzur, r.udzurDiajukanAt && `Diajukan ${fmtWaktuDetik(r.udzurDiajukanAt)}`].filter(Boolean).join(' · ')}>“{r.alasanUdzur}”</span>}
                         </div>
+                      )}
+                      {catatan.length > 0 && (
+                        <ul className="mt-1.5 space-y-0.5">
+                          {catatan.map((c) => (
+                            <li key={c.teks} className={cn('flex items-start gap-1.5 text-[11px] leading-snug', c.tone === 'green' ? 'text-emerald-700' : 'text-rose-700')} title={c.teks}>
+                              <span className={cn('mt-[5px] w-1.5 h-1.5 rounded-full shrink-0', c.tone === 'green' ? 'bg-emerald-500' : 'bg-rose-500')} />
+                              <span className="line-clamp-2">{c.teks}</span>
+                            </li>
+                          ))}
+                        </ul>
                       )}
                     </td>
                   </tr>
